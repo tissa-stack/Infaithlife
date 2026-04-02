@@ -1,3 +1,15 @@
 <resources>
     <string name="app_name">inFaith</string>
+
+    <string name="onboarding_welcome_title">Welcome to InFaith</string>
+    <string name="onboarding_welcome_subtitle">Join thousands of believers in daily devotionals, community events, and spiritual growth.</string>
+    <string name="onboarding_feature_daily_title">Daily Verses</string>
+    <string name="onboarding_feature_daily_body">Start each day with inspiring messages</string>
+    <string name="onboarding_feature_calendar_title">Calendar</string>
+    <string name="onboarding_feature_calendar_body">Stay connected with your community</string>
+    <string name="onboarding_feature_alarm_title">Alarm</string>
+    <string name="onboarding_feature_alarm_body">Give back to your spiritual home</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_logo_content_description">inFaith logo</string>
+    <string name="onboarding_next_content_description">Continue</string>
 </resources>
