@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+
 package com.example.infaith.presentation.onboarding
 
 import androidx.compose.foundation.BorderStroke
@@ -37,13 +39,35 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.infaith.R
 import com.example.infaith.ui.theme.InFaithTheme
+
+private val OnboardingInter = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_bold, FontWeight.Bold)
+)
+
+private val OnboardingPlayfairDisplay = FontFamily(
+    Font(
+        R.font.playfair_display_variable,
+        FontWeight.Normal,
+        variationSettings = FontVariation.Settings(FontVariation.Setting("wght", 400f))
+    ),
+    Font(
+        R.font.playfair_display_variable,
+        FontWeight.Bold,
+        variationSettings = FontVariation.Settings(FontVariation.Setting("wght", 700f))
+    )
+)
 
 @Composable
 fun OnBoardingScreen(modifier: Modifier = Modifier) {
@@ -67,7 +91,7 @@ fun OnBoardingScreen(modifier: Modifier = Modifier) {
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(38.dp))
 
             Image(
                 painter = painterResource(logoRes),
@@ -78,28 +102,29 @@ fun OnBoardingScreen(modifier: Modifier = Modifier) {
                 contentScale = ContentScale.Fit
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(50.dp))
 
             Text(
                 text = stringResource(R.string.onboarding_welcome_title),
                 style = MaterialTheme.typography.headlineMedium.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = OnboardingPlayfairDisplay,
                     fontWeight = FontWeight.Bold
                 ),
+                fontSize = 30.sp,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Text(
                 text = stringResource(R.string.onboarding_welcome_subtitle),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = OnboardingInter),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(36.dp))
 
             OnboardingFeatureCard(
                 iconRes = R.drawable.ic_book,
@@ -107,7 +132,7 @@ fun OnBoardingScreen(modifier: Modifier = Modifier) {
                 body = stringResource(R.string.onboarding_feature_daily_body)
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             OnboardingFeatureCard(
                 iconRes = R.drawable.ic_calendar,
@@ -115,7 +140,7 @@ fun OnBoardingScreen(modifier: Modifier = Modifier) {
                 body = stringResource(R.string.onboarding_feature_calendar_body)
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             OnboardingFeatureCard(
                 iconRes = R.drawable.ic_heart,
@@ -123,14 +148,14 @@ fun OnBoardingScreen(modifier: Modifier = Modifier) {
                 body = stringResource(R.string.onboarding_feature_alarm_body)
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(36.dp))
 
             Button(
                 onClick = { /* TODO: navigate when auth/home flow exists */ },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
-                shape = RoundedCornerShape(50),
+                shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
@@ -139,7 +164,10 @@ fun OnBoardingScreen(modifier: Modifier = Modifier) {
             ) {
                 Text(
                     text = stringResource(R.string.onboarding_next),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = OnboardingInter,
+                        fontWeight = FontWeight.Bold
+                    )
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Icon(
@@ -194,7 +222,7 @@ private fun OnboardingFeatureCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = OnboardingPlayfairDisplay,
                         fontWeight = FontWeight.Bold
                     ),
                     color = MaterialTheme.colorScheme.onSurface
@@ -202,7 +230,7 @@ private fun OnboardingFeatureCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = body,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
