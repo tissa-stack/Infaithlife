@@ -44,6 +44,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
-        const val SPLASH_HOLD_MS = 2_000L
+        const val SPLASH_HOLD_MS = 1_000L
     }
 }

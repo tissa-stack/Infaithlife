@@ -32,22 +32,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.infaith.R
+import com.example.infaith.ui.theme.InFaithTheme
 
 @Composable
 fun OnBoardingScreen(modifier: Modifier = Modifier) {
     val scroll = rememberScrollState()
     val logoRes = if (isSystemInDarkTheme()) {
-        R.drawable.img_infaith_dark
+        R.drawable.img_logo_on_dark
     } else {
-        R.drawable.img_infaith_light
+        R.drawable.img_logo_on_light
     }
 
     Surface(
@@ -69,8 +73,8 @@ fun OnBoardingScreen(modifier: Modifier = Modifier) {
                 painter = painterResource(logoRes),
                 contentDescription = stringResource(R.string.onboarding_logo_content_description),
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 160.dp),
+                    .width(175.dp)
+                    .height(165.dp),
                 contentScale = ContentScale.Fit
             )
 
@@ -159,7 +163,7 @@ private fun OnboardingFeatureCard(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().shadow(elevation=4.dp, spotColor = MaterialTheme.colorScheme.inversePrimary, shape = RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
@@ -203,5 +207,21 @@ private fun OnboardingFeatureCard(
                 )
             }
         }
+    }
+}
+
+@Preview(showBackground = true, name = "Onboarding Light Mode")
+@Composable
+private fun OnBoardingScreenPreview() {
+    InFaithTheme(darkTheme = false) {
+        OnBoardingScreen()
+    }
+}
+
+@Preview(showBackground = true, name = "Onboarding Dark Mode")
+@Composable
+private fun OnBoardingScreenPreviewDark() {
+    InFaithTheme(darkTheme = true) {
+        OnBoardingScreen()
     }
 }

@@ -11,7 +11,7 @@ private val Black = Color(0xFF000000)
 // Light
 val LightBackground = White
 val LightSurface = White
-val LightSurfaceVariant = Color(0xFFFFF5F0)
+val LightSurfaceVariant = Color(0xFFFFFFFF)
 val LightPrimaryContainer = Color(0xFFFFE8D9)
 val LightOnBackground = Color(0xFF1A1A1A)
 val LightOnSurface = Color(0xFF1A1A1A)
