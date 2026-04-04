@@ -12,4 +12,23 @@
     <string name="onboarding_next">Next</string>
     <string name="onboarding_logo_content_description">inFaith logo</string>
     <string name="onboarding_next_content_description">Continue</string>
+
+    <string name="onboarding2_sign_in_google">Sign in with Google</string>
+    <string name="onboarding2_continue_guest">Continue as guest</string>
+    <string name="onboarding2_brand_wordmark">inFaith</string>
+    <string name="onboarding2_google_icon_content_description">Google</string>
+    <string name="onboarding2_guest_icon_content_description">Continue as guest</string>
+    <string name="onboarding2_legal"><![CDATA[* By signing up, you agree to receive important notifications and promotional communications from Infaith (Email, Push notifications, SMS, Calls). You may opt out at any time by updating your preferences in Settings > Notifications, replying STOP to SMS messages, or requesting to be removed during a call. Message, call, and data rates may apply. Message and call frequency may vary. See our Terms of Use for more information.]]></string>
+
+    <string name="interest_brand_title">InFaith</string>
+    <string name="interest_screen_title">Select your interests</string>
+    <string name="interest_screen_subtitle">Choose topics you’d like to focus on (Select 2–4 topics)</string>
+    <string name="interest_faith_trust">Faith &amp; Trust</string>
+    <string name="interest_prayer">Prayer</string>
+    <string name="interest_love_relationships">Love &amp; Relationships</string>
+    <string name="interest_hope_encouragement">Hope &amp; Encouragement</string>
+    <string name="interest_wisdom_guidance">Wisdom &amp; Guidance</string>
+    <string name="interest_continue">Continue</string>
+    <string name="interest_item_selected_content_description">Selected</string>
+    <string name="interest_item_unselected_content_description">Not selected</string>
 </resources>

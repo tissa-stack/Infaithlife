@@ -1,5 +1,3 @@
-@file:OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-
 package com.example.infaith.presentation.onboarding
 
 import androidx.compose.foundation.BorderStroke
@@ -39,9 +37,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -50,27 +45,11 @@ import androidx.compose.ui.unit.sp
 import com.example.infaith.R
 import com.example.infaith.ui.theme.InFaithTheme
 
-private val OnboardingInter = FontFamily(
-    Font(R.font.inter_regular, FontWeight.Normal),
-    Font(R.font.inter_medium, FontWeight.Medium),
-    Font(R.font.inter_bold, FontWeight.Bold)
-)
-
-private val OnboardingPlayfairDisplay = FontFamily(
-    Font(
-        R.font.playfair_display_variable,
-        FontWeight.Normal,
-        variationSettings = FontVariation.Settings(FontVariation.Setting("wght", 400f))
-    ),
-    Font(
-        R.font.playfair_display_variable,
-        FontWeight.Bold,
-        variationSettings = FontVariation.Settings(FontVariation.Setting("wght", 700f))
-    )
-)
-
 @Composable
-fun OnBoardingScreen(modifier: Modifier = Modifier) {
+fun OnBoardingScreen(
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val scroll = rememberScrollState()
     val logoRes = if (isSystemInDarkTheme()) {
         R.drawable.img_logo_on_dark
@@ -151,7 +130,7 @@ fun OnBoardingScreen(modifier: Modifier = Modifier) {
             Spacer(modifier = Modifier.height(36.dp))
 
             Button(
-                onClick = { /* TODO: navigate when auth/home flow exists */ },
+                onClick = onNext,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
@@ -242,7 +221,7 @@ private fun OnboardingFeatureCard(
 @Composable
 private fun OnBoardingScreenPreview() {
     InFaithTheme(darkTheme = false) {
-        OnBoardingScreen()
+        OnBoardingScreen(onNext = {})
     }
 }
 
@@ -250,6 +229,6 @@ private fun OnBoardingScreenPreview() {
 @Composable
 private fun OnBoardingScreenPreviewDark() {
     InFaithTheme(darkTheme = true) {
-        OnBoardingScreen()
+        OnBoardingScreen(onNext = {})
     }
 }

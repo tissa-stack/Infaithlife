@@ -6,6 +6,8 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.example.infaith.presentation.onboarding.OnBoardingScreen
+import com.example.infaith.presentation.onboarding.OnBoardingScreen2
+import com.example.infaith.presentation.onboarding.SelectInterestScreen
 
 @Composable
 fun InFaithNavHost(
@@ -18,7 +20,20 @@ fun InFaithNavHost(
         modifier = modifier
     ) {
         composable(Routes.ONBOARDING) {
-            OnBoardingScreen()
+            OnBoardingScreen(
+                onNext = { navController.navigate(Routes.ONBOARDING_2) }
+            )
+        }
+        composable(Routes.ONBOARDING_2) {
+            OnBoardingScreen2(
+                onSignInWithGoogle = { navController.navigate(Routes.SELECT_INTERESTS) },
+                onContinueAsGuest = { navController.navigate(Routes.SELECT_INTERESTS) }
+            )
+        }
+        composable(Routes.SELECT_INTERESTS) {
+            SelectInterestScreen(
+                onContinue = { /* TODO: next onboarding / home */ }
+            )
         }
     }
 }
