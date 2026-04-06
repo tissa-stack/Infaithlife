@@ -53,7 +53,10 @@ private val CardCorner = 16.dp
 private val CardInnerPadding = 16.dp
 
 @Composable
-fun HomeScreen(modifier: Modifier = Modifier) {
+fun HomeScreen(
+    onOpenNotifications: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
     val onPrimary = MaterialTheme.colorScheme.onPrimary
@@ -65,6 +68,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             .verticalScroll(rememberScrollState())
     ) {
         HomeTopBar(
+            onOpenNotifications = onOpenNotifications,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 12.dp)
@@ -98,7 +102,10 @@ fun HomeScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun HomeTopBar(modifier: Modifier = Modifier) {
+private fun HomeTopBar(
+    onOpenNotifications: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -124,7 +131,7 @@ private fun HomeTopBar(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.primary
             )
         }
-        IconButton(onClick = { /* TODO: notifications */ }) {
+        IconButton(onClick = onOpenNotifications) {
             Icon(
                 painter = painterResource(R.drawable.ic_notification),
                 contentDescription = stringResource(R.string.home_notifications_content_description),
@@ -178,8 +185,8 @@ private fun DailyPromiseCard(
                 Text(
                     text = stringResource(R.string.home_daily_promise_reference),
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = OnboardingInter,
-                        fontWeight = FontWeight.Bold
+                        fontFamily = OnboardingPlayfairDisplay,
+                        fontWeight = FontWeight.Normal
                     ),
                     color = primary
                 )
@@ -199,7 +206,7 @@ private fun DailyPromiseCard(
                             SpanStyle(
                                 color = primary,
                                 fontFamily = OnboardingPlayfairDisplay,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Medium
                             )
                         ) {
                             append(stringResource(R.string.home_daily_promise_explanation_label))

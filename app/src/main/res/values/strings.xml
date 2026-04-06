@@ -50,4 +50,13 @@
     <string name="home_share_infaith_title">Share Infaith</string>
     <string name="home_share_infaith_subtitle">Your generosity helps our community grow</string>
     <string name="home_share_infaith_button">Share</string>
+
+    <string name="notifications_title">NOTIFICATIONS</string>
+    <string name="notifications_subtitle">Stay updated daily</string>
+    <string name="notifications_mark_all_read">Mark as read</string>
+    <string name="notifications_back_content_description">Back</string>
+    <string name="notifications_item_daily_promise_title">Daily Promise</string>
+    <string name="notifications_item_daily_promise_body">Today\'s Promise \'Walking in Faith\' is now available.</string>
+    <string name="notifications_item_blessed_title">Blessed Moment</string>
+    <string name="notifications_item_blessed_body">Missed your moment \'Healthy Sleep\' with repeat over interval of 5 minutes.</string>
 </resources>

@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.infaith.R
 import com.example.infaith.presentation.home.HomeScreen
+import com.example.infaith.presentation.notification.NotificationScreen
 import com.example.infaith.presentation.onboarding.OnboardingInter
 
 private enum class BottomTab(
@@ -54,9 +55,9 @@ private enum class BottomTab(
         R.string.bottom_tab_alarm
     ),
     Collection(
-        R.drawable.ic_collection,
+        R.drawable.ic_calendar,
         R.drawable.ic_calendar_light,
-        R.drawable.ic_collection_selected,
+        R.drawable.ic_calendar_selected,
         R.string.bottom_tab_collection
     ),
     Profile(
@@ -70,6 +71,7 @@ private enum class BottomTab(
 @Composable
 fun AppBottomNavScreen(modifier: Modifier = Modifier) {
     var selectedTab by remember { mutableStateOf(BottomTab.Home) }
+    var showNotifications by remember { mutableStateOf(false) }
     val isDark = isSystemInDarkTheme()
 
     Scaffold(
@@ -84,7 +86,10 @@ fun AppBottomNavScreen(modifier: Modifier = Modifier) {
                     val selected = selectedTab == tab
                     NavigationBarItem(
                         selected = selected,
-                        onClick = { selectedTab = tab },
+                        onClick = {
+                            showNotifications = false
+                            selectedTab = tab
+                        },
                         icon = {
                             val iconRes = when {
                                 selected -> tab.selectedIconRes
@@ -113,8 +118,11 @@ fun AppBottomNavScreen(modifier: Modifier = Modifier) {
                 .padding(innerPadding),
             color = MaterialTheme.colorScheme.background
         ) {
-            when (selectedTab) {
-                BottomTab.Home -> HomeScreen()
+            when {
+                showNotifications -> NotificationScreen(onBack = { showNotifications = false })
+                selectedTab == BottomTab.Home -> HomeScreen(
+                    onOpenNotifications = { showNotifications = true }
+                )
                 else -> Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = stringResource(selectedTab.titleRes),
