@@ -2,6 +2,7 @@ package com.example.infaith.presentation.navigation
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -25,23 +26,51 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.infaith.R
+import com.example.infaith.presentation.home.HomeScreen
 import com.example.infaith.presentation.onboarding.OnboardingInter
 
 private enum class BottomTab(
-    @DrawableRes val unselectedIconRes: Int,
+    @DrawableRes val unselectedDarkRes: Int,
+    @DrawableRes val unselectedLightRes: Int,
     @DrawableRes val selectedIconRes: Int,
     @StringRes val titleRes: Int
 ) {
-    Home(R.drawable.ic_home, R.drawable.ic_home_selected, R.string.bottom_tab_home),
-    Bible(R.drawable.ic_bible, R.drawable.ic_bible_selected, R.string.bottom_tab_bible),
-    Alarm(R.drawable.ic_alarm, R.drawable.ic_clock_selected, R.string.bottom_tab_alarm),
-    Collection(R.drawable.ic_collection, R.drawable.ic_collection_selected, R.string.bottom_tab_collection),
-    Profile(R.drawable.ic_profile, R.drawable.ic_profile_selected, R.string.bottom_tab_profile)
+    Home(
+        R.drawable.ic_home,
+        R.drawable.ic_home_light,
+        R.drawable.ic_home_selected,
+        R.string.bottom_tab_home
+    ),
+    Bible(
+        R.drawable.ic_bible,
+        R.drawable.ic_bible_light,
+        R.drawable.ic_bible_selected,
+        R.string.bottom_tab_bible
+    ),
+    Alarm(
+        R.drawable.ic_alarm,
+        R.drawable.ic_alarm_light,
+        R.drawable.ic_clock_selected,
+        R.string.bottom_tab_alarm
+    ),
+    Collection(
+        R.drawable.ic_collection,
+        R.drawable.ic_calendar_light,
+        R.drawable.ic_collection_selected,
+        R.string.bottom_tab_collection
+    ),
+    Profile(
+        R.drawable.ic_profile,
+        R.drawable.ic_profile_light,
+        R.drawable.ic_profile_selected,
+        R.string.bottom_tab_profile
+    )
 }
 
 @Composable
 fun AppBottomNavScreen(modifier: Modifier = Modifier) {
     var selectedTab by remember { mutableStateOf(BottomTab.Home) }
+    val isDark = isSystemInDarkTheme()
 
     Scaffold(
         modifier = modifier,
@@ -57,10 +86,13 @@ fun AppBottomNavScreen(modifier: Modifier = Modifier) {
                         selected = selected,
                         onClick = { selectedTab = tab },
                         icon = {
+                            val iconRes = when {
+                                selected -> tab.selectedIconRes
+                                isDark -> tab.unselectedDarkRes
+                                else -> tab.unselectedLightRes
+                            }
                             Icon(
-                                painter = painterResource(
-                                    if (selected) tab.selectedIconRes else tab.unselectedIconRes
-                                ),
+                                painter = painterResource(iconRes),
                                 contentDescription = stringResource(tab.titleRes),
                                 tint = Color.Unspecified
                             )
@@ -81,12 +113,15 @@ fun AppBottomNavScreen(modifier: Modifier = Modifier) {
                 .padding(innerPadding),
             color = MaterialTheme.colorScheme.background
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(
-                    text = stringResource(selectedTab.titleRes),
-                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = OnboardingInter),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
+            when (selectedTab) {
+                BottomTab.Home -> HomeScreen()
+                else -> Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(selectedTab.titleRes),
+                        style = MaterialTheme.typography.headlineSmall.copy(fontFamily = OnboardingInter),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
             }
         }
     }

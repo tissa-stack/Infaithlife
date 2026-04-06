@@ -36,4 +36,18 @@
     <string name="bottom_tab_alarm">Alarm</string>
     <string name="bottom_tab_collection">Collection</string>
     <string name="bottom_tab_profile">Profile</string>
+
+    <string name="home_good_morning">GOOD MORNING</string>
+    <string name="home_notifications_content_description">Notifications</string>
+    <string name="home_daily_promise_title">Daily Promise</string>
+    <string name="home_daily_promise_reference">Hebrews 11:1 KJV</string>
+    <string name="home_daily_promise_verse">Now faith is confidence in what we hope for and assurance about what we do not see. Today, let us remember that our journey with God …</string>
+    <string name="home_daily_promise_explanation_label">Explanation:</string>
+    <string name="home_daily_promise_explanation_body">God loves every person so deeply that He sent Jesus to die for us. Anyone who believes in Jesus will not be eternally lost but will have eternal life.</string>
+    <string name="home_play">Play</string>
+    <string name="home_share">Share</string>
+    <string name="home_share_verse_content_description">Share verse</string>
+    <string name="home_share_infaith_title">Share Infaith</string>
+    <string name="home_share_infaith_subtitle">Your generosity helps our community grow</string>
+    <string name="home_share_infaith_button">Share</string>
 </resources>
