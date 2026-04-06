@@ -31,4 +31,9 @@
     <string name="interest_continue">Continue</string>
     <string name="interest_item_selected_content_description">Selected</string>
     <string name="interest_item_unselected_content_description">Not selected</string>
+    <string name="bottom_tab_home">Home</string>
+    <string name="bottom_tab_bible">Bible</string>
+    <string name="bottom_tab_alarm">Alarm</string>
+    <string name="bottom_tab_collection">Collection</string>
+    <string name="bottom_tab_profile">Profile</string>
 </resources>

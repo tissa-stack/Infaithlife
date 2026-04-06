@@ -212,7 +212,7 @@ private fun InterestTopicCard(
     val border: BorderStroke? = when {
         selected -> null
         isDark -> null
-        else -> BorderStroke(1.dp, primary)
+        else -> BorderStroke(0.5.dp, primary)
     }
 
     val titleColor = when {

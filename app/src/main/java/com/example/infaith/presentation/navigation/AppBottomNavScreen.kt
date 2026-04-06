@@ -1,0 +1,93 @@
+package com.example.infaith.presentation.navigation
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.example.infaith.R
+import com.example.infaith.presentation.onboarding.OnboardingInter
+
+private enum class BottomTab(
+    @DrawableRes val unselectedIconRes: Int,
+    @DrawableRes val selectedIconRes: Int,
+    @StringRes val titleRes: Int
+) {
+    Home(R.drawable.ic_home, R.drawable.ic_home_selected, R.string.bottom_tab_home),
+    Bible(R.drawable.ic_bible, R.drawable.ic_bible_selected, R.string.bottom_tab_bible),
+    Alarm(R.drawable.ic_alarm, R.drawable.ic_clock_selected, R.string.bottom_tab_alarm),
+    Collection(R.drawable.ic_collection, R.drawable.ic_collection_selected, R.string.bottom_tab_collection),
+    Profile(R.drawable.ic_profile, R.drawable.ic_profile_selected, R.string.bottom_tab_profile)
+}
+
+@Composable
+fun AppBottomNavScreen(modifier: Modifier = Modifier) {
+    var selectedTab by remember { mutableStateOf(BottomTab.Home) }
+
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                tonalElevation = 0.dp
+            ) {
+                BottomTab.entries.forEach { tab ->
+                    val selected = selectedTab == tab
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = { selectedTab = tab },
+                        icon = {
+                            Icon(
+                                painter = painterResource(
+                                    if (selected) tab.selectedIconRes else tab.unselectedIconRes
+                                ),
+                                contentDescription = stringResource(tab.titleRes),
+                                tint = Color.Unspecified
+                            )
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Color.Unspecified,
+                            unselectedIconColor = Color.Unspecified,
+                            indicatorColor = Color.Transparent
+                        )
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(selectedTab.titleRes),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = OnboardingInter),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+        }
+    }
+}

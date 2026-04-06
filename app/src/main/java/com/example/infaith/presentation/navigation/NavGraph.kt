@@ -32,8 +32,14 @@ fun InFaithNavHost(
         }
         composable(Routes.SELECT_INTERESTS) {
             SelectInterestScreen(
-                onContinue = { /* TODO: next onboarding / home */ }
+                onContinue = {
+                    navController.navigate(Routes.APP_BOTTOM_NAV) {
+                        popUpTo(Routes.ONBOARDING) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
             )
         }
+        composable(Routes.APP_BOTTOM_NAV) { AppBottomNavScreen() }
     }
 }
