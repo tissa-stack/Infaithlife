@@ -84,4 +84,13 @@
     <string name="bible_action_save_prefixed">+ Save</string>
     <string name="bible_action_copy">Copy</string>
     <string name="bible_action_share">Share</string>
+    <string name="bible_listen_chapter_prev_content_description">Previous chapter</string>
+    <string name="bible_listen_chapter_next_content_description">Next chapter</string>
+    <string name="bible_listen_play_pause_content_description">Play or pause</string>
+    <string name="bible_listen_skip_back_content_description">Rewind 15 seconds</string>
+    <string name="bible_listen_skip_forward_content_description">Fast forward 15 seconds</string>
+    <string name="bible_listen_speed_label">%1$.2fx Speed</string>
+    <string name="bible_listen_car_mode">Car Mode</string>
+    <string name="bible_listen_timer">Timer</string>
+    <string name="bible_listen_time_remaining">%1$s left</string>
 </resources>
