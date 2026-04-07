@@ -59,4 +59,23 @@
     <string name="notifications_item_daily_promise_body">Today\'s Promise \'Walking in Faith\' is now available.</string>
     <string name="notifications_item_blessed_title">Blessed Moment</string>
     <string name="notifications_item_blessed_body">Missed your moment \'Healthy Sleep\' with repeat over interval of 5 minutes.</string>
+
+    <string name="bible_versions_title">BIBLE VERSIONS</string>
+    <string name="bible_versions_subtitle">Select your bible version</string>
+    <string name="bible_language_label">Language</string>
+    <string name="bible_select_language">Select Language</string>
+    <string name="bible_section_downloaded">Downloaded</string>
+    <string name="bible_section_english_versions">English Versions (%1$d)</string>
+    <string name="bible_back_content_description">Back</string>
+    <string name="bible_search_content_description">Search languages</string>
+    <string name="bible_search_hint">Search languages</string>
+    <string name="bible_download_content_description">Download</string>
+    <string name="bible_downloaded_content_description">Downloaded</string>
+    <string name="bible_language_audio_content_description">Audio available</string>
+    <string name="bible_home_title">THE HOLY BIBLE</string>
+    <string name="bible_home_subtitle">Read, listen and discover</string>
+    <string name="bible_home_search_hint">Search Book, Chapter, Verse</string>
+    <string name="bible_old_testament">Old Testament</string>
+    <string name="bible_new_testament">New Testament</string>
+    <string name="bible_book_label">Book-%1$d</string>
 </resources>
