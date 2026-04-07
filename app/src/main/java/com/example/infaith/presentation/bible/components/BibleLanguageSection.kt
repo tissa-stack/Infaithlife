@@ -1,10 +1,10 @@
-package com.example.infaith.presentation.bible
+package com.example.infaith.presentation.bible.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -59,7 +59,6 @@ fun BibleLanguageSummaryCard(
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
     val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val shape = RoundedCornerShape(BibleUiTokens.CardCornerRadius)
 
     Card(

@@ -27,8 +27,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.infaith.R
-import com.example.infaith.presentation.bible.BibleScreen
-import com.example.infaith.presentation.bible.SelectBibleScreen
+import com.example.infaith.presentation.bible.screens.BibleScreen
+import com.example.infaith.presentation.bible.screens.SelectBibleScreen
 import com.example.infaith.presentation.home.HomeScreen
 import com.example.infaith.presentation.notification.NotificationScreen
 import com.example.infaith.presentation.onboarding.OnboardingInter

@@ -1,4 +1,4 @@
-package com.example.infaith.presentation.bible
+package com.example.infaith.presentation.bible.screens
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Column
@@ -23,6 +23,13 @@ import androidx.compose.ui.unit.dp
 import com.example.infaith.data.models.Bible
 import com.example.infaith.data.models.BibleLanguage
 import com.example.infaith.data.models.DownloadStatus
+import com.example.infaith.presentation.bible.components.BibleAvailableSection
+import com.example.infaith.presentation.bible.components.BibleDownloadedSection
+import com.example.infaith.presentation.bible.components.BibleLanguagePickerBody
+import com.example.infaith.presentation.bible.components.BibleLanguageSummaryCard
+import com.example.infaith.presentation.bible.components.BibleUiTokens
+import com.example.infaith.presentation.bible.components.BibleVersionsTopBar
+import com.example.infaith.presentation.bible.components.BibleVersionsUiState
 import com.example.infaith.ui.theme.InFaithTheme
 
 @Composable

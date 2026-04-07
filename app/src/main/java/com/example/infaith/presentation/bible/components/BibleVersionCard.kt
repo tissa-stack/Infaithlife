@@ -1,4 +1,4 @@
-package com.example.infaith.presentation.bible
+package com.example.infaith.presentation.bible.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -28,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
@@ -131,7 +130,7 @@ fun BibleVersionCard(
                 Text(
                     text = bible.fullName,
                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
-                    color = onSurface,
+                    color = subtitleColor,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }

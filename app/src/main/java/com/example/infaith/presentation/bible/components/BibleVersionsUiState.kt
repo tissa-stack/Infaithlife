@@ -1,4 +1,4 @@
-package com.example.infaith.presentation.bible
+package com.example.infaith.presentation.bible.components
 
 import com.example.infaith.data.models.Bible
 import com.example.infaith.data.models.BibleLanguage

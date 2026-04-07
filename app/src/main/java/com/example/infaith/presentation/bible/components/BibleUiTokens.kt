@@ -1,4 +1,4 @@
-package com.example.infaith.presentation.bible
+package com.example.infaith.presentation.bible.components
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp

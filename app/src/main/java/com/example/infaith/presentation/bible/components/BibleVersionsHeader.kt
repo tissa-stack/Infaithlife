@@ -1,4 +1,4 @@
-package com.example.infaith.presentation.bible
+package com.example.infaith.presentation.bible.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
