@@ -145,6 +145,10 @@ fun AppBottomNavScreen(modifier: Modifier = Modifier) {
                     )
                 selectedTab == BottomTab.Bible -> BibleScreen(
                     selectedBibleShortName = selectedBibleVersion ?: "KJV",
+                    onBack = {
+                        showNotifications = false
+                        selectedTab = BottomTab.Home
+                    },
                     onOpenSelectBible = { showSelectBibleScreen = true }
                 )
                 else -> Box(contentAlignment = Alignment.Center) {

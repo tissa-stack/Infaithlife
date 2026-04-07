@@ -78,4 +78,10 @@
     <string name="bible_old_testament">Old Testament</string>
     <string name="bible_new_testament">New Testament</string>
     <string name="bible_book_label">Book-%1$d</string>
+    <string name="bible_chapter_label">Chapter-%1$d</string>
+    <string name="bible_listen_label">Listen</string>
+    <string name="bible_action_save">Save</string>
+    <string name="bible_action_save_prefixed">+ Save</string>
+    <string name="bible_action_copy">Copy</string>
+    <string name="bible_action_share">Share</string>
 </resources>
