@@ -16,6 +16,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,6 +29,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.infaith.R
+import com.example.infaith.presentation.alarm.BlessedMomentAlarm
+import com.example.infaith.presentation.alarm.BlessedMomentsScreen
+import com.example.infaith.presentation.alarm.CreateBlessedMomentScreen
 import com.example.infaith.presentation.bible.screens.BibleScreen
 import com.example.infaith.presentation.bible.screens.SelectBibleScreen
 import com.example.infaith.presentation.home.HomeScreen
@@ -77,6 +82,9 @@ fun AppBottomNavScreen(modifier: Modifier = Modifier) {
     var showNotifications by remember { mutableStateOf(false) }
     var selectedBibleVersion by rememberSaveable { mutableStateOf<String?>(null) }
     var showSelectBibleScreen by rememberSaveable { mutableStateOf(true) }
+    var showCreateBlessedMoment by rememberSaveable { mutableStateOf(false) }
+    var editingBlessedAlarmId by rememberSaveable { mutableStateOf<String?>(null) }
+    val blessedAlarms = remember { mutableStateListOf<BlessedMomentAlarm>() }
     val isDark = isSystemInDarkTheme()
 
     Scaffold(
@@ -94,6 +102,10 @@ fun AppBottomNavScreen(modifier: Modifier = Modifier) {
                         onClick = {
                             showNotifications = false
                             selectedTab = tab
+                            if (tab != BottomTab.Alarm) {
+                                showCreateBlessedMoment = false
+                                editingBlessedAlarmId = null
+                            }
                         },
                         icon = {
                             val iconRes = when {
@@ -150,6 +162,58 @@ fun AppBottomNavScreen(modifier: Modifier = Modifier) {
                         selectedTab = BottomTab.Home
                     },
                     onOpenSelectBible = { showSelectBibleScreen = true }
+                )
+                selectedTab == BottomTab.Alarm && showCreateBlessedMoment -> {
+                    val editingId = editingBlessedAlarmId
+                    val alarmBeingEdited =
+                        editingId?.let { id -> blessedAlarms.find { it.id == id } }
+                    key(editingId ?: "new_blessed_moment") {
+                        CreateBlessedMomentScreen(
+                            initialAlarm = alarmBeingEdited,
+                            onBack = {
+                                showCreateBlessedMoment = false
+                                editingBlessedAlarmId = null
+                            },
+                            onSave = { saved ->
+                                if (editingId != null) {
+                                    val i = blessedAlarms.indexOfFirst { it.id == editingId }
+                                    if (i >= 0) {
+                                        blessedAlarms[i] = saved.copy(id = editingId)
+                                    }
+                                    editingBlessedAlarmId = null
+                                } else {
+                                    blessedAlarms.add(0, saved)
+                                }
+                                showCreateBlessedMoment = false
+                            },
+                            onDelete = if (editingId != null) {
+                                {
+                                    blessedAlarms.removeAll { it.id == editingId }
+                                    editingBlessedAlarmId = null
+                                    showCreateBlessedMoment = false
+                                }
+                            } else {
+                                null
+                            }
+                        )
+                    }
+                }
+                selectedTab == BottomTab.Alarm -> BlessedMomentsScreen(
+                    alarms = blessedAlarms,
+                    onAlarmEnabledChange = { id, enabled ->
+                        val i = blessedAlarms.indexOfFirst { it.id == id }
+                        if (i >= 0) {
+                            blessedAlarms[i] = blessedAlarms[i].copy(enabled = enabled)
+                        }
+                    },
+                    onAddBlessedMoment = {
+                        editingBlessedAlarmId = null
+                        showCreateBlessedMoment = true
+                    },
+                    onAlarmClick = { alarm ->
+                        editingBlessedAlarmId = alarm.id
+                        showCreateBlessedMoment = true
+                    }
                 )
                 else -> Box(contentAlignment = Alignment.Center) {
                     Text(

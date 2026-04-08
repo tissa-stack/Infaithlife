@@ -59,6 +59,46 @@
     <string name="notifications_item_daily_promise_body">Today\'s Promise \'Walking in Faith\' is now available.</string>
     <string name="notifications_item_blessed_title">Blessed Moment</string>
     <string name="notifications_item_blessed_body">Missed your moment \'Healthy Sleep\' with repeat over interval of 5 minutes.</string>
+    <string name="blessed_moments_title">BLESSED MOMENTS</string>
+    <string name="blessed_moments_subtitle">Cherish your blessings</string>
+    <string name="blessed_moments_add_label">Add A Blessed Moment</string>
+    <string name="blessed_moments_subtitle_caps">Cherish Your Blessings</string>
+    <string name="blessed_moments_back">Back</string>
+    <string name="blessed_moments_save">Save</string>
+    <string name="blessed_moments_delete_alarm">Delete Alarm</string>
+    <string name="blessed_moments_alarm_time_label">Alarm time</string>
+    <string name="blessed_moments_alarm_time_value">11:00 PM</string>
+    <string name="blessed_moments_option_message_type">Select your message type</string>
+    <string name="blessed_moments_option_message_value">Infaith</string>
+    <string name="blessed_moments_option_sound">Alarm sound</string>
+    <string name="blessed_moments_option_sound_value">Cherry Blossom</string>
+    <string name="blessed_moments_option_repeat">Repeat interval</string>
+    <string name="blessed_moments_option_repeat_value">5 min</string>
+    <string name="blessed_moments_option_name">Alarm name</string>
+    <string name="blessed_moments_option_name_value">Healthy sleep</string>
+    <string name="blessed_moments_sheet_message_title">Select your message type</string>
+    <string name="blessed_moments_sheet_repeat_title">Repeat interval</string>
+    <string name="blessed_moments_sheet_alarm_name_title">Alarm name</string>
+    <string name="blessed_moments_search_music">Search music</string>
+    <string name="blessed_moments_repeat_5">5 min</string>
+    <string name="blessed_moments_repeat_10">10 min</string>
+    <string name="blessed_moments_repeat_15">15 min</string>
+    <string name="blessed_moments_repeat_20">20 min</string>
+
+    <string-array name="blessed_moments_message_type_options">
+        <item>Infaith</item>
+        <item>Daily verse</item>
+        <item>Custom message</item>
+    </string-array>
+    <string-array name="blessed_moments_ringtone_names">
+        <item>Night Sky</item>
+        <item>Mountain Peaks</item>
+        <item>Forest Trails</item>
+        <item>Sunset Horizon</item>
+        <item>Desert Sands</item>
+        <item>Rainy Day</item>
+        <item>Cherry Blossom</item>
+    </string-array>
 
     <string name="bible_versions_title">BIBLE VERSIONS</string>
     <string name="bible_versions_subtitle">Select your bible version</string>
