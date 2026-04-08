@@ -45,7 +45,7 @@ fun BibleVerseActionsBottomSheet(
             ) {
                 VerseActionButton(
                     text = stringResource(R.string.bible_action_save_prefixed),
-                    iconRes = R.drawable.ic_book,
+                    iconRes = R.drawable.ic_save,
                     showBorder = !isDark,
                     onClick = onSave,
                     modifier = Modifier.weight(1f)

@@ -1,19 +1,33 @@
 package com.example.infaith.presentation.bible.modal
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun BibleListenPlayerBottomSheet(
     visible: Boolean,
-    isDark: Boolean,
+    /** When true, the sheet body shows speed controls instead of the main player chrome. */
+    showSpeedPanel: Boolean,
+    /** When true, the sheet body shows timer controls instead of the main player chrome. */
+    showTimerPanel: Boolean,
+    /** Invoked when leaving a sub-panel (speed or timer) to return to the main player UI. */
+    onExitSubPanel: () -> Unit,
+    /** Invoked when the whole listen sheet is dismissed (only when the main player is showing). */
     onDismiss: () -> Unit,
+    isDark: Boolean,
+    playbackSpeed: Float,
+    onPlaybackSpeedChange: (Float) -> Unit,
     progress: Float,
     positionMs: Long,
     durationMs: Long,
@@ -24,31 +38,77 @@ fun BibleListenPlayerBottomSheet(
     onSpeedClick: () -> Unit,
     onCarModeClick: () -> Unit,
     onTimerClick: () -> Unit,
-    onSaveClick: () -> Unit
+    onSaveClick: () -> Unit,
+    timerSelectedOption: BibleTimerOption,
+    onTimerOptionSelected: (BibleTimerOption) -> Unit,
+    timerEndOfChapterCount: Int,
+    onTimerEndOfChapterCountChange: (Int) -> Unit,
+    onTimerStart: () -> Unit
 ) {
     if (visible) {
-        val listenSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        // ModalBottomSheet animates to Hidden before onDismissRequest; without blocking that transition,
+        // the sheet stays dismissed while `visible` is still true. Block hide while a sub-panel is open
+        // and only swap content via onExitSubPanel. rememberUpdatedState avoids stale flags inside
+        // the remembered confirmValueChange lambda.
+        val showSpeedPanelNow by rememberUpdatedState(showSpeedPanel)
+        val showTimerPanelNow by rememberUpdatedState(showTimerPanel)
+        val onExitSubPanelNow by rememberUpdatedState(onExitSubPanel)
+        val onDismissNow by rememberUpdatedState(onDismiss)
+        val listenSheetState = rememberModalBottomSheetState(
+            skipPartiallyExpanded = true,
+            confirmValueChange = { newValue ->
+                val subPanelOpen = showSpeedPanelNow || showTimerPanelNow
+                if (subPanelOpen && newValue == SheetValue.Hidden) {
+                    onExitSubPanelNow()
+                    false
+                } else {
+                    true
+                }
+            }
+        )
         ModalBottomSheet(
-            onDismissRequest = onDismiss,
+            onDismissRequest = {
+                val subPanelOpen = showSpeedPanelNow || showTimerPanelNow
+                if (subPanelOpen) {
+                    onExitSubPanelNow()
+                } else {
+                    onDismissNow()
+                }
+            },
             sheetState = listenSheetState,
             containerColor = MaterialTheme.colorScheme.surface,
             dragHandle = { BibleBottomSheetDragHandle() },
             shape = RoundedCornerShape(0.dp)
         ) {
-            BibleListenPlayerContent(
-                isDark = isDark,
-                progress = progress,
-                positionMs = positionMs,
-                durationMs = durationMs,
-                isPlaying = isPlaying,
-                onPlayPause = onPlayPause,
-                onSkipBack = onSkipBack,
-                onSkipForward = onSkipForward,
-                onSpeedClick = onSpeedClick,
-                onCarModeClick = onCarModeClick,
-                onTimerClick = onTimerClick,
-                onSaveClick = onSaveClick
-            )
+            when {
+                showSpeedPanel -> BiblePlaybackSpeedSheetContent(
+                    speed = playbackSpeed,
+                    onSpeedChange = onPlaybackSpeedChange,
+                    modifier = Modifier.padding(bottom = 28.dp)
+                )
+                showTimerPanel -> BibleListenTimerSheetContent(
+                    selectedOption = timerSelectedOption,
+                    onOptionSelected = onTimerOptionSelected,
+                    endOfChapterCount = timerEndOfChapterCount,
+                    onEndOfChapterCountChange = onTimerEndOfChapterCountChange,
+                    onStart = onTimerStart
+                )
+                else -> BibleListenPlayerContent(
+                    isDark = isDark,
+                    playbackSpeed = playbackSpeed,
+                    progress = progress,
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    isPlaying = isPlaying,
+                    onPlayPause = onPlayPause,
+                    onSkipBack = onSkipBack,
+                    onSkipForward = onSkipForward,
+                    onSpeedClick = onSpeedClick,
+                    onCarModeClick = onCarModeClick,
+                    onTimerClick = onTimerClick,
+                    onSaveClick = onSaveClick
+                )
+            }
         }
     }
 }

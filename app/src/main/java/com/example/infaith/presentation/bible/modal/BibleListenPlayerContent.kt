@@ -20,8 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -35,6 +33,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.infaith.R
+import com.example.infaith.presentation.bible.components.SleekSlider
 import com.example.infaith.presentation.bible.components.formatClockMs
 import com.example.infaith.presentation.bible.components.formatRemainingShort
 import com.example.infaith.presentation.onboarding.OnboardingInter
@@ -47,6 +46,7 @@ import com.example.infaith.ui.theme.InFaithTheme
 @Composable
 fun BibleListenPlayerContent(
     isDark: Boolean,
+    playbackSpeed: Float,
     progress: Float,
     positionMs: Long,
     durationMs: Long,
@@ -62,30 +62,25 @@ fun BibleListenPlayerContent(
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
     val remainingMs = (durationMs - positionMs).coerceAtLeast(0L)
-    val trackIdle = if (isDark) onSurface.copy(alpha = 0.35f) else onSurface.copy(alpha = 0.25f)
+    val inactiveTrack = if (isDark) onSurface.copy(alpha = 0.45f) else Color.Black
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
-            .padding(bottom = 24.dp)
+            .padding(vertical= 24.dp)
     ) {
-        Spacer(modifier = Modifier.height(25.dp))
-        Slider(
+        Spacer(modifier = Modifier.height(10.dp))
+        SleekSlider(
             value = progress,
             onValueChange = { },
+            modifier = Modifier.fillMaxWidth(),
+            valueRange = 0f..1f,
             enabled = false,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(2.dp),
-            colors = SliderDefaults.colors(
-                thumbColor = primary,
-                activeTrackColor = primary,
-                inactiveTrackColor = trackIdle,
-                disabledThumbColor = primary,
-                disabledActiveTrackColor = primary,
-                disabledInactiveTrackColor = trackIdle
-            )
+            activeTrackColor = primary,
+            inactiveTrackColor = inactiveTrack,
+            trackHeight = 3.dp,
+            thumbRadius = 7.dp
         )
         Spacer(modifier = Modifier.height(10.dp))
         Row(
@@ -174,7 +169,7 @@ fun BibleListenPlayerContent(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             ListenAuxButton(
-                text = stringResource(R.string.bible_listen_speed_label, 1.0f),
+                text = stringResource(R.string.bible_listen_speed_label, playbackSpeed),
                 iconRes = null,
                 onClick = onSpeedClick,
                 modifier = Modifier
@@ -261,6 +256,7 @@ private fun BibleListenPlayerContentPreview() {
     InFaithTheme {
         BibleListenPlayerContent(
             isDark = false,
+            playbackSpeed = 1f,
             progress = 0.45f,
             positionMs = 300_000L,
             durationMs = 656_000L,
@@ -282,6 +278,7 @@ private fun BibleListenPlayerContentDarkPreview() {
     InFaithTheme(darkTheme = true) {
         BibleListenPlayerContent(
             isDark = true,
+            playbackSpeed = 1f,
             progress = 0.45f,
             positionMs = 300_000L,
             durationMs = 656_000L,

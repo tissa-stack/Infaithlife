@@ -3,6 +3,7 @@ package com.example.infaith.presentation.bible.screens
 import android.content.Intent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +29,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -49,6 +54,7 @@ import com.example.infaith.presentation.bible.components.TestamentToggle
 import com.example.infaith.presentation.bible.components.VerseOverviewBody
 import com.example.infaith.presentation.bible.components.VerseUi
 import com.example.infaith.presentation.bible.modal.BibleListenPlayerBottomSheet
+import com.example.infaith.presentation.bible.modal.BibleTimerOption
 import com.example.infaith.presentation.bible.modal.BibleVerseActionsBottomSheet
 import com.example.infaith.presentation.onboarding.OnboardingInter
 import com.example.infaith.presentation.onboarding.OnboardingPlayfairDisplay
@@ -78,8 +84,14 @@ fun BibleScreen(
 
     var listenMode by rememberSaveable { mutableStateOf(false) }
     var showListenPlayer by rememberSaveable { mutableStateOf(false) }
+    var showSpeedSheet by rememberSaveable { mutableStateOf(false) }
+    var showTimerSheet by rememberSaveable { mutableStateOf(false) }
+    var bibleTimerOptionName by rememberSaveable { mutableStateOf(BibleTimerOption.MIN_45.name) }
+    var bibleTimerChapterCount by rememberSaveable { mutableStateOf(1) }
+    var playbackSpeed by rememberSaveable { mutableStateOf(1f) }
     var listenActiveVerseIndex by rememberSaveable { mutableStateOf(0) }
     var listenIsPlaying by rememberSaveable { mutableStateOf(true) }
+    var showCarMode by rememberSaveable { mutableStateOf(false) }
 
     val books = remember {
         listOf(
@@ -100,7 +112,7 @@ fun BibleScreen(
             VerseUi(2, "And there were born unto him seven sons and three daughters."),
             VerseUi(
                 3,
-                "And the Lord said unto Satan, Whence comest thou? Then Satan answered the Lord, and said, From going to and fro in the earth, and from walking up and down in it."
+                "His substance also was seven thousand sheep, and three thousand camels, and five hundred yoke of oxen, and five hundred she asses; and a very great household; so that this man was the greatest of all the men of the east."
             ),
             VerseUi(
                 4,
@@ -133,8 +145,12 @@ fun BibleScreen(
         listenPositionMs.toFloat() / listenDurationMs.toFloat()
     }
 
-    LaunchedEffect(showListenPlayer, listenMode, listenIsPlaying, listenActiveVerseIndex) {
-        if (!showListenPlayer || !listenMode || !listenIsPlaying) return@LaunchedEffect
+    val bibleTimerOption =
+        BibleTimerOption.entries.find { it.name == bibleTimerOptionName } ?: BibleTimerOption.MIN_45
+
+    LaunchedEffect(showListenPlayer, showCarMode, listenMode, listenIsPlaying, listenActiveVerseIndex) {
+        val playbackSurfaceOpen = showListenPlayer || showCarMode
+        if (!playbackSurfaceOpen || !listenMode || !listenIsPlaying) return@LaunchedEffect
         if (verseCount == 0) return@LaunchedEffect
         if (listenIndexClamped >= verseCount - 1) return@LaunchedEffect
         delay(3_200)
@@ -142,11 +158,24 @@ fun BibleScreen(
     }
 
     fun onBackPressed() {
+        if (showCarMode) {
+            showCarMode = false
+            showListenPlayer = true
+            return
+        }
+        if (showSpeedSheet || showTimerSheet) {
+            showSpeedSheet = false
+            showTimerSheet = false
+            return
+        }
         if (showListenPlayer) {
             showListenPlayer = false
             listenMode = false
             listenIsPlaying = false
             listenActiveVerseIndex = 0
+            showSpeedSheet = false
+            showTimerSheet = false
+            showCarMode = false
             return
         }
         when (uiMode) {
@@ -156,6 +185,9 @@ fun BibleScreen(
                 showVerseActions = false
                 listenMode = false
                 showListenPlayer = false
+                showSpeedSheet = false
+                showTimerSheet = false
+                showCarMode = false
                 listenIsPlaying = false
                 listenActiveVerseIndex = 0
             }
@@ -172,8 +204,9 @@ fun BibleScreen(
         }
     }
 
+    Box(modifier = modifier.fillMaxSize()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = BibleUiTokens.ScreenHorizontalPadding, vertical = 20.dp)
     ) {
@@ -269,6 +302,9 @@ fun BibleScreen(
                                 showVerseActions = false
                                 listenMode = false
                                 showListenPlayer = false
+                                showSpeedSheet = false
+                                showTimerSheet = false
+                                showCarMode = false
                                 listenActiveVerseIndex = 0
                                 listenIsPlaying = false
                                 uiMode = BibleUiMode.VERSE_OVERVIEW
@@ -334,13 +370,24 @@ fun BibleScreen(
 
     BibleListenPlayerBottomSheet(
         visible = showListenPlayer && uiMode == BibleUiMode.VERSE_OVERVIEW,
-        isDark = isDark,
+        showSpeedPanel = showSpeedSheet,
+        showTimerPanel = showTimerSheet,
+        onExitSubPanel = {
+            showSpeedSheet = false
+            showTimerSheet = false
+        },
         onDismiss = {
             showListenPlayer = false
             listenMode = false
             listenIsPlaying = false
             listenActiveVerseIndex = 0
+            showSpeedSheet = false
+            showTimerSheet = false
+            showCarMode = false
         },
+        isDark = isDark,
+        playbackSpeed = playbackSpeed,
+        onPlaybackSpeedChange = { playbackSpeed = it },
         progress = listenProgress,
         positionMs = listenPositionMs,
         durationMs = listenDurationMs,
@@ -353,11 +400,69 @@ fun BibleScreen(
             val last = (verseCount - 1).coerceAtLeast(0)
             listenActiveVerseIndex = (listenActiveVerseIndex + 1).coerceAtMost(last)
         },
-        onSpeedClick = { },
-        onCarModeClick = { },
-        onTimerClick = { },
-        onSaveClick = { }
+        onSpeedClick = {
+            showTimerSheet = false
+            showSpeedSheet = true
+        },
+        onCarModeClick = {
+            showSpeedSheet = false
+            showTimerSheet = false
+            showCarMode = true
+            showListenPlayer = false
+        },
+        onTimerClick = {
+            showSpeedSheet = false
+            showTimerSheet = true
+        },
+        onSaveClick = { },
+        timerSelectedOption = bibleTimerOption,
+        onTimerOptionSelected = { bibleTimerOptionName = it.name },
+        timerEndOfChapterCount = bibleTimerChapterCount,
+        onTimerEndOfChapterCountChange = { bibleTimerChapterCount = it },
+        onTimerStart = { showTimerSheet = false }
     )
+
+    if (showCarMode && uiMode == BibleUiMode.VERSE_OVERVIEW) {
+        Dialog(
+            onDismissRequest = {
+                showCarMode = false
+                showListenPlayer = true
+            },
+            properties = DialogProperties(
+                dismissOnBackPress = true,
+                dismissOnClickOutside = false,
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = Color.Transparent
+            ) {
+                BibleCarModeScreen(
+                    bookTitle = selectedBook?.title ?: "Job",
+                    chapter = selectedChapter ?: 1,
+                    verses = verses,
+                    activeVerseIndex = listenIndexClamped,
+                    isPlaying = listenIsPlaying,
+                    progress = listenProgress,
+                    positionMs = listenPositionMs,
+                    durationMs = listenDurationMs,
+                    onClose = {
+                        showCarMode = false
+                        showListenPlayer = true
+                    },
+                    onPlayPause = { listenIsPlaying = !listenIsPlaying },
+                    onRewind30 = {
+                        listenActiveVerseIndex = (listenActiveVerseIndex - 1).coerceAtLeast(0)
+                    },
+                    onSave = { },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+    }
+    }
 }
 
 @Preview(showBackground = true)
