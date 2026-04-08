@@ -37,6 +37,27 @@
     <string name="bottom_tab_collection">Collection</string>
     <string name="bottom_tab_profile">Profile</string>
 
+    <string name="calendar_title">CALENDAR</string>
+    <string name="calendar_subtitle">Dive into stories</string>
+    <string name="calendar_previous_month">Previous month</string>
+    <string name="calendar_next_month">Next month</string>
+    <string name="calendar_date_details_label">Date Details</string>
+
+    <string name="calendar_event_feb_8_title">Ash Wednesday — start of Lent</string>
+    <string name="calendar_event_feb_8_description">A day to remember our need for God and begin a season of prayer, fasting, and generosity. Many Christians receive ashes as a sign of humility and hope in Christ.</string>
+    <string name="calendar_event_feb_11_title">Midweek reflection service</string>
+    <string name="calendar_event_feb_11_description">Gather with others for quiet worship, scripture, and prayer. It is a simple way to pause in the week and listen for God together.</string>
+    <string name="calendar_event_feb_15_title">Community outreach lunch</string>
+    <string name="calendar_event_feb_15_description">Share a meal and conversation with neighbors. Small acts of welcome can reflect the love Jesus showed to everyone at the table.</string>
+    <string name="calendar_event_feb_18_title">Youth night: stories of faith</string>
+    <string name="calendar_event_feb_18_description">Young people explore how ordinary lives can point to God. Expect music, honest discussion, and encouragement to keep asking good questions.</string>
+    <string name="calendar_event_feb_20_title">Guest teaching: hope in hardship</string>
+    <string name="calendar_event_feb_20_description">A speaker shares how trust in God has carried them through loss and uncertainty. The evening ends with prayer for anyone carrying a heavy burden.</string>
+    <string name="calendar_event_feb_22_title">Pentecost (Whit Sunday) – May or June</string>
+    <string name="calendar_event_feb_22_description">This falls seven weeks after Easter Sunday and can be seen as the birth of the Christian church. It marks the day Jesus\' closest followers had a supernatural experience of God in the form of the Holy Spirit. This inspired and empowered them to preach about Jesus and miraculously heal people just as he had done.</string>
+    <string name="calendar_event_feb_25_title">Choir rehearsal &amp; evening worship</string>
+    <string name="calendar_event_feb_25_description">Music teams prepare songs for Sunday while the church prays for the week ahead. Visitors are welcome to listen or join in singing.</string>
+
     <string name="home_good_morning">GOOD MORNING</string>
     <string name="home_notifications_content_description">Notifications</string>
     <string name="home_daily_promise_title">Daily Promise</string>

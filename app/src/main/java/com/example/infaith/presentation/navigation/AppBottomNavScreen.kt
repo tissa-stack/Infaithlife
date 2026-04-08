@@ -33,6 +33,7 @@ import com.example.infaith.presentation.alarm.BlessedMomentAlarm
 import com.example.infaith.presentation.alarm.BlessedMomentsScreen
 import com.example.infaith.presentation.alarm.CreateBlessedMomentScreen
 import com.example.infaith.presentation.bible.screens.BibleScreen
+import com.example.infaith.presentation.calendar.CalendarScreen
 import com.example.infaith.presentation.bible.screens.SelectBibleScreen
 import com.example.infaith.presentation.home.HomeScreen
 import com.example.infaith.presentation.notification.NotificationScreen
@@ -215,6 +216,7 @@ fun AppBottomNavScreen(modifier: Modifier = Modifier) {
                         showCreateBlessedMoment = true
                     }
                 )
+                selectedTab == BottomTab.Collection -> CalendarScreen()
                 else -> Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = stringResource(selectedTab.titleRes),
