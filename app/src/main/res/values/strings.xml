@@ -110,4 +110,16 @@
     <string name="bible_car_mode_close_content_description">Close car mode</string>
     <string name="bible_car_mode_rewind_30_content_description">Rewind 30 seconds</string>
     <string name="bible_car_mode_reference">%1$s %2$d</string>
+    <string name="bible_collection_cancel">Cancel</string>
+    <string name="bible_collection_save">Save</string>
+    <string name="bible_collection_title">Collections</string>
+    <string name="bible_collection_new">New Collection</string>
+    <string name="bible_collection_start">Start a collection</string>
+    <string name="bible_collection_empty_title">Collect the verses you love</string>
+    <string name="bible_collection_empty_subtitle">Save verses in collections just for you</string>
+    <string name="bible_collection_name_hint">Collection Name</string>
+    <string name="bible_collection_saved_to">Saved to %1$s</string>
+    <string name="bible_collection_saved_to_default">Saved to</string>
+    <string name="bible_collection_selected">Selected</string>
+    <string name="bible_collection_save_to_selected">Save to selected collection</string>
 </resources>

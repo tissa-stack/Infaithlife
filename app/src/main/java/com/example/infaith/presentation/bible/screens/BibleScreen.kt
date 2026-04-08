@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,6 +54,7 @@ import com.example.infaith.presentation.bible.components.SearchCard
 import com.example.infaith.presentation.bible.components.TestamentToggle
 import com.example.infaith.presentation.bible.components.VerseOverviewBody
 import com.example.infaith.presentation.bible.components.VerseUi
+import com.example.infaith.presentation.bible.modal.BibleCollectionItem
 import com.example.infaith.presentation.bible.modal.BibleListenPlayerBottomSheet
 import com.example.infaith.presentation.bible.modal.BibleTimerOption
 import com.example.infaith.presentation.bible.modal.BibleVerseActionsBottomSheet
@@ -92,6 +94,10 @@ fun BibleScreen(
     var listenActiveVerseIndex by rememberSaveable { mutableStateOf(0) }
     var listenIsPlaying by rememberSaveable { mutableStateOf(true) }
     var showCarMode by rememberSaveable { mutableStateOf(false) }
+    var showSavePanel by rememberSaveable { mutableStateOf(false) }
+    var saveVerseNumber by rememberSaveable { mutableStateOf<Int?>(null) }
+    var nextCollectionId by rememberSaveable { mutableStateOf(1) }
+    val collections = remember { mutableStateListOf<BibleCollectionItem>() }
 
     val books = remember {
         listOf(
@@ -147,6 +153,10 @@ fun BibleScreen(
 
     val bibleTimerOption =
         BibleTimerOption.entries.find { it.name == bibleTimerOptionName } ?: BibleTimerOption.MIN_45
+    val activeListenVerse = verses.getOrNull(listenIndexClamped)
+    val saveTargetVerse = verses.firstOrNull { it.number == saveVerseNumber } ?: activeListenVerse
+    val saveTargetText = saveTargetVerse?.text.orEmpty()
+    val saveTargetReference = "${selectedBook?.title ?: "Job"} ${selectedChapter ?: 1}:${saveTargetVerse?.number ?: 1}"
 
     LaunchedEffect(showListenPlayer, showCarMode, listenMode, listenIsPlaying, listenActiveVerseIndex) {
         val playbackSurfaceOpen = showListenPlayer || showCarMode
@@ -163,9 +173,10 @@ fun BibleScreen(
             showListenPlayer = true
             return
         }
-        if (showSpeedSheet || showTimerSheet) {
+        if (showSpeedSheet || showTimerSheet || showSavePanel) {
             showSpeedSheet = false
             showTimerSheet = false
+            showSavePanel = false
             return
         }
         if (showListenPlayer) {
@@ -175,6 +186,7 @@ fun BibleScreen(
             listenActiveVerseIndex = 0
             showSpeedSheet = false
             showTimerSheet = false
+            showSavePanel = false
             showCarMode = false
             return
         }
@@ -187,6 +199,7 @@ fun BibleScreen(
                 showListenPlayer = false
                 showSpeedSheet = false
                 showTimerSheet = false
+                showSavePanel = false
                 showCarMode = false
                 listenIsPlaying = false
                 listenActiveVerseIndex = 0
@@ -304,6 +317,7 @@ fun BibleScreen(
                                 showListenPlayer = false
                                 showSpeedSheet = false
                                 showTimerSheet = false
+                                showSavePanel = false
                                 showCarMode = false
                                 listenActiveVerseIndex = 0
                                 listenIsPlaying = false
@@ -372,9 +386,11 @@ fun BibleScreen(
         visible = showListenPlayer && uiMode == BibleUiMode.VERSE_OVERVIEW,
         showSpeedPanel = showSpeedSheet,
         showTimerPanel = showTimerSheet,
+        showSavePanel = showSavePanel,
         onExitSubPanel = {
             showSpeedSheet = false
             showTimerSheet = false
+            showSavePanel = false
         },
         onDismiss = {
             showListenPlayer = false
@@ -383,6 +399,7 @@ fun BibleScreen(
             listenActiveVerseIndex = 0
             showSpeedSheet = false
             showTimerSheet = false
+            showSavePanel = false
             showCarMode = false
         },
         isDark = isDark,
@@ -402,24 +419,44 @@ fun BibleScreen(
         },
         onSpeedClick = {
             showTimerSheet = false
+            showSavePanel = false
             showSpeedSheet = true
         },
         onCarModeClick = {
             showSpeedSheet = false
             showTimerSheet = false
+            showSavePanel = false
             showCarMode = true
             showListenPlayer = false
         },
         onTimerClick = {
             showSpeedSheet = false
+            showSavePanel = false
             showTimerSheet = true
         },
-        onSaveClick = { },
+        onSaveClick = {
+            saveVerseNumber = activeListenVerse?.number
+            showSpeedSheet = false
+            showTimerSheet = false
+            showSavePanel = true
+        },
         timerSelectedOption = bibleTimerOption,
         onTimerOptionSelected = { bibleTimerOptionName = it.name },
         timerEndOfChapterCount = bibleTimerChapterCount,
         onTimerEndOfChapterCountChange = { bibleTimerChapterCount = it },
-        onTimerStart = { showTimerSheet = false }
+        onTimerStart = { showTimerSheet = false },
+        saveVerseText = saveTargetText,
+        saveVerseReference = saveTargetReference,
+        collections = collections,
+        onCreateCollection = { name ->
+            val newId = nextCollectionId
+            collections.add(BibleCollectionItem(id = newId, name = name))
+            nextCollectionId += 1
+            newId
+        },
+        onSaveToCollection = { _ ->
+            showSavePanel = false
+        }
     )
 
     if (showCarMode && uiMode == BibleUiMode.VERSE_OVERVIEW) {
@@ -456,7 +493,14 @@ fun BibleScreen(
                     onRewind30 = {
                         listenActiveVerseIndex = (listenActiveVerseIndex - 1).coerceAtLeast(0)
                     },
-                    onSave = { },
+                    onSave = {
+                        saveVerseNumber = activeListenVerse?.number
+                        showCarMode = false
+                        showListenPlayer = true
+                        showSpeedSheet = false
+                        showTimerSheet = false
+                        showSavePanel = true
+                    },
                     modifier = Modifier.fillMaxSize()
                 )
             }

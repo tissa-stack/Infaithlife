@@ -21,6 +21,8 @@ fun BibleListenPlayerBottomSheet(
     showSpeedPanel: Boolean,
     /** When true, the sheet body shows timer controls instead of the main player chrome. */
     showTimerPanel: Boolean,
+    /** When true, the sheet body shows save-to-collection controls. */
+    showSavePanel: Boolean,
     /** Invoked when leaving a sub-panel (speed or timer) to return to the main player UI. */
     onExitSubPanel: () -> Unit,
     /** Invoked when the whole listen sheet is dismissed (only when the main player is showing). */
@@ -43,7 +45,12 @@ fun BibleListenPlayerBottomSheet(
     onTimerOptionSelected: (BibleTimerOption) -> Unit,
     timerEndOfChapterCount: Int,
     onTimerEndOfChapterCountChange: (Int) -> Unit,
-    onTimerStart: () -> Unit
+    onTimerStart: () -> Unit,
+    saveVerseText: String,
+    saveVerseReference: String,
+    collections: List<BibleCollectionItem>,
+    onCreateCollection: (String) -> Int,
+    onSaveToCollection: (Int) -> Unit
 ) {
     if (visible) {
         // ModalBottomSheet animates to Hidden before onDismissRequest; without blocking that transition,
@@ -52,12 +59,13 @@ fun BibleListenPlayerBottomSheet(
         // the remembered confirmValueChange lambda.
         val showSpeedPanelNow by rememberUpdatedState(showSpeedPanel)
         val showTimerPanelNow by rememberUpdatedState(showTimerPanel)
+        val showSavePanelNow by rememberUpdatedState(showSavePanel)
         val onExitSubPanelNow by rememberUpdatedState(onExitSubPanel)
         val onDismissNow by rememberUpdatedState(onDismiss)
         val listenSheetState = rememberModalBottomSheetState(
             skipPartiallyExpanded = true,
             confirmValueChange = { newValue ->
-                val subPanelOpen = showSpeedPanelNow || showTimerPanelNow
+                val subPanelOpen = showSpeedPanelNow || showTimerPanelNow || showSavePanelNow
                 if (subPanelOpen && newValue == SheetValue.Hidden) {
                     onExitSubPanelNow()
                     false
@@ -68,7 +76,7 @@ fun BibleListenPlayerBottomSheet(
         )
         ModalBottomSheet(
             onDismissRequest = {
-                val subPanelOpen = showSpeedPanelNow || showTimerPanelNow
+                val subPanelOpen = showSpeedPanelNow || showTimerPanelNow || showSavePanelNow
                 if (subPanelOpen) {
                     onExitSubPanelNow()
                 } else {
@@ -92,6 +100,14 @@ fun BibleListenPlayerBottomSheet(
                     endOfChapterCount = timerEndOfChapterCount,
                     onEndOfChapterCountChange = onTimerEndOfChapterCountChange,
                     onStart = onTimerStart
+                )
+                showSavePanel -> BibleSaveToCollectionSheetContent(
+                    verseText = saveVerseText,
+                    verseReference = saveVerseReference,
+                    collections = collections,
+                    onDone = onExitSubPanel,
+                    onCreateCollection = onCreateCollection,
+                    onSaveToCollection = onSaveToCollection
                 )
                 else -> BibleListenPlayerContent(
                     isDark = isDark,
