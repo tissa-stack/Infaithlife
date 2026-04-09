@@ -1,5 +1,6 @@
 package com.example.infaith.presentation.bible.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,14 +36,16 @@ fun BibleVersionsTopBar(
             .fillMaxWidth()
             .padding(vertical = 8.dp)
     ) {
-        IconButton(onClick = onBack) {
-            Icon(
-                painter = painterResource(R.drawable.ic_arrow_back),
-                contentDescription = stringResource(R.string.bible_back_content_description),
-                tint = onBg,
-                modifier = Modifier.size(16.dp)
-            )
-        }
+        Icon(
+            painter = painterResource(R.drawable.ic_arrow_back),
+            contentDescription = stringResource(R.string.profile_edit_back_content_description),
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .size(16.dp)
+                .clickable(onClick = onBack),
+            tint = onBg
+        )
+        Spacer(modifier = Modifier.width(20.dp))
         Column(
             modifier = Modifier
                 .padding(horizontal = 56.dp)

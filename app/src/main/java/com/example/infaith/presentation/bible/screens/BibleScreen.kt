@@ -1,6 +1,7 @@
 package com.example.infaith.presentation.bible.screens
 
 import android.content.Intent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -228,16 +229,17 @@ fun BibleScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { onBackPressed() }) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_arrow_back),
-                        contentDescription = stringResource(R.string.bible_back_content_description),
-                        tint = onBackground,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_arrow_back),
+                    contentDescription = stringResource(R.string.profile_edit_back_content_description),
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .size(16.dp)
+                        .clickable(onClick = {onBackPressed()}),
+                    tint = onBackground
+                )
+                Spacer(modifier = Modifier.width(20.dp))
                 Column {
                     Text(
                         text = stringResource(R.string.bible_home_title),
