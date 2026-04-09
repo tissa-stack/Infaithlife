@@ -87,16 +87,16 @@ private val profileMenuEntries = listOf(
     ),
     ProfileMenuEntry(
         ProfileMenuOption.SavedVerses,
-        R.drawable.ic_saved,
+        R.drawable.ic_noti_daily_verse,
         R.string.profile_menu_saved_verses_title,
         R.string.profile_menu_saved_verses_subtitle
     ),
-    ProfileMenuEntry(
-        ProfileMenuOption.SavedDailyPromises,
-        R.drawable.ic_heart,
-        R.string.profile_menu_saved_promises_title,
-        R.string.profile_menu_saved_promises_subtitle
-    ),
+//    ProfileMenuEntry(
+//        ProfileMenuOption.SavedDailyPromises,
+//        R.drawable.ic_heart,
+//        R.string.profile_menu_saved_promises_title,
+//        R.string.profile_menu_saved_promises_subtitle
+//    ),
     ProfileMenuEntry(
         ProfileMenuOption.PrivacySettings,
         R.drawable.ic_privacy,

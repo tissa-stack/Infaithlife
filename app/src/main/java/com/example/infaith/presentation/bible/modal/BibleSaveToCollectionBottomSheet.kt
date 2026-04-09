@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,94 @@ data class BibleCollectionItem(
     val id: Int,
     val name: String
 )
+
+/**
+ * Single row in the save-to-collection list (also used on Saved Verses).
+ */
+@Composable
+fun BibleCollectionListRow(
+    collectionName: String,
+    previewVerseText: String,
+    previewVerseReference: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    bookmarkIconRes: Int = R.drawable.ic_save
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val isDark = isSystemInDarkTheme()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .border(
+                width = if (isDark) 0.dp else 0.05.dp,
+                color = primary,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .background(
+                if (selected) primary else MaterialTheme.colorScheme.surfaceVariant
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = collectionName,
+                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = OnboardingInter),
+                color = if (selected) MaterialTheme.colorScheme.onPrimary else primary,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Image(
+                painter = painterResource(bookmarkIconRes),
+                contentDescription = null,
+                modifier = Modifier.height(13.dp)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .width(120.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(
+                    if (selected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f)
+                    else MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)
+                )
+                .padding(horizontal = 8.dp, vertical = 6.dp)
+        ) {
+            Column {
+                val verseNumber = previewVerseReference.substringAfter(":", "")
+                Text(
+                    text = "${verseNumber.ifBlank { "1" }}  $previewVerseText",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = OnboardingInter),
+                    color = if (selected) MaterialTheme.colorScheme.onPrimary else onSurface,
+                    maxLines = 2,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(
+                            width = if (isDark) 0.08.dp else 0.05.dp,
+                            color = primary,
+                            shape = RoundedCornerShape(3.dp)
+                        )
+                        .padding(3.dp)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Text(
+                        text = previewVerseReference,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = OnboardingInter),
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary else primary
+                    )
+                }
+            }
+        }
+    }
+}
 
 private enum class SaveCollectionSheetPage { EMPTY, LIST, CREATE }
 private enum class VerseCardStyle { COMPACT_SAVED, EXPANDED_EDITOR }
@@ -94,7 +183,6 @@ fun BibleSaveToCollectionSheetContent(
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
-    val isDark = androidx.compose.foundation.isSystemInDarkTheme()
     var page by rememberSaveable(collections.size) {
         mutableStateOf(if (collections.isEmpty()) SaveCollectionSheetPage.EMPTY else SaveCollectionSheetPage.LIST)
     }
@@ -208,79 +296,20 @@ fun BibleSaveToCollectionSheetContent(
                         Text(stringResource(R.string.bible_collection_new), color = onSurface)
                     }
                 }
-                collections.forEach { collection ->
-                    val selected = selectedCollectionId == collection.id
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(
-                                width = if (isDark) 0.dp else 0.05.dp,
-                                color = primary,
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .background(
-                                if (selected) primary else MaterialTheme.colorScheme.surfaceVariant
-                            )
-                            .clickable {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    collections.forEach { collection ->
+                        val selected = selectedCollectionId == collection.id
+                        BibleCollectionListRow(
+                            collectionName = collection.name,
+                            previewVerseText = verseText,
+                            previewVerseReference = verseReference,
+                            selected = selected,
+                            onClick = {
                                 selectedCollectionId =
                                     if (selectedCollectionId == collection.id) null else collection.id
                             }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = collection.name,
-                                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = OnboardingInter),
-                                color = if (selected) MaterialTheme.colorScheme.onPrimary else primary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Image(
-                                painter = painterResource(R.drawable.ic_save),
-                                contentDescription = null,
-                                modifier = Modifier.height(13.dp)
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .width(120.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f)
-                                    else MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)
-                                )
-                                .padding(horizontal = 8.dp, vertical = 6.dp)
-                        ) {
-                            Column(){
-                                val verseNumber = verseReference.substringAfter(":", "")
-                                Text(
-                                    text = "${verseNumber.ifBlank { "1" }}  $verseText",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = OnboardingInter),
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else onSurface,
-                                    maxLines = 2,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .border(width = if (isDark) 0.08.dp else 0.05.dp, color = primary,
-                                            RoundedCornerShape(3.dp))
-                                        .padding(3.dp)
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.End
-                                ) {
-                                    Text(
-                                        text = verseReference,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = OnboardingInter),
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimary else primary
-                                    )
-                                }
-                            }
-                        }
+                        )
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
                 }
             }
         }

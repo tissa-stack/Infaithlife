@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,6 +70,8 @@ fun BibleScreen(
     selectedBibleShortName: String,
     onBack: () -> Unit,
     onOpenSelectBible: () -> Unit,
+    bibleCollections: SnapshotStateList<BibleCollectionItem>,
+    onCreateBibleCollection: (String) -> Int,
     modifier: Modifier = Modifier
 ) {
     val isDark = isSystemInDarkTheme()
@@ -97,8 +100,6 @@ fun BibleScreen(
     var showCarMode by rememberSaveable { mutableStateOf(false) }
     var showSavePanel by rememberSaveable { mutableStateOf(false) }
     var saveVerseNumber by rememberSaveable { mutableStateOf<Int?>(null) }
-    var nextCollectionId by rememberSaveable { mutableStateOf(1) }
-    val collections = remember { mutableStateListOf<BibleCollectionItem>() }
 
     val books = remember {
         listOf(
@@ -449,13 +450,8 @@ fun BibleScreen(
         onTimerStart = { showTimerSheet = false },
         saveVerseText = saveTargetText,
         saveVerseReference = saveTargetReference,
-        collections = collections,
-        onCreateCollection = { name ->
-            val newId = nextCollectionId
-            collections.add(BibleCollectionItem(id = newId, name = name))
-            nextCollectionId += 1
-            newId
-        },
+        collections = bibleCollections,
+        onCreateCollection = onCreateBibleCollection,
         onSaveToCollection = { _ ->
             showSavePanel = false
         }
@@ -515,6 +511,18 @@ fun BibleScreen(
 @Composable
 private fun BibleScreenPreviewDark() {
     InFaithTheme(darkTheme = true) {
-        BibleScreen(selectedBibleShortName = "KJV", onBack = {}, onOpenSelectBible = {})
+        val cols = remember { mutableStateListOf<BibleCollectionItem>() }
+        var nextId by remember { mutableStateOf(1) }
+        BibleScreen(
+            selectedBibleShortName = "KJV",
+            onBack = {},
+            onOpenSelectBible = {},
+            bibleCollections = cols,
+            onCreateBibleCollection = { name ->
+                val id = nextId++
+                cols.add(BibleCollectionItem(id = id, name = name))
+                id
+            }
+        )
     }
 }

@@ -32,16 +32,21 @@ import com.example.infaith.R
 import com.example.infaith.presentation.alarm.BlessedMomentAlarm
 import com.example.infaith.presentation.alarm.BlessedMomentsScreen
 import com.example.infaith.presentation.alarm.CreateBlessedMomentScreen
+import com.example.infaith.presentation.bible.modal.BibleCollectionItem
 import com.example.infaith.presentation.bible.screens.BibleScreen
 import com.example.infaith.presentation.calendar.CalendarScreen
 import com.example.infaith.presentation.bible.screens.SelectBibleScreen
 import com.example.infaith.presentation.home.HomeScreen
+import com.example.infaith.presentation.profile.AboutScreen
+import com.example.infaith.presentation.profile.AllSavedVersesScreen
+import com.example.infaith.presentation.profile.DefaultSavedVersesEntries
 import com.example.infaith.presentation.profile.ChangeVoiceScreen
 import com.example.infaith.presentation.profile.EditProfileScreen
 import com.example.infaith.presentation.profile.HelpSupportScreen
 import com.example.infaith.presentation.profile.ProfileMenuOption
 import com.example.infaith.presentation.profile.PrivacySettingsScreen
 import com.example.infaith.presentation.profile.ProfileScreen
+import com.example.infaith.presentation.profile.SavedVersesScreen
 import com.example.infaith.presentation.notification.NotificationScreen
 import com.example.infaith.presentation.onboarding.OnboardingInter
 
@@ -95,7 +100,17 @@ fun AppBottomNavScreen(modifier: Modifier = Modifier) {
     var showChangeVoice by rememberSaveable { mutableStateOf(false) }
     var showPrivacySettings by rememberSaveable { mutableStateOf(false) }
     var showHelpSupport by rememberSaveable { mutableStateOf(false) }
+    var showAbout by rememberSaveable { mutableStateOf(false) }
+    var showSavedVerses by rememberSaveable { mutableStateOf(false) }
+    var showAllSavedVerses by rememberSaveable { mutableStateOf(false) }
     val blessedAlarms = remember { mutableStateListOf<BlessedMomentAlarm>() }
+    val bibleCollections = remember {
+        mutableStateListOf(
+            BibleCollectionItem(1, "Job Chapter-1"),
+            BibleCollectionItem(2, "Job Chapter-2")
+        )
+    }
+    var nextBibleCollectionId by rememberSaveable { mutableStateOf(3) }
     val isDark = isSystemInDarkTheme()
 
     Scaffold(
@@ -122,6 +137,9 @@ fun AppBottomNavScreen(modifier: Modifier = Modifier) {
                                 showChangeVoice = false
                                 showPrivacySettings = false
                                 showHelpSupport = false
+                                showAbout = false
+                                showSavedVerses = false
+                                showAllSavedVerses = false
                             }
                         },
                         icon = {
@@ -178,7 +196,14 @@ fun AppBottomNavScreen(modifier: Modifier = Modifier) {
                         showNotifications = false
                         selectedTab = BottomTab.Home
                     },
-                    onOpenSelectBible = { showSelectBibleScreen = true }
+                    onOpenSelectBible = { showSelectBibleScreen = true },
+                    bibleCollections = bibleCollections,
+                    onCreateBibleCollection = { name ->
+                        val id = nextBibleCollectionId
+                        bibleCollections.add(BibleCollectionItem(id = id, name = name))
+                        nextBibleCollectionId += 1
+                        id
+                    }
                 )
                 selectedTab == BottomTab.Alarm && showCreateBlessedMoment -> {
                     val editingId = editingBlessedAlarmId
@@ -233,6 +258,29 @@ fun AppBottomNavScreen(modifier: Modifier = Modifier) {
                     }
                 )
                 selectedTab == BottomTab.Collection -> CalendarScreen()
+                selectedTab == BottomTab.Profile && showSavedVerses && showAllSavedVerses -> AllSavedVersesScreen(
+                    verses = DefaultSavedVersesEntries,
+                    collections = bibleCollections,
+                    onBack = { showAllSavedVerses = false },
+                    onCreateCollectionFromToolbar = { },
+                    createCollectionNamed = { name ->
+                        val id = nextBibleCollectionId
+                        bibleCollections.add(BibleCollectionItem(id = id, name = name))
+                        nextBibleCollectionId += 1
+                        id
+                    },
+                    onFilterClick = { }
+                )
+                selectedTab == BottomTab.Profile && showSavedVerses -> SavedVersesScreen(
+                    onBack = {
+                        showSavedVerses = false
+                        showAllSavedVerses = false
+                    },
+                    onViewAllVerses = { showAllSavedVerses = true }
+                )
+                selectedTab == BottomTab.Profile && showAbout -> AboutScreen(
+                    onBack = { showAbout = false }
+                )
                 selectedTab == BottomTab.Profile && showHelpSupport -> HelpSupportScreen(
                     onBack = { showHelpSupport = false }
                 )
@@ -253,6 +301,9 @@ fun AppBottomNavScreen(modifier: Modifier = Modifier) {
                         showChangeVoice = false
                         showPrivacySettings = false
                         showHelpSupport = false
+                        showAbout = false
+                        showSavedVerses = false
+                        showAllSavedVerses = false
                     },
                     onMenuItemClick = { option ->
                         if (option == ProfileMenuOption.EditProfile) {
@@ -260,21 +311,49 @@ fun AppBottomNavScreen(modifier: Modifier = Modifier) {
                             showChangeVoice = false
                             showPrivacySettings = false
                             showHelpSupport = false
+                            showAbout = false
+                            showSavedVerses = false
+                            showAllSavedVerses = false
                         } else if (option == ProfileMenuOption.ChangeVoice) {
                             showChangeVoice = true
                             showEditProfile = false
                             showPrivacySettings = false
                             showHelpSupport = false
+                            showAbout = false
+                            showSavedVerses = false
+                            showAllSavedVerses = false
                         } else if (option == ProfileMenuOption.PrivacySettings) {
                             showPrivacySettings = true
                             showEditProfile = false
                             showChangeVoice = false
                             showHelpSupport = false
+                            showAbout = false
+                            showSavedVerses = false
+                            showAllSavedVerses = false
                         } else if (option == ProfileMenuOption.Help) {
                             showHelpSupport = true
                             showEditProfile = false
                             showChangeVoice = false
                             showPrivacySettings = false
+                            showAbout = false
+                            showSavedVerses = false
+                            showAllSavedVerses = false
+                        } else if (option == ProfileMenuOption.About) {
+                            showAbout = true
+                            showEditProfile = false
+                            showChangeVoice = false
+                            showPrivacySettings = false
+                            showHelpSupport = false
+                            showSavedVerses = false
+                            showAllSavedVerses = false
+                        } else if (option == ProfileMenuOption.SavedVerses) {
+                            showSavedVerses = true
+                            showAllSavedVerses = false
+                            showEditProfile = false
+                            showChangeVoice = false
+                            showPrivacySettings = false
+                            showHelpSupport = false
+                            showAbout = false
                         }
                     }
                 )
