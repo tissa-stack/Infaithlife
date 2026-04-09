@@ -36,6 +36,7 @@ import com.example.infaith.presentation.bible.screens.BibleScreen
 import com.example.infaith.presentation.calendar.CalendarScreen
 import com.example.infaith.presentation.bible.screens.SelectBibleScreen
 import com.example.infaith.presentation.home.HomeScreen
+import com.example.infaith.presentation.profile.ProfileScreen
 import com.example.infaith.presentation.notification.NotificationScreen
 import com.example.infaith.presentation.onboarding.OnboardingInter
 
@@ -217,6 +218,7 @@ fun AppBottomNavScreen(modifier: Modifier = Modifier) {
                     }
                 )
                 selectedTab == BottomTab.Collection -> CalendarScreen()
+                selectedTab == BottomTab.Profile -> ProfileScreen()
                 else -> Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = stringResource(selectedTab.titleRes),

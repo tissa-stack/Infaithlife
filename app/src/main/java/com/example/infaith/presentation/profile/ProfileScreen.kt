@@ -1,0 +1,427 @@
+package com.example.infaith.presentation.profile
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.infaith.R
+import com.example.infaith.presentation.onboarding.OnboardingInter
+import com.example.infaith.ui.theme.InFaithTheme
+
+private val SectionCardShape = RoundedCornerShape(12.dp)
+private val StatInnerShape = RoundedCornerShape(16.dp)
+private val SettingsIconShape = RoundedCornerShape(12.dp)
+private val LogoutRed = Color(0xFFC62828)
+
+enum class ProfileMenuOption {
+    EditProfile,
+    ChangeVoice,
+    SavedVerses,
+    SavedDailyPromises,
+    PrivacySettings,
+    Help,
+    About
+}
+
+private data class ProfileMenuEntry(
+    val option: ProfileMenuOption,
+    @DrawableRes val iconRes: Int,
+    @StringRes val titleRes: Int,
+    @StringRes val subtitleRes: Int
+)
+
+private val profileMenuEntries = listOf(
+    ProfileMenuEntry(
+        ProfileMenuOption.EditProfile,
+        R.drawable.ic_edit,
+        R.string.profile_menu_edit_profile_title,
+        R.string.profile_menu_edit_profile_subtitle
+    ),
+    ProfileMenuEntry(
+        ProfileMenuOption.ChangeVoice,
+        R.drawable.ic_voice,
+        R.string.profile_menu_change_voice_title,
+        R.string.profile_menu_change_voice_subtitle
+    ),
+    ProfileMenuEntry(
+        ProfileMenuOption.SavedVerses,
+        R.drawable.ic_saved,
+        R.string.profile_menu_saved_verses_title,
+        R.string.profile_menu_saved_verses_subtitle
+    ),
+    ProfileMenuEntry(
+        ProfileMenuOption.SavedDailyPromises,
+        R.drawable.ic_heart,
+        R.string.profile_menu_saved_promises_title,
+        R.string.profile_menu_saved_promises_subtitle
+    ),
+    ProfileMenuEntry(
+        ProfileMenuOption.PrivacySettings,
+        R.drawable.ic_privacy,
+        R.string.profile_menu_privacy_title,
+        R.string.profile_menu_privacy_subtitle
+    ),
+    ProfileMenuEntry(
+        ProfileMenuOption.Help,
+        R.drawable.ic_help,
+        R.string.profile_menu_help_title,
+        R.string.profile_menu_help_subtitle
+    ),
+    ProfileMenuEntry(
+        ProfileMenuOption.About,
+        R.drawable.ic_about,
+        R.string.profile_menu_about_title,
+        R.string.profile_menu_about_subtitle
+    )
+)
+
+@Composable
+fun ProfileScreen(
+    onEditHeader: () -> Unit = {},
+    onLogout: () -> Unit = {},
+    onMenuItemClick: (ProfileMenuOption) -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val isDark = isSystemInDarkTheme()
+    val primary = MaterialTheme.colorScheme.primary
+    val onBackground = MaterialTheme.colorScheme.onBackground
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val subtitleColor = onBackground.copy(alpha = if (isDark) 0.65f else 0.55f)
+    val sectionCardColor = if (isDark) {
+        MaterialTheme.colorScheme.surfaceVariant
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    val cardElevation = if (isDark) 0.dp else 1.dp
+    val settingsIconBg = if (isDark) {
+        primary.copy(alpha = 0.18f)
+    } else {
+        primary.copy(alpha = 0.14f)
+    }
+    val dividerColor = primary.copy(alpha = if (isDark) 0.22f else 0.18f)
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onEditHeader),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(R.drawable.img_default_daily_promise),
+                contentDescription = stringResource(R.string.profile_avatar_content_description),
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape),
+                contentScale = ContentScale.Crop
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+            Text(
+                text = stringResource(R.string.profile_demo_user_name),
+                style = MaterialTheme.typography.titleMedium.copy(fontFamily = OnboardingInter),
+                color = onBackground,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 20.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_edit),
+                    contentDescription = stringResource(R.string.profile_edit_header_content_description),
+                    modifier = Modifier.size(24.dp),
+                    tint = Color.Unspecified
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.profile_edit),
+                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
+                    color = primary,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(28.dp))
+
+        Text(
+            text = stringResource(R.string.profile_your_activity),
+            style = MaterialTheme.typography.titleSmall.copy(fontFamily = OnboardingInter),
+            color = onBackground,
+            fontWeight = FontWeight.Bold,
+            fontSize = 16.sp
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = SectionCardShape,
+            colors = CardDefaults.cardColors(containerColor = sectionCardColor),
+            elevation = CardDefaults.cardElevation(defaultElevation = cardElevation),
+            border = if (isDark) null else BorderStroke(
+                1.dp,
+                onSurface.copy(alpha = 0.06f)
+            )
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                ActivityStatCard(
+                    iconRes = R.drawable.ic_calendar,
+                    value = stringResource(R.string.profile_days_active_value),
+                    label = stringResource(R.string.profile_days_active_label),
+                    primary = primary,
+                    onBackground = onBackground,
+                    subtitleColor = subtitleColor,
+                    modifier = Modifier.weight(1f)
+                )
+                ActivityStatCard(
+                    iconRes = R.drawable.ic_book,
+                    value = stringResource(R.string.profile_verses_read_value),
+                    label = stringResource(R.string.profile_verses_read_label),
+                    primary = primary,
+                    onBackground = onBackground,
+                    subtitleColor = subtitleColor,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(30.dp))
+
+        Text(
+            text = stringResource(R.string.profile_settings_more),
+            style = MaterialTheme.typography.titleSmall.copy(fontFamily = OnboardingInter),
+            color = onBackground,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 16.sp
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = SectionCardShape,
+            colors = CardDefaults.cardColors(containerColor = sectionCardColor),
+            elevation = CardDefaults.cardElevation(defaultElevation = cardElevation),
+            border = if (isDark) null else BorderStroke(
+                1.dp,
+                onSurface.copy(alpha = 0.06f)
+            )
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                profileMenuEntries.forEachIndexed { index, entry ->
+                    if (index > 0) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            color = dividerColor,
+                            thickness = 1.dp
+                        )
+                    }
+                    ProfileSettingsRow(
+                        entry = entry,
+                        primary = primary,
+                        onBackground = onBackground,
+                        subtitleColor = subtitleColor,
+                        settingsIconBg = settingsIconBg,
+                        onClick = { onMenuItemClick(entry.option) }
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(28.dp))
+
+        Button(
+            onClick = onLogout,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = LogoutRed,
+                contentColor = Color.White
+            )
+        ) {
+            Text(
+                text = stringResource(R.string.profile_logout),
+                style = MaterialTheme.typography.titleSmall.copy(fontFamily = OnboardingInter),
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun ActivityStatCard(
+    @DrawableRes iconRes: Int,
+    value: String,
+    label: String,
+    primary: Color,
+    onBackground: Color,
+    subtitleColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .border(width = 1.dp, color = primary, shape = StatInnerShape)
+            .clip(StatInnerShape)
+            .padding(vertical = 14.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            modifier = Modifier.size(13.dp),
+            tint = Color.Unspecified
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = OnboardingInter),
+            color = onBackground,
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
+            color = subtitleColor,
+            fontSize = 11.sp,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun ProfileSettingsRow(
+    entry: ProfileMenuEntry,
+    primary: Color,
+    onBackground: Color,
+    subtitleColor: Color,
+    settingsIconBg: Color,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min=66.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(SettingsIconShape)
+                .background(settingsIconBg),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(entry.iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(15.dp),
+                tint = Color.Unspecified
+            )
+        }
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(entry.titleRes),
+                style = MaterialTheme.typography.titleSmall.copy(fontFamily = OnboardingInter),
+                color = onBackground,
+                fontWeight = FontWeight.Medium,
+                fontSize = 15.sp
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = stringResource(entry.subtitleRes),
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
+                color = subtitleColor,
+                fontSize = 11.sp
+            )
+        }
+        Icon(
+            painter = painterResource(R.drawable.ic_arrow_right),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = primary
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ProfileScreenLightPreview() {
+    InFaithTheme(darkTheme = false) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            ProfileScreen()
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ProfileScreenDarkPreview() {
+    InFaithTheme(darkTheme = true) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            ProfileScreen()
+        }
+    }
+}
