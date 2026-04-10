@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.infaith"
+    namespace = "com.infaithlife"
     compileSdk {
         version = release(36) {
             minorApiLevel = 1
@@ -14,7 +14,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.infaith"
+        applicationId = "com.infaithlife"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
