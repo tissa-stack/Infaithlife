@@ -13,6 +13,17 @@
     <string name="onboarding_logo_content_description">inFaith logo</string>
     <string name="onboarding_next_content_description">Continue</string>
 
+    <!-- Web application client ID for Credential Manager (ID token audience). Android OAuth client in Google Cloud must use package com.infaithlife.android + your debug/release SHA-1. -->
+    <string name="default_web_client_id" translatable="false">1079890407413-pngopl6dg2od7gminvdnbpkeit3pmna8.apps.googleusercontent.com</string>
+    <string name="sign_in_cancelled">Sign in was cancelled.</string>
+    <string name="sign_in_no_google_account">No Google account on this device. Add a Google account in Settings, or use a phone/emulator with Google Play services.</string>
+    <string name="sign_in_oauth_misconfigured">Google Sign-In setup issue (often code 28444): add a separate OAuth client of type Web application and put that client ID here—not the Android JSON client_id. Your Android OAuth client must list package com.infaithlife.android and the SHA-1 from Gradle signingReport for the build you install.</string>
+    <string name="sign_in_api_error">Could not sign in (error %d). Please try again.</string>
+    <string name="sign_in_failed_generic">Could not sign in: %1$s</string>
+    <string name="sign_in_unknown_error">Something went wrong.</string>
+    <string name="guest_login_prompt_cta">Click here to login</string>
+    <string name="guest_login_prompt_message">Get full access to alarm, save verses, listen bible and downloads.</string>
+
     <string name="onboarding2_sign_in_google">Sign in with Google</string>
     <string name="onboarding2_continue_guest">Continue as guest</string>
     <string name="onboarding2_brand_wordmark">inFaith</string>
@@ -31,6 +42,10 @@
     <string name="interest_continue">Continue</string>
     <string name="interest_item_selected_content_description">Selected</string>
     <string name="interest_item_unselected_content_description">Not selected</string>
+    <string name="interest_catalog_load_error">Couldn\'t load topics. Check your connection and try again.</string>
+    <string name="interest_save_error">Couldn\'t save your interests. Try again.</string>
+    <string name="interest_retry">Retry</string>
+    <string name="interest_saving">Saving…</string>
     <string name="bottom_tab_home">Home</string>
     <string name="bottom_tab_bible">Bible</string>
     <string name="bottom_tab_alarm">Alarm</string>
@@ -38,6 +53,8 @@
     <string name="bottom_tab_profile">Profile</string>
 
     <string name="profile_demo_user_name">JOHN SMITH</string>
+    <string name="profile_guest_display_name">Guest</string>
+    <string name="profile_user_fallback">User</string>
     <string name="profile_edit">Edit</string>
     <string name="profile_avatar_content_description">Profile photo</string>
     <string name="profile_edit_header_content_description">Edit profile</string>
@@ -62,6 +79,7 @@
     <string name="profile_menu_about_title">About Infaith App</string>
     <string name="profile_menu_about_subtitle">Version 1.2.0</string>
     <string name="profile_logout">Logout</string>
+    <string name="profile_logout_failed">Could not reach the server to revoke your session. You have been signed out on this device.</string>
     <string name="profile_logout_confirm_title">Are you sure you want to logout?</string>
     <string name="profile_delete_account_confirm_title">Are you sure you want to delete your account?</string>
     <string name="profile_dialog_cancel">Cancel</string>

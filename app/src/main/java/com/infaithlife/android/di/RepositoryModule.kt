@@ -1,0 +1,36 @@
+package com.infaithlife.android.di
+
+import com.infaithlife.android.data.repository.AuthRepositoryImpl
+import com.infaithlife.android.data.repository.InFaithRepositoryImpl
+import com.infaithlife.android.data.repository.InterestsRepositoryImpl
+import com.infaithlife.android.data.repository.SessionRepositoryImpl
+import com.infaithlife.android.domain.repository.AuthRepository
+import com.infaithlife.android.domain.repository.InFaithRepository
+import com.infaithlife.android.domain.repository.InterestsRepository
+import com.infaithlife.android.domain.repository.SessionRepository
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RepositoryModule {
+
+    @Binds
+    @Singleton
+    abstract fun bindInFaithRepository(impl: InFaithRepositoryImpl): InFaithRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAuthRepository(impl: AuthRepositoryImpl): AuthRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSessionRepository(impl: SessionRepositoryImpl): SessionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindInterestsRepository(impl: InterestsRepositoryImpl): InterestsRepository
+}

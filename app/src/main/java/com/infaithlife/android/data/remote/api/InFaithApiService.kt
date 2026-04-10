@@ -1,0 +1,44 @@
+package com.infaithlife.android.data.remote.api
+
+import com.infaithlife.android.data.remote.dto.GuestTokenResponse
+import com.infaithlife.android.data.remote.dto.InterestCatalogEntryDto
+import com.infaithlife.android.data.remote.dto.LogoutRequest
+import com.infaithlife.android.data.remote.dto.LogoutResponse
+import com.infaithlife.android.data.remote.dto.OauthLoginRequest
+import com.infaithlife.android.data.remote.dto.OauthLoginResponse
+import com.infaithlife.android.data.remote.dto.UserInterestDto
+import com.infaithlife.android.data.remote.dto.UserInterestsRequestDto
+import okhttp3.ResponseBody
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.PUT
+
+/**
+ * Retrofit service for the stage API base URL.
+ */
+interface InFaithApiService {
+
+    @POST("api/v1/auth/oauth")
+    suspend fun oauthLogin(@Body body: OauthLoginRequest): OauthLoginResponse
+
+    @POST("api/v1/auth/logout")
+    suspend fun logout(@Body body: LogoutRequest): LogoutResponse
+
+    @POST("api/v1/auth/guest")
+    suspend fun guestToken(): GuestTokenResponse
+
+    @GET("api/v1/content/interests/catalog")
+    suspend fun getInterestCatalog(): List<InterestCatalogEntryDto>
+
+    @GET("api/v1/users/me/interests")
+    suspend fun getMyInterests(): List<UserInterestDto>
+
+    @PUT("api/v1/users/me/interests")
+    suspend fun setMyInterests(@Body body: UserInterestsRequestDto): List<UserInterestDto>
+
+    /** Optional connectivity probe. */
+    @GET("/")
+    suspend fun getRoot(): ResponseBody
+}
+

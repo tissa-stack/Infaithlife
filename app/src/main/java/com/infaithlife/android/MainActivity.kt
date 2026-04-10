@@ -1,0 +1,74 @@
+package com.infaithlife.android
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.rememberNavController
+import com.infaithlife.android.presentation.navigation.RootNavViewModel
+import com.infaithlife.android.presentation.navigation.InFaithNavHost
+import com.infaithlife.android.ui.theme.InFaithTheme
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.delay
+
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            var keepSplash by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) {
+                delay(SPLASH_HOLD_MS)
+                keepSplash = false
+            }
+            SideEffect {
+                splashScreen.setKeepOnScreenCondition { keepSplash }
+            }
+
+            InFaithTheme {
+                val rootVm: RootNavViewModel = hiltViewModel()
+                LaunchedEffect(Unit) {
+                    rootVm.hydrate()
+                }
+                val ready by rootVm.isReady.collectAsStateWithLifecycle()
+                val startDest by rootVm.startDestination.collectAsStateWithLifecycle()
+
+                if (!ready) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                } else {
+                    val navController = rememberNavController()
+                    InFaithNavHost(
+                        navController = navController,
+                        startDestination = startDest,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val SPLASH_HOLD_MS = 1_000L
+    }
+}

@@ -1,0 +1,115 @@
+package com.infaithlife.android.presentation.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
+import com.infaithlife.android.domain.model.AppStartDestination
+import com.infaithlife.android.presentation.onboarding.OnBoardingScreen
+import com.infaithlife.android.presentation.onboarding.SelectInterestScreen
+import com.infaithlife.android.presentation.onboarding.SelectInterestsViewModel
+import com.infaithlife.android.presentation.onboarding.SignInRoute
+import com.infaithlife.android.presentation.profile.ProfileEvent
+import com.infaithlife.android.presentation.profile.ProfileViewModel
+
+private fun AppStartDestination.toRoute(): String = when (this) {
+    AppStartDestination.Onboarding -> Routes.ONBOARDING
+    AppStartDestination.SelectInterests -> Routes.SELECT_INTERESTS
+    AppStartDestination.Main -> Routes.APP_BOTTOM_NAV
+}
+
+fun NavHostController.navigateToOnboardingRoot() {
+    while (popBackStack()) {
+        // drain back stack
+    }
+    navigate(Routes.ONBOARDING) {
+        launchSingleTop = true
+    }
+}
+
+@Composable
+fun InFaithNavHost(
+    navController: NavHostController,
+    startDestination: AppStartDestination,
+    modifier: Modifier = Modifier,
+) {
+    val startRoute = startDestination.toRoute()
+    NavHost(
+        navController = navController,
+        startDestination = startRoute,
+        modifier = modifier
+    ) {
+        composable(Routes.ONBOARDING) {
+            OnBoardingScreen(
+                onNext = { navController.navigate(Routes.ONBOARDING_2) }
+            )
+        }
+        composable(Routes.ONBOARDING_2) {
+            val navigateToMainFromOnboarding = {
+                navController.navigate(Routes.APP_BOTTOM_NAV) {
+                    popUpTo(Routes.ONBOARDING) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            SignInRoute(
+                onNavigateToInterests = { navController.navigate(Routes.SELECT_INTERESTS) },
+                onNavigateToMain = navigateToMainFromOnboarding,
+            )
+        }
+        composable(Routes.SELECT_INTERESTS) {
+            val interestsVm: SelectInterestsViewModel = hiltViewModel()
+            SelectInterestScreen(
+                viewModel = interestsVm,
+                onContinue = {
+                    interestsVm.completeInterestsThen {
+                        navController.navigate(Routes.APP_BOTTOM_NAV) {
+                            popUpTo(Routes.ONBOARDING) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+            )
+        }
+        composable(Routes.APP_BOTTOM_NAV) { entry ->
+            val profileVm: ProfileViewModel = hiltViewModel(entry)
+            val shellVm: MainShellViewModel = hiltViewModel(entry)
+            LaunchedEffect(profileVm, navController) {
+                profileVm.events.collect { event ->
+                    when (event) {
+                        ProfileEvent.SignedOut -> navController.navigateToOnboardingRoot()
+                    }
+                }
+            }
+            AppBottomNavScreen(
+                profileViewModel = profileVm,
+                shellViewModel = shellVm,
+                onNavigateToGoogleSignIn = {
+                    navController.navigate(Routes.googleSignIn())
+                },
+            )
+        }
+        composable(
+            route = "${Routes.GOOGLE_SIGN_IN}?google_only={google_only}",
+            arguments = listOf(
+                navArgument("google_only") {
+                    type = NavType.BoolType
+                    defaultValue = true
+                }
+            ),
+        ) {
+            SignInRoute(
+                showGuestOption = false,
+                onNavigateToInterests = {},
+                onNavigateToMain = {},
+                onCompletedFromMain = {
+                    navController.popBackStack(Routes.APP_BOTTOM_NAV, inclusive = false, saveState = false)
+                },
+            )
+        }
+    }
+}

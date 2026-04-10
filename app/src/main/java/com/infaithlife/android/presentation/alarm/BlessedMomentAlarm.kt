@@ -1,0 +1,40 @@
+package com.infaithlife.android.presentation.alarm
+
+import java.util.UUID
+
+/** Single blessed moment alarm shown on [BlessedMomentsScreen]. */
+data class BlessedMomentAlarm(
+    val id: String = UUID.randomUUID().toString(),
+    /** Clock hour 1–12. */
+    val hour12: Int,
+    val minute: Int,
+    val isAm: Boolean,
+    val title: String,
+    val enabled: Boolean = true,
+    val selectedDaysMask: Int = 0b11111,
+    val messageType: String = "Infaith",
+    val soundName: String = "Cherry Blossom",
+    val repeatInterval: String = "5 min"
+)
+
+enum class BlessedAlarmTimePhase {
+    Morning,
+    Afternoon,
+    Night
+}
+
+fun BlessedMomentAlarm.hour24(): Int = when {
+    hour12 == 12 && isAm -> 0
+    hour12 == 12 && !isAm -> 12
+    isAm -> hour12
+    else -> hour12 + 12
+}
+
+fun BlessedMomentAlarm.timePhase(): BlessedAlarmTimePhase = when (hour24()) {
+    in 5..11 -> BlessedAlarmTimePhase.Morning
+    in 12..17 -> BlessedAlarmTimePhase.Afternoon
+    else -> BlessedAlarmTimePhase.Night
+}
+
+fun BlessedMomentAlarm.displayTime(): String =
+    "${"%02d".format(hour12)}:${"%02d".format(minute)} ${if (isAm) "AM" else "PM"}"
