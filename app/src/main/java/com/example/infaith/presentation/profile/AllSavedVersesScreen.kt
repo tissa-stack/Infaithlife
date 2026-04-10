@@ -1,6 +1,8 @@
 package com.example.infaith.presentation.profile
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import android.widget.Toast
@@ -13,9 +15,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -71,11 +75,14 @@ fun AllSavedVersesScreen(
     val primary = MaterialTheme.colorScheme.primary
     val onBackground = MaterialTheme.colorScheme.onBackground
     val subtitleColor = onBackground.copy(alpha = if (isDark) 0.85f else 0.55f)
-    val fieldBg = if (isDark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
+    val fieldBg =
+        if (isDark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var showAddToCollectionSheet by remember { mutableStateOf(false) }
+    var showFilterSheet by remember { mutableStateOf(false) }
+    var appliedFilters by remember { mutableStateOf(SavedVersesFilters()) }
 
     val previewEntry = remember(selectedIds, verses) {
         verses.firstOrNull { it.id in selectedIds }
@@ -85,208 +92,318 @@ fun AllSavedVersesScreen(
     }
     val previewRef = previewEntry?.reference.orEmpty()
 
-    val filtered = if (searchQuery.isBlank()) {
+    val searchFiltered = if (searchQuery.isBlank()) {
         verses
     } else {
         val q = searchQuery.trim().lowercase()
         verses.filter {
             it.title.lowercase().contains(q) ||
-                it.reference.lowercase().contains(q) ||
-                it.body.lowercase().contains(q)
+                    it.reference.lowercase().contains(q) ||
+                    it.body.lowercase().contains(q)
+        }
+    }
+
+    val filtered = remember(searchFiltered, appliedFilters) {
+        searchFiltered.filter { entry ->
+            val languageOk = appliedFilters.language?.let {
+                // Verse entries do not carry language metadata yet.
+                true
+            } ?: true
+            val bibleOk = appliedFilters.bible?.let {
+                // Verse entries do not carry bible-version metadata yet.
+                true
+            } ?: true
+            val chapterOk = appliedFilters.chapter?.let { selectedChapter ->
+                entry.reference.substringAfter(":").substringBefore(" ").trim() == selectedChapter
+            } ?: true
+            languageOk && bibleOk && chapterOk
         }
     }
 
     val hasSelection = selectedIds.isNotEmpty()
 
     Box(modifier = modifier.fillMaxSize()) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 28.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
+        Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 28.dp)
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_arrow_back),
-                    contentDescription = stringResource(R.string.profile_edit_back_content_description),
-                    modifier = Modifier
-                        .padding(top = 8.dp)
-                        .size(16.dp)
-                        .clickable(onClick = onBack),
-                    tint = onBackground
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.profile_saved_verses_title),
-                        style = MaterialTheme.typography.titleLarge.copy(fontFamily = OnboardingInter),
-                        color = onBackground,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 20.sp
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_back),
+                        contentDescription = stringResource(R.string.profile_edit_back_content_description),
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .size(16.dp)
+                            .clickable(onClick = onBack),
+                        tint = onBackground
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.profile_saved_verses_title),
+                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = OnboardingInter),
+                            color = onBackground,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 20.sp
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(R.string.profile_saved_verses_all_subtitle),
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
+                            color = subtitleColor,
+                            fontSize = 13.sp
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            if (hasSelection) showAddToCollectionSheet =
+                                true else onCreateCollectionFromToolbar()
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = if (hasSelection) {
+                                stringResource(R.string.profile_saved_verses_add)
+                            } else {
+                                stringResource(R.string.profile_saved_verses_create_collection)
+                            },
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = OnboardingInter),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            maxLines = 2
+                        )
+                    }
+                }
+                if (hasSelection) {
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = stringResource(R.string.profile_saved_verses_all_subtitle),
+                        text = stringResource(
+                            R.string.profile_saved_verses_selected_count,
+                            selectedIds.size
+                        ),
                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
-                        color = subtitleColor,
+                        color = onBackground,
                         fontSize = 13.sp
                     )
                 }
-                Button(
-                    onClick = {
-                        if (hasSelection) showAddToCollectionSheet = true else onCreateCollectionFromToolbar()
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.profile_saved_verses_search_placeholder),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
+                            color = onBackground.copy(alpha = 0.45f)
+                        )
                     },
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_search),
+                            contentDescription = null,
+                            tint = primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = primary,
+                        unfocusedBorderColor = primary.copy(alpha = if (isDark) 0.00f else 0.45f),
+                        focusedContainerColor = fieldBg,
+                        unfocusedContainerColor = fieldBg,
+                        cursorColor = primary,
+                        focusedTextColor = onBackground,
+                        unfocusedTextColor = onBackground
+                    )
+                )
+                OutlinedButton(
+                    onClick = {
+                        onFilterClick()
+                        showFilterSheet = true
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, primary),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = primary
                     ),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
                 ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_filter),
+                        contentDescription = stringResource(R.string.profile_saved_verses_filter_content_description),
+                        modifier = Modifier.size(18.dp),
+                        tint = primary
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (hasSelection) {
-                            stringResource(R.string.profile_saved_verses_add)
-                        } else {
-                            stringResource(R.string.profile_saved_verses_create_collection)
-                        },
-                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = OnboardingInter),
+                        text = stringResource(R.string.profile_saved_verses_filter),
+                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
-                        maxLines = 2
+                        fontSize = 14.sp
                     )
                 }
             }
-            if (hasSelection) {
+
+            if (appliedFilters.hasAnySelection) {
                 Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = stringResource(R.string.profile_saved_verses_selected_count, selectedIds.size),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
-                    color = onBackground,
-                    fontSize = 13.sp
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.profile_saved_verses_search_placeholder),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
-                        color = onBackground.copy(alpha = 0.45f)
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_search),
-                        contentDescription = null,
-                        tint = primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                },
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = primary,
-                    unfocusedBorderColor = primary.copy(alpha = if (isDark) 0.00f else 0.45f),
-                    focusedContainerColor = fieldBg,
-                    unfocusedContainerColor = fieldBg,
-                    cursorColor = primary,
-                    focusedTextColor = onBackground,
-                    unfocusedTextColor = onBackground
-                )
-            )
-            OutlinedButton(
-                onClick = onFilterClick,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, primary),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = Color.Transparent,
-                    contentColor = primary
-                ),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_filter),
-                    contentDescription = stringResource(R.string.profile_saved_verses_filter_content_description),
-                    modifier = Modifier.size(18.dp),
-                    tint = primary
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.profile_saved_verses_filter),
-                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            contentPadding = PaddingValues(bottom = 24.dp)
-        ) {
-            itemsIndexed(
-                filtered,
-                key = { _, entry -> entry.id }
-            ) { _, entry ->
-                SavedVerseItemCard(
-                    title = entry.title,
-                    reference = entry.reference,
-                    body = entry.body,
-                    selected = entry.id in selectedIds,
-                    onCardClick = {
-                        selectedIds =
-                            if (entry.id in selectedIds) selectedIds - entry.id else selectedIds + entry.id
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    if (appliedFilters.language != null) {
+                        SavedVerseFilterChip(
+                            label = stringResource(R.string.profile_saved_filter_chip_language),
+                            isDark = isDark,
+                            onRemove = { appliedFilters = appliedFilters.copy(language = null) }
+                        )
                     }
-                )
+                    if (appliedFilters.bible != null) {
+                        SavedVerseFilterChip(
+                            label = stringResource(R.string.profile_saved_filter_chip_bible),
+                            isDark = isDark,
+                            onRemove = { appliedFilters = appliedFilters.copy(bible = null) }
+                        )
+                    }
+                    if (appliedFilters.chapter != null) {
+                        SavedVerseFilterChip(
+                            label = stringResource(R.string.profile_saved_filter_chip_chapter),
+                            isDark = isDark,
+                            onRemove = { appliedFilters = appliedFilters.copy(chapter = null) }
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(bottom = 24.dp)
+            ) {
+                itemsIndexed(
+                    filtered,
+                    key = { _, entry -> entry.id }
+                ) { _, entry ->
+                    SavedVerseItemCard(
+                        title = entry.title,
+                        reference = entry.reference,
+                        body = entry.body,
+                        selected = entry.id in selectedIds,
+                        onCardClick = {
+                            selectedIds =
+                                if (entry.id in selectedIds) selectedIds - entry.id else selectedIds + entry.id
+                        }
+                    )
+                }
             }
         }
-    }
 
-    AddVersesToCollectionBottomSheet(
-        visible = showAddToCollectionSheet,
-        previewVerseText = previewSnippet,
-        previewVerseReference = previewRef,
-        collections = collections,
-        onDismiss = { showAddToCollectionSheet = false },
-        onExistingCollectionChosen = { collection ->
-            Toast.makeText(
-                context,
-                context.getString(R.string.profile_add_verses_existing_toast, collection.name),
-                Toast.LENGTH_SHORT
-            ).show()
-            selectedIds = emptySet()
-            showAddToCollectionSheet = false
-        },
-        onCreateCollection = { name ->
-            createCollectionNamed(name)
-            Toast.makeText(
-                context,
-                context.getString(R.string.profile_add_verses_created_toast),
-                Toast.LENGTH_SHORT
-            ).show()
-            selectedIds = emptySet()
-            showAddToCollectionSheet = false
+        AddVersesToCollectionBottomSheet(
+            visible = showAddToCollectionSheet,
+            previewVerseText = previewSnippet,
+            previewVerseReference = previewRef,
+            collections = collections,
+            onDismiss = { showAddToCollectionSheet = false },
+            onExistingCollectionChosen = { collection ->
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.profile_add_verses_existing_toast, collection.name),
+                    Toast.LENGTH_SHORT
+                ).show()
+                selectedIds = emptySet()
+                showAddToCollectionSheet = false
+            },
+            onCreateCollection = { name ->
+                createCollectionNamed(name)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.profile_add_verses_created_toast),
+                    Toast.LENGTH_SHORT
+                ).show()
+                selectedIds = emptySet()
+                showAddToCollectionSheet = false
+            }
+        )
+        SavedVersesFilterBottomSheet(
+            visible = showFilterSheet,
+            currentFilters = appliedFilters,
+            onDismiss = { showFilterSheet = false },
+            onApply = { appliedFilters = it }
+        )
+    }
+}
+
+@Composable
+private fun SavedVerseFilterChip(
+    label: String,
+    isDark: Boolean,
+    onRemove: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val primary = scheme.primary
+    val onSurface = scheme.onSurface
+    val closeIconTint = scheme.primary
+    val bg =
+        if (isDark) scheme.surfaceVariant else scheme.surface
+    Row(
+        modifier = Modifier
+            .background(bg, RoundedCornerShape(8.dp))
+            .widthIn(min = 100.dp)
+            .heightIn(min = 34.dp)
+            .border(
+                BorderStroke(1.dp, primary.copy(alpha = if (isDark) 0f else 0.45f)),
+                RoundedCornerShape(8.dp)
+            )
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(fontFamily = OnboardingInter),
+            color = onSurface,
+            fontWeight = FontWeight.Medium,
+            fontSize = 12.sp
+        )
+        Box(
+            modifier = Modifier
+                .size(18.dp)
+                .clickable(onClick = onRemove),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_close),
+                contentDescription = stringResource(R.string.profile_saved_filter_chip_remove_content_description),
+                modifier = Modifier.size(16.dp),
+                tint = closeIconTint
+            )
         }
-    )
     }
 }
 

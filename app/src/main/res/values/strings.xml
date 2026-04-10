@@ -62,6 +62,10 @@
     <string name="profile_menu_about_title">About Infaith App</string>
     <string name="profile_menu_about_subtitle">Version 1.2.0</string>
     <string name="profile_logout">Logout</string>
+    <string name="profile_logout_confirm_title">Are you sure you want to logout?</string>
+    <string name="profile_delete_account_confirm_title">Are you sure you want to delete your account?</string>
+    <string name="profile_dialog_cancel">Cancel</string>
+    <string name="profile_dialog_delete">Delete</string>
     <string name="profile_edit_title">Edit profile</string>
     <string name="profile_edit_subtitle">Update your information</string>
     <string name="profile_edit_save">Save</string>
@@ -129,6 +133,16 @@
     <string name="profile_saved_verses_filter_content_description">Filter verses</string>
     <string name="profile_saved_verses_add">Add</string>
     <string name="profile_saved_verses_selected_count">%d Selected</string>
+    <string name="profile_saved_filter_title">Filters</string>
+    <string name="profile_saved_filter_reset">Reset</string>
+    <string name="profile_saved_filter_select_language">Select language</string>
+    <string name="profile_saved_filter_select_bible">Select bible</string>
+    <string name="profile_saved_filter_select_chapter">Select chapter</string>
+    <string name="profile_saved_filter_apply">Apply Filters</string>
+    <string name="profile_saved_filter_chip_language">Language</string>
+    <string name="profile_saved_filter_chip_bible">Bible</string>
+    <string name="profile_saved_filter_chip_chapter">Chapter</string>
+    <string name="profile_saved_filter_chip_remove_content_description">Remove filter</string>
     <string name="profile_new_collection_section_label">Collection</string>
     <string name="profile_new_collection_name_title">New collection name</string>
     <string name="profile_new_collection_create">Create</string>

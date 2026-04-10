@@ -57,7 +57,7 @@ private val LightTextPrimary = Color(0xFF1A1A1A)
 private val LightPreviewBackground = Color(0xFFF5F5F5)
 
 /** Dark theme: charcoal cards, orange accents, white/light gray type (reference). */
-private val DarkSheetCardBackground = Color(0xFF2C2C2C)
+private val DarkSheetCardBackground = Color(0xFF000000)
 private val DarkInputFill = Color(0xFF252525)
 private val DarkPreviewBackground = Color(0xFF1E1E1E)
 

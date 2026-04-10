@@ -3,6 +3,7 @@ package com.example.infaith.presentation.profile
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,6 +41,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.infaith.R
+import com.example.infaith.presentation.popup.DestructiveConfirmationDialog
 import com.example.infaith.presentation.onboarding.OnboardingInter
 import com.example.infaith.ui.theme.InFaithTheme
 
@@ -62,9 +65,11 @@ fun PrivacySettingsScreen(
     var activityTracking by rememberSaveable { mutableStateOf(true) }
     var locationAccess by rememberSaveable { mutableStateOf(true) }
     var marketingEmails by rememberSaveable { mutableStateOf(true) }
+    var showDeleteAccountConfirm by remember { mutableStateOf(false) }
 
+    Box(modifier = modifier.fillMaxSize()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 30.dp)
@@ -151,7 +156,7 @@ fun PrivacySettingsScreen(
         Spacer(modifier = Modifier.height(80.dp))
 
         Button(
-            onClick = onDeleteAccount,
+            onClick = { showDeleteAccountConfirm = true },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(36.dp),
@@ -178,6 +183,16 @@ fun PrivacySettingsScreen(
             fontSize = 13.sp,
             lineHeight = 20.sp
         )
+    }
+
+    DestructiveConfirmationDialog(
+        visible = showDeleteAccountConfirm,
+        onDismissRequest = { showDeleteAccountConfirm = false },
+        title = stringResource(R.string.profile_delete_account_confirm_title),
+        message = stringResource(R.string.profile_privacy_delete_warning),
+        confirmButtonLabel = stringResource(R.string.profile_dialog_delete),
+        onConfirm = onDeleteAccount
+    )
     }
 }
 
