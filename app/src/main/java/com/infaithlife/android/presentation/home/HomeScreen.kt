@@ -28,12 +28,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -42,9 +42,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import com.infaithlife.android.R
+import com.infaithlife.android.domain.model.DailyVerse
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
 import com.infaithlife.android.ui.theme.InFaithTheme
@@ -54,8 +58,29 @@ private val CardInnerPadding = 16.dp
 
 @Composable
 fun HomeScreen(
+    viewModel: HomeViewModel,
     onOpenNotifications: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    if (state.isLoading) {
+        HomeScreenShimmer(modifier = modifier.fillMaxSize())
+    } else {
+        HomeScreenContent(
+            dailyVerse = state.verse,
+            loadError = state.loadError,
+            onOpenNotifications = onOpenNotifications,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+fun HomeScreenContent(
+    dailyVerse: DailyVerse?,
+    loadError: String?,
+    onOpenNotifications: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
@@ -85,7 +110,16 @@ fun HomeScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
+            if (loadError != null) {
+                Text(
+                    text = stringResource(R.string.home_daily_verse_load_hint),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             DailyPromiseCard(
+                verse = dailyVerse,
                 cardElevation = cardElevation,
                 primary = primary,
                 onPrimary = onPrimary,
@@ -144,6 +178,7 @@ private fun HomeTopBar(
 
 @Composable
 private fun DailyPromiseCard(
+    verse: DailyVerse?,
     cardElevation: Dp,
     primary: Color,
     onPrimary: Color,
@@ -152,6 +187,16 @@ private fun DailyPromiseCard(
     val surface = MaterialTheme.colorScheme.surface
     val onSurface = MaterialTheme.colorScheme.onSurface
 
+    val titleText = verse?.title?.takeIf { it.isNotBlank() }
+        ?: stringResource(R.string.home_daily_promise_title)
+    val referenceText = verse?.verseReference?.takeIf { it.isNotBlank() }
+        ?: stringResource(R.string.home_daily_promise_reference)
+    val verseBody = verse?.verseText?.takeIf { it.isNotBlank() }
+        ?: stringResource(R.string.home_daily_promise_verse)
+    val explanationBody = verse?.explanation?.takeIf { it.isNotBlank() }
+        ?: stringResource(R.string.home_daily_promise_explanation_body)
+    val hasAudio = !verse?.audioUrl.isNullOrBlank()
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(CardCorner),
@@ -159,22 +204,36 @@ private fun DailyPromiseCard(
         elevation = CardDefaults.cardElevation(defaultElevation = cardElevation)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Image(
-                painter = painterResource(R.drawable.img_default_daily_promise),
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(180.dp)
-                    .padding(CardInnerPadding)
-                    .clip(RoundedCornerShape(8.dp)),
-                contentScale = ContentScale.Crop
-            )
+            val placeholder = painterResource(R.drawable.img_default_daily_promise)
+            val imageModifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+                .padding(CardInnerPadding)
+                .clip(RoundedCornerShape(8.dp))
+
+            if (!verse?.imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = verse!!.imageUrl,
+                    contentDescription = null,
+                    modifier = imageModifier,
+                    contentScale = ContentScale.Crop,
+                    placeholder = placeholder,
+                    error = placeholder,
+                )
+            } else {
+                Image(
+                    painter = placeholder,
+                    contentDescription = null,
+                    modifier = imageModifier,
+                    contentScale = ContentScale.Crop
+                )
+            }
             Column(
                 modifier = Modifier.padding(CardInnerPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.home_daily_promise_title),
+                    text = titleText,
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontFamily = OnboardingPlayfairDisplay,
                         fontWeight = FontWeight.Bold
@@ -183,15 +242,25 @@ private fun DailyPromiseCard(
                     color = onSurface
                 )
                 Text(
-                    text = stringResource(R.string.home_daily_promise_reference),
+                    text = referenceText,
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = OnboardingPlayfairDisplay,
                         fontWeight = FontWeight.Normal
                     ),
                     color = primary
                 )
+                if (!verse?.versionName.isNullOrBlank()) {
+                    Text(
+                        text = verse!!.versionName,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = OnboardingInter,
+                            fontWeight = FontWeight.Normal
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Text(
-                    text = stringResource(R.string.home_daily_promise_verse),
+                    text = verseBody,
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontFamily = OnboardingPlayfairDisplay,
                         fontWeight = FontWeight.Normal,
@@ -220,7 +289,7 @@ private fun DailyPromiseCard(
                                 fontSize = 14.sp
                             )
                         ) {
-                            append(stringResource(R.string.home_daily_promise_explanation_body))
+                            append(explanationBody)
                         }
                     },
                     style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp)
@@ -236,10 +305,13 @@ private fun DailyPromiseCard(
                         modifier = Modifier
                             .width(230.dp)
                             .height(41.dp),
+                        enabled = hasAudio,
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = primary,
-                            contentColor = onPrimary
+                            contentColor = onPrimary,
+                            disabledContainerColor = primary.copy(alpha = 0.35f),
+                            disabledContentColor = onPrimary.copy(alpha = 0.6f),
                         ),
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
                     ) {
@@ -260,13 +332,11 @@ private fun DailyPromiseCard(
                     }
                     OutlinedButton(
                         onClick = { /* TODO: share verse */ },
-                        // Set height to 41.dp to match sibling and width to 41.dp for a square button
                         modifier = Modifier
                             .height(41.dp)
                             .width(41.dp),
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.dp, primary),
-                        // Removing default padding allows the icon to be visible even in a narrow button
                         contentPadding = PaddingValues(0.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = if (isDark) surface else MaterialTheme.colorScheme.surface,
@@ -382,7 +452,11 @@ private fun ShareInfaithCard(
 private fun HomeScreenPreviewLight() {
     InFaithTheme(darkTheme = false) {
         Surface(color = MaterialTheme.colorScheme.background) {
-            HomeScreen()
+            HomeScreenContent(
+                dailyVerse = null,
+                loadError = null,
+                onOpenNotifications = {},
+            )
         }
     }
 }
@@ -392,7 +466,11 @@ private fun HomeScreenPreviewLight() {
 private fun HomeScreenPreviewDark() {
     InFaithTheme(darkTheme = true) {
         Surface(color = MaterialTheme.colorScheme.background) {
-            HomeScreen()
+            HomeScreenContent(
+                dailyVerse = null,
+                loadError = null,
+                onOpenNotifications = {},
+            )
         }
     }
 }

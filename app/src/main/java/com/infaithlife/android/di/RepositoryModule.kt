@@ -1,10 +1,12 @@
 package com.infaithlife.android.di
 
 import com.infaithlife.android.data.repository.AuthRepositoryImpl
+import com.infaithlife.android.data.repository.DailyVerseRepositoryImpl
 import com.infaithlife.android.data.repository.InFaithRepositoryImpl
 import com.infaithlife.android.data.repository.InterestsRepositoryImpl
 import com.infaithlife.android.data.repository.SessionRepositoryImpl
 import com.infaithlife.android.domain.repository.AuthRepository
+import com.infaithlife.android.domain.repository.DailyVerseRepository
 import com.infaithlife.android.domain.repository.InFaithRepository
 import com.infaithlife.android.domain.repository.InterestsRepository
 import com.infaithlife.android.domain.repository.SessionRepository
@@ -33,4 +35,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindInterestsRepository(impl: InterestsRepositoryImpl): InterestsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindDailyVerseRepository(impl: DailyVerseRepositoryImpl): DailyVerseRepository
 }

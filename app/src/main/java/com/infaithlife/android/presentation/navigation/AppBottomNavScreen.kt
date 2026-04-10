@@ -45,6 +45,7 @@ import com.infaithlife.android.presentation.bible.screens.BibleScreen
 import com.infaithlife.android.presentation.calendar.CalendarScreen
 import com.infaithlife.android.presentation.bible.screens.SelectBibleScreen
 import com.infaithlife.android.presentation.home.HomeScreen
+import com.infaithlife.android.presentation.home.HomeViewModel
 import com.infaithlife.android.presentation.profile.AboutScreen
 import com.infaithlife.android.presentation.profile.AllSavedVersesScreen
 import com.infaithlife.android.presentation.profile.DefaultSavedVersesEntries
@@ -101,6 +102,7 @@ private enum class BottomTab(
 fun AppBottomNavScreen(
     profileViewModel: ProfileViewModel,
     shellViewModel: MainShellViewModel,
+    homeViewModel: HomeViewModel,
     onNavigateToGoogleSignIn: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -225,6 +227,7 @@ fun AppBottomNavScreen(
             when {
                 showNotifications -> NotificationScreen(onBack = { showNotifications = false })
                 selectedTab == BottomTab.Home -> HomeScreen(
+                    viewModel = homeViewModel,
                     onOpenNotifications = { showNotifications = true }
                 )
                 selectedTab == BottomTab.Bible && (selectedBibleVersion == null || showSelectBibleScreen) ->

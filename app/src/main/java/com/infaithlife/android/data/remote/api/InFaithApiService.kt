@@ -1,5 +1,6 @@
 package com.infaithlife.android.data.remote.api
 
+import com.infaithlife.android.data.remote.dto.DailyVerseDto
 import com.infaithlife.android.data.remote.dto.GuestTokenResponse
 import com.infaithlife.android.data.remote.dto.InterestCatalogEntryDto
 import com.infaithlife.android.data.remote.dto.LogoutRequest
@@ -13,6 +14,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
+import retrofit2.http.Query
 
 /**
  * Retrofit service for the stage API base URL.
@@ -36,6 +38,9 @@ interface InFaithApiService {
 
     @PUT("api/v1/users/me/interests")
     suspend fun setMyInterests(@Body body: UserInterestsRequestDto): List<UserInterestDto>
+
+    @GET("api/v1/daily-verses/today")
+    suspend fun getTodayDailyVerse(@Query("lang") lang: String): DailyVerseDto
 
     /** Optional connectivity probe. */
     @GET("/")

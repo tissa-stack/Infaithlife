@@ -202,6 +202,7 @@
     <string name="home_share_infaith_title">Share Infaith</string>
     <string name="home_share_infaith_subtitle">Your generosity helps our community grow</string>
     <string name="home_share_infaith_button">Share</string>
+    <string name="home_daily_verse_load_hint">Daily verse couldn\'t load. Showing placeholder content.</string>
 
     <string name="notifications_title">NOTIFICATIONS</string>
     <string name="notifications_subtitle">Stay updated daily</string>
