@@ -1,0 +1,354 @@
+package com.infaith.presentation.bible.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.infaith.R
+import com.infaith.presentation.bible.components.SleekSlider
+import com.infaith.presentation.bible.components.VerseUi
+import com.infaith.presentation.bible.components.formatClockMs
+import com.infaith.presentation.onboarding.OnboardingInter
+import com.infaith.presentation.onboarding.OnboardingPlayfairDisplay
+import com.infaith.ui.theme.InFaithTheme
+
+/**
+ * Full-screen “car ride” playback UI: large touch targets, scripture with active verse highlight,
+ * and simplified transport controls. Opened from the listen player’s Car Mode action.
+ */
+@Composable
+fun BibleCarModeScreen(
+    bookTitle: String,
+    chapter: Int,
+    verses: List<VerseUi>,
+    activeVerseIndex: Int,
+    isPlaying: Boolean,
+    progress: Float,
+    positionMs: Long,
+    durationMs: Long,
+    onClose: () -> Unit,
+    onPlayPause: () -> Unit,
+    onRewind30: () -> Unit,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isDark = isSystemInDarkTheme()
+    val primary = MaterialTheme.colorScheme.primary
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    // Car mode: match focused player (near-black screen, charcoal verse card)
+    val background = if (isDark) Color(0xFF000000) else MaterialTheme.colorScheme.background
+    val verseCardColor = if (isDark) Color(0xFF1E1E1E) else MaterialTheme.colorScheme.surfaceVariant
+    val controlsCardColor = if (isDark) Color(0xFF1E1E1E) else MaterialTheme.colorScheme.surfaceVariant
+    val inactiveVerse = onSurface.copy(alpha = if (isDark) 0.45f else 0.5f)
+    val remainingMs = (durationMs - positionMs).coerceAtLeast(0L)
+    val inactiveTrack = if (isDark) onSurface.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.25f)
+    val playCircleBg = if (isDark) primary.copy(alpha = 0.28f) else primary.copy(alpha = 0.18f)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(background)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(top = 8.dp, bottom = 24.dp)
+        ) {
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier.size(56.dp)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_cross),
+                    contentDescription = stringResource(R.string.bible_car_mode_close_content_description),
+                    tint = onSurface,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(50.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(300.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(verseCardColor)
+                    .padding(horizontal = 18.dp, vertical = 20.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.bible_car_mode_reference, bookTitle, chapter),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = OnboardingInter),
+                    color = inactiveVerse,
+                    fontSize = 13.sp
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                val verseListState = rememberLazyListState()
+                LaunchedEffect(activeVerseIndex, verses.size) {
+                    if (verses.isNotEmpty()) {
+                        verseListState.animateScrollToItem(activeVerseIndex.coerceIn(0, verses.lastIndex))
+                    }
+                }
+                LazyColumn(
+                    state = verseListState,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    itemsIndexed(verses, key = { _, verse -> verse.number }) { index, verse ->
+                        CarModeVerseLine(
+                            verse = verse,
+                            isActive = index == activeVerseIndex,
+                            activeColor = onSurface,
+                            inactiveColor = inactiveVerse
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(controlsCardColor)
+                    .padding(horizontal = 20.dp, vertical = 24.dp)
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clip(RoundedCornerShape(30.dp))
+                            .background(playCircleBg)
+                            .clickable(onClick = onPlayPause),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
+                            contentDescription = stringResource(R.string.bible_listen_play_pause_content_description),
+                            tint = primary,
+                            modifier = Modifier.size(36.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = "-${formatClockMs(remainingMs)}",
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = OnboardingInter),
+                    color = onSurface,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 36.sp,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                SleekSlider(
+                    value = progress,
+                    onValueChange = { },
+                    modifier = Modifier.fillMaxWidth(),
+                    valueRange = 0f..1f,
+                    enabled = false,
+                    activeTrackColor = primary,
+                    inactiveTrackColor = inactiveTrack,
+                    trackHeight = 4.dp,
+                    thumbRadius = 8.dp
+                )
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(86.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    CarModeActionHalf(
+                        primary = primary,
+                        onClick = onRewind30,
+                        content = {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_backward),
+                                    contentDescription = stringResource(R.string.bible_car_mode_rewind_30_content_description),
+                                    tint = Color.Unspecified,
+                                    modifier = Modifier.size(40.dp)
+                                )
+                                Text(
+                                    text = "30",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = OnboardingInter),
+                                    color = primary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    modifier= Modifier.padding(top=4.dp)
+                                )
+                            }
+                        }
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(60.dp)
+                            .background(onSurface.copy(alpha = 0.2f))
+                    )
+                    CarModeActionHalf(
+                        primary = primary,
+                        onClick = onSave,
+                        content = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_save),
+                                contentDescription = stringResource(R.string.bible_action_save_prefixed),
+                                tint = primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(R.string.bible_action_save_prefixed),
+                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
+                                color = primary,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 16.sp
+                            )
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CarModeVerseLine(
+    verse: VerseUi,
+    isActive: Boolean,
+    activeColor: Color,
+    inactiveColor: Color
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        if (isActive) {
+            Box(
+                modifier = Modifier
+                    .width(5.dp)
+                    .fillMaxHeight()
+                    .background(activeColor, RoundedCornerShape(2.dp))
+            )
+        } else {
+            Spacer(modifier = Modifier.width(5.dp))
+        }
+        Text(
+            text = "${verse.number} ${verse.text}",
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontFamily = OnboardingPlayfairDisplay,
+                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
+            ),
+            color = if (isActive) activeColor else inactiveColor,
+            fontSize = 17.sp,
+            lineHeight = 26.sp,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun CarModeActionHalf(
+    primary: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier = modifier
+            .height(74.dp)
+            .width(82.dp)
+            .border(1.5.dp, primary, shape)
+            .clip(shape)
+            .clickable(onClick = onClick)
+            .padding(vertical = 16.dp, horizontal = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            content()
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun BibleCarModeScreenPreviewDark() {
+    InFaithTheme(darkTheme = true) {
+        BibleCarModeScreen(
+            bookTitle = "Job",
+            chapter = 1,
+            verses = listOf(
+                VerseUi(1, "There was a man in the land of Uz, whose name was Job."),
+                VerseUi(2, "And there were born unto him seven sons and three daughters."),
+                VerseUi(3, "And the Lord said unto Satan, Whence comest thou?")
+            ),
+            activeVerseIndex = 0,
+            isPlaying = true,
+            progress = 0.12f,
+            positionMs = 80_000L,
+            durationMs = 656_000L,
+            onClose = {},
+            onPlayPause = {},
+            onRewind30 = {},
+            onSave = {}
+        )
+    }
+}

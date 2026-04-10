@@ -1,0 +1,80 @@
+package com.infaith.presentation.bible.components
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.infaith.R
+import com.infaith.data.models.Bible
+import com.infaith.data.models.DownloadStatus
+import com.infaith.presentation.onboarding.OnboardingInter
+
+@Composable
+fun BibleDownloadedSection(
+    bibles: List<Bible>,
+    onBibleClick: (Bible) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        BibleSectionHeading(text = stringResource(R.string.bible_section_downloaded))
+        bibles.forEach { bible ->
+            BibleVersionCard(
+                bible = bible,
+                kind = BibleVersionCardKind.Downloaded,
+                downloadStatus = DownloadStatus.DOWNLOADED,
+                onDownloadAction = null,
+                onCardClick = { onBibleClick(bible) },
+                modifier = Modifier.padding(top = BibleUiTokens.CardVerticalSpacing)
+            )
+        }
+    }
+}
+
+@Composable
+fun BibleAvailableSection(
+    bibles: List<Bible>,
+    downloadStatusById: Map<String, DownloadStatus>,
+    onDownloadClick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        BibleSectionHeading(
+            text = stringResource(R.string.bible_section_english_versions, bibles.size)
+        )
+        bibles.forEach { bible ->
+            val status = downloadStatusById[bible.id] ?: DownloadStatus.NOT_DOWNLOADED
+            BibleVersionCard(
+                bible = bible,
+                kind = BibleVersionCardKind.Available,
+                downloadStatus = status,
+                onDownloadAction = { onDownloadClick(bible.id) },
+                onCardClick = null,
+                modifier = Modifier.padding(top = BibleUiTokens.CardVerticalSpacing)
+            )
+        }
+    }
+}
+
+@Composable
+fun BibleSectionHeading(
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    Text(
+        text = text,
+        modifier = modifier.padding(
+            top = BibleUiTokens.SectionTitleTopSpacing,
+            bottom = 4.dp
+        ),
+        style = MaterialTheme.typography.titleSmall.copy(
+            fontFamily = OnboardingInter,
+            fontWeight = FontWeight.Bold
+        ),
+        color = MaterialTheme.colorScheme.onBackground
+    )
+}
