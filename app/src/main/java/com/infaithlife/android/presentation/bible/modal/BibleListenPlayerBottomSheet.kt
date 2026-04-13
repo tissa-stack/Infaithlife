@@ -50,7 +50,8 @@ fun BibleListenPlayerBottomSheet(
     saveVerseReference: String,
     collections: List<BibleCollectionItem>,
     onCreateCollection: (String) -> Int,
-    onSaveToCollection: (Int) -> Unit
+    onSaveToCollection: (Int) -> Unit,
+    onSeek: (Float) -> Unit = {},
 ) {
     if (visible) {
         // ModalBottomSheet animates to Hidden before onDismissRequest; without blocking that transition,
@@ -122,7 +123,8 @@ fun BibleListenPlayerBottomSheet(
                     onSpeedClick = onSpeedClick,
                     onCarModeClick = onCarModeClick,
                     onTimerClick = onTimerClick,
-                    onSaveClick = onSaveClick
+                    onSaveClick = onSaveClick,
+                    onSeek = onSeek,
                 )
             }
         }

@@ -1,0 +1,154 @@
+package com.infaithlife.android.presentation.bible.audio
+
+import android.content.Context
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * Thin wrapper around [ExoPlayer] that exposes playback state as [StateFlow]s.
+ * Lives inside [BibleBooksViewModel] and is released in [release].
+ * Position is polled every [POSITION_POLL_MS] ms so the seekbar moves smoothly.
+ */
+class BibleAudioPlayer(
+    context: Context,
+    private val scope: CoroutineScope,
+) {
+    companion object {
+        /** Tighter polling so UI tracks API windows closer to real time (no smoothing animation in API mode). */
+        private const val POSITION_POLL_MS = 100L
+    }
+
+    private val player: ExoPlayer = ExoPlayer.Builder(context).build()
+
+    private val _isPlaying = MutableStateFlow(false)
+    val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
+
+    private val _positionMs = MutableStateFlow(0L)
+    val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
+
+    private val _durationMs = MutableStateFlow(0L)
+    val durationMs: StateFlow<Long> = _durationMs.asStateFlow()
+
+    /** True while the player is buffering/preparing before first playback. */
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error.asStateFlow()
+
+    private var pollJob: Job? = null
+
+    init {
+        player.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) {
+                _isPlaying.value = playing
+                if (playing) startPolling() else stopPolling()
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                _isLoading.value = state == Player.STATE_BUFFERING
+                if (state == Player.STATE_READY) {
+                    val dur = player.duration.takeIf { it > 0L } ?: 0L
+                    _durationMs.value = dur
+                    _error.value = null
+                }
+                if (state == Player.STATE_ENDED) {
+                    _isPlaying.value = false
+                    stopPolling()
+                    _positionMs.value = _durationMs.value
+                }
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                _isLoading.value = false
+                _isPlaying.value = false
+                _error.value = error.localizedMessage ?: "Playback error"
+                stopPolling()
+            }
+        })
+    }
+
+    /**
+     * Load a new audio URL and immediately begin playback.
+     * Resets position/duration before preparing so the UI doesn't show stale values.
+     */
+    fun prepare(url: String, durationHintMs: Long = 0L) {
+        _error.value = null
+        _positionMs.value = 0L
+        _durationMs.value = durationHintMs.coerceAtLeast(0L)
+        _isLoading.value = true
+        player.stop()
+        player.setMediaItem(MediaItem.fromUri(url))
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    fun play() {
+        if (player.playbackState == Player.STATE_IDLE) return
+        if (player.playbackState == Player.STATE_ENDED) {
+            player.seekTo(0)
+        }
+        player.play()
+    }
+
+    fun pause() {
+        player.pause()
+        _positionMs.value = player.currentPosition.coerceAtLeast(0L)
+    }
+
+    fun togglePlayPause() {
+        if (player.isPlaying) pause() else play()
+    }
+
+    fun seekTo(ms: Long) {
+        player.seekTo(ms.coerceAtLeast(0L))
+        _positionMs.value = ms.coerceAtLeast(0L)
+    }
+
+    fun seekRelative(deltaMs: Long) {
+        val target = (player.currentPosition + deltaMs).coerceAtLeast(0L)
+        seekTo(target)
+    }
+
+    fun setSpeed(speed: Float) {
+        player.setPlaybackSpeed(speed.coerceIn(0.25f, 3.0f))
+    }
+
+    fun stop() {
+        player.stop()
+        player.clearMediaItems()
+        _isPlaying.value = false
+        _positionMs.value = 0L
+        _durationMs.value = 0L
+        stopPolling()
+    }
+
+    fun release() {
+        stopPolling()
+        player.release()
+    }
+
+    private fun startPolling() {
+        pollJob?.cancel()
+        pollJob = scope.launch {
+            while (isActive) {
+                _positionMs.value = player.currentPosition.coerceAtLeast(0L)
+                delay(POSITION_POLL_MS)
+            }
+        }
+    }
+
+    private fun stopPolling() {
+        pollJob?.cancel()
+        pollJob = null
+    }
+}

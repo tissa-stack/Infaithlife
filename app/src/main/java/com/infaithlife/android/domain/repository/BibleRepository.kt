@@ -3,6 +3,7 @@ package com.infaithlife.android.domain.repository
 import com.infaithlife.android.data.models.Bible
 import com.infaithlife.android.data.models.BibleBook
 import com.infaithlife.android.data.models.BibleChapter
+import com.infaithlife.android.data.models.BibleChapterAudio
 import com.infaithlife.android.data.models.BibleChapterDetail
 import com.infaithlife.android.data.models.BibleLanguage
 
@@ -23,4 +24,10 @@ interface BibleRepository {
         chapterNumber: Int,
         versionCode: String,
     ): Result<BibleChapterDetail>
+
+    suspend fun getChapterAudio(
+        bookNumber: Int,
+        chapterNumber: Int,
+        versionCode: String,
+    ): Result<BibleChapterAudio>
 }

@@ -266,6 +266,7 @@
     <string name="bible_chapters_empty">No chapters for this book.</string>
     <string name="bible_verses_load_error">Couldn\'t load this chapter. Check your connection and try again.</string>
     <string name="bible_verses_empty">No verses for this chapter.</string>
+    <string name="bible_audio_load_error">Couldn\'t load audio. Check your connection and try again.</string>
     <string name="bible_back_content_description">Back</string>
     <string name="bible_search_content_description">Search languages</string>
     <string name="bible_search_hint">Search languages</string>

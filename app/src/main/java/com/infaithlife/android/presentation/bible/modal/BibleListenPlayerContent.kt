@@ -57,7 +57,8 @@ fun BibleListenPlayerContent(
     onSpeedClick: () -> Unit,
     onCarModeClick: () -> Unit,
     onTimerClick: () -> Unit,
-    onSaveClick: () -> Unit
+    onSaveClick: () -> Unit,
+    onSeek: (Float) -> Unit = {},
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
@@ -73,10 +74,10 @@ fun BibleListenPlayerContent(
         Spacer(modifier = Modifier.height(10.dp))
         SleekSlider(
             value = progress,
-            onValueChange = { },
+            onValueChange = onSeek,
             modifier = Modifier.fillMaxWidth(),
             valueRange = 0f..1f,
-            enabled = false,
+            enabled = durationMs > 0L,
             activeTrackColor = primary,
             inactiveTrackColor = inactiveTrack,
             trackHeight = 3.dp,

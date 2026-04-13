@@ -7,12 +7,20 @@ import com.infaithlife.android.R
 import com.infaithlife.android.data.models.BibleBook
 import com.infaithlife.android.data.models.BibleChapter
 import com.infaithlife.android.data.models.BibleChapterDetail
+import com.infaithlife.android.data.models.BibleVerseTiming
 import com.infaithlife.android.domain.repository.BibleRepository
+import com.infaithlife.android.presentation.bible.audio.BibleAudioPlayer
+import com.infaithlife.android.presentation.bible.modal.BibleTimerOption
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -32,6 +40,15 @@ data class BibleBooksUiState(
     val chapterContentLoading: Boolean = false,
     val chapterContentError: String? = null,
     val chapterContentDetail: BibleChapterDetail? = null,
+    /** Book + chapter for which the audio fields apply. */
+    val audioBookNumber: Int? = null,
+    val audioChapterNumber: Int? = null,
+    val audioLoading: Boolean = false,
+    val audioError: String? = null,
+    /** Actual playback duration from the audio player (updated once ready). */
+    val audioDurationMs: Long = 0L,
+    /** Verse timing offsets used to drive the active-verse highlight. */
+    val verseTimings: List<BibleVerseTiming> = emptyList(),
 )
 
 @HiltViewModel
@@ -42,6 +59,32 @@ class BibleBooksViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(BibleBooksUiState())
     val uiState: StateFlow<BibleBooksUiState> = _uiState.asStateFlow()
+
+    val audioPlayer = BibleAudioPlayer(appContext, viewModelScope)
+
+    /**
+     * Real playback position exposed separately so the seekbar doesn't trigger
+     * a full BibleBooksUiState recomposition on every 200 ms tick.
+     */
+    val audioPositionMs: StateFlow<Long> = audioPlayer.positionMs
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+
+    /** Combined audio-loading flag: ViewModel is loading metadata OR player is buffering. */
+    val audioIsLoading: StateFlow<Boolean> = combine(
+        _uiState,
+        audioPlayer.isLoading,
+    ) { state, playerLoading ->
+        state.audioLoading || playerLoading
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    val audioIsPlaying: StateFlow<Boolean> = audioPlayer.isPlaying
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** Decoded file length from ExoPlayer (ground truth); may differ from API `audio_duration_ms`. */
+    val audioPlayerReportedDurationMs: StateFlow<Long> = audioPlayer.durationMs
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+
+    private var timerJob: Job? = null
 
     fun loadBooks(versionCode: String) {
         viewModelScope.launch {
@@ -172,10 +215,125 @@ class BibleBooksViewModel @Inject constructor(
         }
     }
 
+    fun loadChapterAudio(versionCode: String, bookNumber: Int, chapterNumber: Int) {
+        viewModelScope.launch {
+            val targetBook = bookNumber
+            val targetChapter = chapterNumber
+            audioPlayer.stop()
+            _uiState.update { s ->
+                s.copy(
+                    audioBookNumber = targetBook,
+                    audioChapterNumber = targetChapter,
+                    audioLoading = true,
+                    audioError = null,
+                    audioDurationMs = 0L,
+                    verseTimings = emptyList(),
+                )
+            }
+            bibleRepository.getChapterAudio(
+                bookNumber = targetBook,
+                chapterNumber = targetChapter,
+                versionCode = versionCode,
+            ).fold(
+                onSuccess = { audio ->
+                    _uiState.update { s ->
+                        if (s.audioBookNumber != targetBook || s.audioChapterNumber != targetChapter) {
+                            return@update s
+                        }
+                        s.copy(
+                            audioLoading = false,
+                            audioError = null,
+                            audioDurationMs = audio.audioDurationMs,
+                            verseTimings = audio.verseTimings,
+                        )
+                    }
+                    audioPlayer.prepare(audio.audioUrl, audio.audioDurationMs)
+                },
+                onFailure = { e ->
+                    val message = e.localizedMessage?.takeIf { it.isNotBlank() }
+                    _uiState.update { s ->
+                        if (s.audioBookNumber != targetBook || s.audioChapterNumber != targetChapter) {
+                            return@update s
+                        }
+                        s.copy(
+                            audioLoading = false,
+                            audioError = message
+                                ?: appContext.getString(R.string.bible_audio_load_error),
+                            audioDurationMs = 0L,
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun retryChapterAudio(versionCode: String, bookNumber: Int, chapterNumber: Int) =
+        loadChapterAudio(versionCode, bookNumber, chapterNumber)
+
+    // ---- Playback controls (forwarded to the player) --------------------------------
+
+    fun togglePlayPause() = audioPlayer.togglePlayPause()
+
+    fun skipBack15() = audioPlayer.seekRelative(-15_000L)
+
+    fun skipForward15() = audioPlayer.seekRelative(15_000L)
+
+    fun seekTo(positionMs: Long) = audioPlayer.seekTo(positionMs)
+
+    fun seekRelative(deltaMs: Long) = audioPlayer.seekRelative(deltaMs)
+
+    fun setPlaybackSpeed(speed: Float) = audioPlayer.setSpeed(speed)
+
+    fun stopAudio() {
+        timerJob?.cancel()
+        timerJob = null
+        audioPlayer.stop()
+    }
+
+    // ---- Timer -----------------------------------------------------------------------
+
+    /**
+     * Start (or restart) the sleep timer.
+     * - Fixed-duration options pause playback after the given ms have elapsed.
+     * - [BibleTimerOption.END_OF_CHAPTERS] stops after [chapters] full chapters have finished.
+     * - [BibleTimerOption.OFF] cancels any running timer.
+     */
+    fun startTimer(option: BibleTimerOption, chaptersCount: Int = 1) {
+        timerJob?.cancel()
+        timerJob = null
+
+        val pauseAfterMs: Long? = when (option) {
+            BibleTimerOption.MIN_15 -> 15 * 60_000L
+            BibleTimerOption.MIN_20 -> 20 * 60_000L
+            BibleTimerOption.MIN_45 -> 45 * 60_000L
+            BibleTimerOption.HOUR_1 -> 60 * 60_000L
+            BibleTimerOption.END_OF_CHAPTERS -> {
+                val dur = _uiState.value.audioDurationMs
+                if (dur > 0L) dur * chaptersCount else null
+            }
+            BibleTimerOption.OFF, BibleTimerOption.ON, BibleTimerOption.CUSTOM -> null
+        }
+
+        if (pauseAfterMs != null) {
+            timerJob = viewModelScope.launch {
+                delay(pauseAfterMs)
+                audioPlayer.pause()
+            }
+        }
+    }
+
+    // ---- Retries / misc --------------------------------------------------------------
+
     fun retry(versionCode: String) = loadBooks(versionCode)
 
     fun retryChapters(versionCode: String, bookNumber: Int) = loadChapters(versionCode, bookNumber)
 
     fun retryChapterContent(versionCode: String, bookNumber: Int, chapterNumber: Int) =
         loadChapterContent(versionCode, bookNumber, chapterNumber)
+
+    override fun onCleared() {
+        super.onCleared()
+        timerJob?.cancel()
+        audioPlayer.release()
+    }
 }

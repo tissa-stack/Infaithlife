@@ -1,5 +1,9 @@
 package com.infaithlife.android.presentation.bible.screens
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,7 +35,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -68,7 +77,12 @@ fun BibleCarModeScreen(
     onPlayPause: () -> Unit,
     onRewind30: () -> Unit,
     onSave: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSeek: (Float) -> Unit = {},
+    /** 0f–1f fraction of the active verse read; drives the partial side bar height. */
+    activeVerseFraction: Float = 1f,
+    /** When true, side bar follows API verse timings linearly (see [activeVerseFraction]). */
+    listenBarTracksApiTimings: Boolean = false,
 ) {
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
@@ -127,7 +141,17 @@ fun BibleCarModeScreen(
                 val verseListState = rememberLazyListState()
                 LaunchedEffect(activeVerseIndex, verses.size) {
                     if (verses.isNotEmpty()) {
-                        verseListState.animateScrollToItem(activeVerseIndex.coerceIn(0, verses.lastIndex))
+                        val safeIndex = activeVerseIndex.coerceIn(0, verses.lastIndex)
+                        // Only scroll when the active verse has left the visible area.
+                        // This keeps the verse on screen until the listener has finished
+                        // reading it, rather than scrolling it away immediately.
+                        val visible = verseListState.layoutInfo.visibleItemsInfo
+                        val activeVisible = visible.any { it.index == safeIndex }
+                        if (!activeVisible) {
+                            verseListState.animateScrollToItem(
+                                (safeIndex - 1).coerceAtLeast(0)
+                            )
+                        }
                     }
                 }
                 LazyColumn(
@@ -136,9 +160,12 @@ fun BibleCarModeScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     itemsIndexed(verses, key = { _, verse -> verse.number }) { index, verse ->
+                        val isActive = index == activeVerseIndex
                         CarModeVerseLine(
                             verse = verse,
-                            isActive = index == activeVerseIndex,
+                            isActive = isActive,
+                            activeFraction = if (isActive) activeVerseFraction else 1f,
+                            sideBarTracksApiTime = listenBarTracksApiTimings,
                             activeColor = onSurface,
                             inactiveColor = inactiveVerse
                         )
@@ -192,10 +219,10 @@ fun BibleCarModeScreen(
 
                 SleekSlider(
                     value = progress,
-                    onValueChange = { },
+                    onValueChange = onSeek,
                     modifier = Modifier.fillMaxWidth(),
                     valueRange = 0f..1f,
-                    enabled = false,
+                    enabled = durationMs > 0L,
                     activeTrackColor = primary,
                     inactiveTrackColor = inactiveTrack,
                     trackHeight = 4.dp,
@@ -269,8 +296,55 @@ private fun CarModeVerseLine(
     verse: VerseUi,
     isActive: Boolean,
     activeColor: Color,
-    inactiveColor: Color
+    inactiveColor: Color,
+    /** 0f–1f fraction of the verse read; the bar grows top-to-bottom as the verse plays. */
+    activeFraction: Float = 1f,
+    sideBarTracksApiTime: Boolean = false,
 ) {
+    var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+
+    val targetFill = remember(activeFraction, textLayout, sideBarTracksApiTime) {
+        if (sideBarTracksApiTime) {
+            return@remember 1f
+        }
+        val layout = textLayout ?: return@remember activeFraction
+        val lineCount = layout.lineCount.coerceAtLeast(1)
+        val totalH = layout.size.height.toFloat().coerceAtLeast(1f)
+
+        val lineChars = (0 until lineCount).map { line ->
+            (layout.getLineEnd(line) - layout.getLineStart(line)).toFloat().coerceAtLeast(1f)
+        }
+        val totalLineChars = lineChars.sum()
+
+        var cumWeight = 0f
+        var currentLine = lineCount - 1
+        var lineFrac = 1f
+        for (line in 0 until lineCount) {
+            val weight = lineChars[line] / totalLineChars
+            if (activeFraction <= cumWeight + weight) {
+                currentLine = line
+                lineFrac = ((activeFraction - cumWeight) / weight).coerceIn(0f, 1f)
+                break
+            }
+            cumWeight += weight
+        }
+
+        val lineTop = if (currentLine == 0) 0f else layout.getLineBottom(currentLine - 1)
+        val lineBottom = layout.getLineBottom(currentLine)
+        val currentHeight = lineTop + (lineBottom - lineTop) * lineFrac
+        (currentHeight / totalH).coerceIn(0f, 1f)
+    }
+
+    val barFillFraction by animateFloatAsState(
+        targetValue = targetFill,
+        animationSpec = if (sideBarTracksApiTime) {
+            snap()
+        } else {
+            tween(durationMillis = 220, easing = LinearEasing)
+        },
+        label = "carVerseFill"
+    )
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -278,18 +352,24 @@ private fun CarModeVerseLine(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top
     ) {
-        if (isActive) {
-            Box(
-                modifier = Modifier
-                    .width(5.dp)
-                    .fillMaxHeight()
-                    .background(activeColor, RoundedCornerShape(2.dp))
-            )
-        } else {
-            Spacer(modifier = Modifier.width(5.dp))
+        Box(
+            modifier = Modifier
+                .width(5.dp)
+                .fillMaxHeight()
+        ) {
+            if (isActive) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight(barFillFraction.coerceIn(0f, 1f))
+                        .width(5.dp)
+                        .background(activeColor, RoundedCornerShape(2.dp))
+                        .align(Alignment.TopStart)
+                )
+            }
         }
         Text(
             text = "${verse.number} ${verse.text}",
+            onTextLayout = { textLayout = it },
             style = MaterialTheme.typography.bodyLarge.copy(
                 fontFamily = OnboardingPlayfairDisplay,
                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal

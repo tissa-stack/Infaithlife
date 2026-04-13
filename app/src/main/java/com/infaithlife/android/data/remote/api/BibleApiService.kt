@@ -1,6 +1,7 @@
 package com.infaithlife.android.data.remote.api
 
 import com.infaithlife.android.data.remote.dto.BibleBooksListResponseDto
+import com.infaithlife.android.data.remote.dto.BibleChapterAudioDto
 import com.infaithlife.android.data.remote.dto.BibleChapterDetailDto
 import com.infaithlife.android.data.remote.dto.BibleChapterDto
 import com.infaithlife.android.data.remote.dto.BibleLanguageDto
@@ -40,4 +41,11 @@ interface BibleApiService {
         @Path("chapter_number") chapterNumber: Int,
         @Query("version") version: String,
     ): BibleChapterDetailDto
+
+    @GET("api/v1/bible/books/{book_number}/chapters/{chapter_number}/audio")
+    suspend fun getChapterAudio(
+        @Path("book_number") bookNumber: Int,
+        @Path("chapter_number") chapterNumber: Int,
+        @Query("version") version: String,
+    ): BibleChapterAudioDto
 }

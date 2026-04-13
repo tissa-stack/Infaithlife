@@ -43,9 +43,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+import kotlin.math.roundToLong
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.infaithlife.android.data.models.BibleVerseTiming
 import com.infaithlife.android.R
 import com.infaithlife.android.presentation.bible.components.BibleBookUi
 import com.infaithlife.android.presentation.bible.components.BibleChapterUi
@@ -64,7 +67,6 @@ import com.infaithlife.android.presentation.bible.modal.BibleTimerOption
 import com.infaithlife.android.presentation.bible.modal.BibleVerseActionsBottomSheet
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
-import kotlinx.coroutines.delay
 
 @Composable
 fun BibleScreen(
@@ -77,6 +79,11 @@ fun BibleScreen(
     modifier: Modifier = Modifier,
 ) {
     val booksState by bibleBooksViewModel.uiState.collectAsStateWithLifecycle()
+
+    // Real playback state from ExoPlayer
+    val audioPositionMs by bibleBooksViewModel.audioPositionMs.collectAsStateWithLifecycle()
+    val audioIsPlaying by bibleBooksViewModel.audioIsPlaying.collectAsStateWithLifecycle()
+    val audioPlayerReportedDurationMs by bibleBooksViewModel.audioPlayerReportedDurationMs.collectAsStateWithLifecycle()
 
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
@@ -99,14 +106,14 @@ fun BibleScreen(
     var bibleTimerOptionName by rememberSaveable { mutableStateOf(BibleTimerOption.MIN_45.name) }
     var bibleTimerChapterCount by rememberSaveable { mutableStateOf(1) }
     var playbackSpeed by rememberSaveable { mutableStateOf(1f) }
-    var listenActiveVerseIndex by rememberSaveable { mutableStateOf(0) }
-    var listenIsPlaying by rememberSaveable { mutableStateOf(true) }
     var showCarMode by rememberSaveable { mutableStateOf(false) }
     var showSavePanel by rememberSaveable { mutableStateOf(false) }
     var saveVerseNumber by rememberSaveable { mutableStateOf<Int?>(null) }
 
+    // Reset everything when the Bible version changes
     LaunchedEffect(selectedBibleShortName) {
         bibleBooksViewModel.loadBooks(selectedBibleShortName)
+        bibleBooksViewModel.stopAudio()
         uiMode = BibleUiMode.BOOKS
         selectedBook = null
         selectedChapter = null
@@ -118,16 +125,16 @@ fun BibleScreen(
         showTimerSheet = false
         showSavePanel = false
         showCarMode = false
-        listenIsPlaying = false
-        listenActiveVerseIndex = 0
     }
 
+    // Load chapters when entering CHAPTERS mode
     LaunchedEffect(uiMode, selectedBook, selectedBibleShortName) {
         if (uiMode == BibleUiMode.CHAPTERS && selectedBook != null) {
             bibleBooksViewModel.loadChapters(selectedBibleShortName, selectedBook!!.index)
         }
     }
 
+    // Load chapter text only when entering VERSE_OVERVIEW (audio loads on Listen click)
     LaunchedEffect(uiMode, selectedBook, selectedChapter, selectedBibleShortName) {
         if (uiMode == BibleUiMode.VERSE_OVERVIEW &&
             selectedBook != null &&
@@ -141,11 +148,7 @@ fun BibleScreen(
         }
     }
 
-    LaunchedEffect(uiMode, selectedBook?.index, selectedChapter) {
-        if (uiMode == BibleUiMode.VERSE_OVERVIEW) {
-            listenActiveVerseIndex = 0
-        }
-    }
+    // ---- Book / chapter lists -------------------------------------------------------
 
     val visibleBooks = remember(booksState.books, oldTestamentSelected) {
         booksState.books
@@ -178,6 +181,8 @@ fun BibleScreen(
         }.sortedBy { it.index }
     }
 
+    // ---- Verse content alignment check ----------------------------------------------
+
     val selectedChapterNumber = selectedChapter
     val chapterContentAligned =
         selectedBookNumber != null &&
@@ -185,10 +190,7 @@ fun BibleScreen(
             booksState.chapterContentBookNumber == selectedBookNumber &&
             booksState.chapterContentChapterNumber == selectedChapterNumber
 
-    val verses = remember(
-        booksState.chapterContentDetail,
-        chapterContentAligned,
-    ) {
+    val verses = remember(booksState.chapterContentDetail, chapterContentAligned) {
         if (!chapterContentAligned || booksState.chapterContentDetail == null) {
             emptyList()
         } else {
@@ -208,16 +210,11 @@ fun BibleScreen(
                 val apiName = booksState.chapterContentDetail!!.bookName
                 if (apiName.isNotBlank()) apiName else (selectedBook?.title ?: "")
             }
-
             else -> selectedBook?.title ?: ""
         }
     }
 
-    val maxChapterForNav = remember(
-        selectedBook,
-        booksState.chapters,
-        booksState.chaptersBookNumber,
-    ) {
+    val maxChapterForNav = remember(selectedBook, booksState.chapters, booksState.chaptersBookNumber) {
         val book = selectedBook ?: return@remember 1
         if (booksState.chaptersBookNumber == book.index && booksState.chapters.isNotEmpty()) {
             booksState.chapters.maxOf { it.chapterNumber }.coerceAtLeast(1)
@@ -226,26 +223,89 @@ fun BibleScreen(
         }
     }
 
-    val chapterContentLoading =
-        chapterContentAligned && booksState.chapterContentLoading
-    val chapterContentError =
-        if (chapterContentAligned) booksState.chapterContentError else null
+    val chapterContentLoading = chapterContentAligned && booksState.chapterContentLoading
+    val chapterContentError = if (chapterContentAligned) booksState.chapterContentError else null
+
+    // Whether the current chapter has an audio URL (drives Listen button enabled state)
+    val chapterAudioAvailable = remember(
+        booksState.chapters,
+        booksState.chaptersBookNumber,
+        selectedBookNumber,
+        selectedChapterNumber,
+    ) {
+        if (booksState.chaptersBookNumber != selectedBookNumber) return@remember false
+        val ch = booksState.chapters.firstOrNull { it.chapterNumber == selectedChapterNumber }
+        !ch?.audioUrl.isNullOrBlank()
+    }
+
+    // ---- Real audio state -----------------------------------------------------------
+
+    val audioAligned =
+        selectedBookNumber != null &&
+            selectedChapterNumber != null &&
+            booksState.audioBookNumber == selectedBookNumber &&
+            booksState.audioChapterNumber == selectedChapterNumber
+
+    val listenDurationMs = if (audioAligned) booksState.audioDurationMs else 0L
+    /** When true, side bar height follows `start_ms`/`end_ms` linearly (no character re-weighting). */
+    val listenBarTracksApiTimings =
+        audioAligned && booksState.verseTimings.isNotEmpty()
+    val listenPositionMs = audioPositionMs.coerceAtMost(listenDurationMs.coerceAtLeast(1L))
+    val listenProgress =
+        if (listenDurationMs > 0L) listenPositionMs.toFloat() / listenDurationMs.toFloat() else 0f
+
+    // Active verse + within-verse fraction: one source of truth so highlight and bar never desync.
+    val (listenActiveVerseIndex, activeVerseFraction) = remember(
+        audioAligned,
+        audioPositionMs,
+        audioPlayerReportedDurationMs,
+        booksState.verseTimings,
+        verses,
+        listenDurationMs,
+    ) {
+        val timings = if (audioAligned) booksState.verseTimings else emptyList()
+        if (timings.isNotEmpty() && verses.isNotEmpty()) {
+            val actualFileDurationMs = when {
+                audioPlayerReportedDurationMs > 0L -> audioPlayerReportedDurationMs
+                listenDurationMs > 0L -> listenDurationMs
+                else -> 0L
+            }
+            resolveListenVerseFromApiTimings(
+                positionMs = audioPositionMs,
+                timings = timings,
+                verses = verses,
+                actualFileDurationMs = actualFileDurationMs,
+            )
+        } else {
+            // No API timings — character-weighted fallback for index + fraction.
+            val n = verses.size
+            if (n == 0 || listenDurationMs <= 0L) {
+                return@remember 0 to 0f
+            }
+            val charCounts = verses.map { it.text.length.toFloat().coerceAtLeast(1f) }
+            val totalChars = charCounts.sum()
+            fun fractionForVerseIndex(i: Int): Float {
+                var verseStartMs = 0f
+                for (j in 0 until i) {
+                    verseStartMs += (charCounts[j] / totalChars) * listenDurationMs
+                }
+                val verseDurMs = (charCounts[i] / totalChars) * listenDurationMs
+                return ((audioPositionMs - verseStartMs) / verseDurMs.coerceAtLeast(1f)).coerceIn(0f, 1f)
+            }
+            var cumMs = 0f
+            for (i in verses.indices) {
+                cumMs += (charCounts[i] / totalChars) * listenDurationMs
+                if (audioPositionMs < cumMs) {
+                    return@remember i to fractionForVerseIndex(i)
+                }
+            }
+            return@remember (n - 1) to fractionForVerseIndex(n - 1)
+        }
+    }
 
     val verseCount = verses.size
     val listenIndexClamped =
         if (verseCount == 0) 0 else listenActiveVerseIndex.coerceIn(0, verseCount - 1)
-
-    val listenDurationMs = 656_000L
-    val listenPositionMs = if (verseCount == 0) {
-        0L
-    } else {
-        (listenDurationMs * (listenIndexClamped + 1) / verseCount).coerceAtMost(listenDurationMs)
-    }
-    val listenProgress = if (verseCount == 0) {
-        0f
-    } else {
-        listenPositionMs.toFloat() / listenDurationMs.toFloat()
-    }
 
     val bibleTimerOption =
         BibleTimerOption.entries.find { it.name == bibleTimerOptionName } ?: BibleTimerOption.MIN_45
@@ -255,14 +315,7 @@ fun BibleScreen(
     val saveTargetReference =
         "${verseBookTitle.ifBlank { selectedBook?.title ?: "" }} ${selectedChapter ?: 1}:${saveTargetVerse?.number ?: 1}"
 
-    LaunchedEffect(showListenPlayer, showCarMode, listenMode, listenIsPlaying, listenActiveVerseIndex) {
-        val playbackSurfaceOpen = showListenPlayer || showCarMode
-        if (!playbackSurfaceOpen || !listenMode || !listenIsPlaying) return@LaunchedEffect
-        if (verseCount == 0) return@LaunchedEffect
-        if (listenIndexClamped >= verseCount - 1) return@LaunchedEffect
-        delay(3_200)
-        listenActiveVerseIndex = (listenActiveVerseIndex + 1).coerceAtMost(verseCount - 1)
-    }
+    // ---- Back handling --------------------------------------------------------------
 
     fun onBackPressed() {
         if (showCarMode) {
@@ -279,8 +332,7 @@ fun BibleScreen(
         if (showListenPlayer) {
             showListenPlayer = false
             listenMode = false
-            listenIsPlaying = false
-            listenActiveVerseIndex = 0
+            bibleBooksViewModel.stopAudio()
             showSpeedSheet = false
             showTimerSheet = false
             showSavePanel = false
@@ -289,6 +341,7 @@ fun BibleScreen(
         }
         when (uiMode) {
             BibleUiMode.VERSE_OVERVIEW -> {
+                bibleBooksViewModel.stopAudio()
                 uiMode = BibleUiMode.CHAPTERS
                 selectedVerse = null
                 showVerseActions = false
@@ -298,8 +351,6 @@ fun BibleScreen(
                 showTimerSheet = false
                 showSavePanel = false
                 showCarMode = false
-                listenIsPlaying = false
-                listenActiveVerseIndex = 0
             }
 
             BibleUiMode.CHAPTERS -> {
@@ -313,6 +364,8 @@ fun BibleScreen(
             BibleUiMode.BOOKS -> onBack()
         }
     }
+
+    // ---- UI -------------------------------------------------------------------------
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(
@@ -532,8 +585,6 @@ fun BibleScreen(
                                             showTimerSheet = false
                                             showSavePanel = false
                                             showCarMode = false
-                                            listenActiveVerseIndex = 0
-                                            listenIsPlaying = false
                                             uiMode = BibleUiMode.VERSE_OVERVIEW
                                         }
                                     )
@@ -554,10 +605,13 @@ fun BibleScreen(
                             chapter = cn,
                             verses = verses,
                             listenMode = listenMode,
-                            listenActiveVerseIndex = listenActiveVerseIndex,
+                            listenActiveVerseIndex = listenIndexClamped,
+                            activeVerseFraction = activeVerseFraction,
+                            listenBarTracksApiTimings = listenBarTracksApiTimings,
                             showBorder = !isDark,
                             borderColor = outline,
                             selectedVerse = selectedVerse,
+                            audioAvailable = chapterAudioAvailable,
                             onVerseClick = { verse ->
                                 if (listenMode) return@VerseOverviewBody
                                 selectedVerse = verse.number
@@ -567,17 +621,19 @@ fun BibleScreen(
                                 showVerseActions = false
                                 listenMode = true
                                 showListenPlayer = true
-                                listenActiveVerseIndex = 0
-                                listenIsPlaying = true
+                                // Load + auto-play audio only now (on explicit Listen tap)
+                                bibleBooksViewModel.loadChapterAudio(
+                                    selectedBibleShortName, bn, cn,
+                                )
                             },
                             onChapterPrev = {
                                 if (cn <= 1) return@VerseOverviewBody
+                                bibleBooksViewModel.stopAudio()
                                 selectedChapter = cn - 1
                                 selectedVerse = null
                                 showVerseActions = false
                                 listenMode = false
                                 showListenPlayer = false
-                                listenIsPlaying = false
                                 showSpeedSheet = false
                                 showTimerSheet = false
                                 showSavePanel = false
@@ -585,12 +641,12 @@ fun BibleScreen(
                             },
                             onChapterNext = {
                                 if (cn >= maxChapterForNav) return@VerseOverviewBody
+                                bibleBooksViewModel.stopAudio()
                                 selectedChapter = cn + 1
                                 selectedVerse = null
                                 showVerseActions = false
                                 listenMode = false
                                 showListenPlayer = false
-                                listenIsPlaying = false
                                 showSpeedSheet = false
                                 showTimerSheet = false
                                 showSavePanel = false
@@ -598,18 +654,15 @@ fun BibleScreen(
                             },
                             contentLoading = chapterContentLoading,
                             contentError = chapterContentError,
-                            onRetryContent =
-                                if (chapterContentError != null) {
-                                    {
-                                        bibleBooksViewModel.retryChapterContent(
-                                            selectedBibleShortName,
-                                            bn,
-                                            cn,
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
+                            onRetryContent = if (chapterContentError != null) {
+                                {
+                                    bibleBooksViewModel.retryChapterContent(
+                                        selectedBibleShortName, bn, cn,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
                         )
                     }
                 }
@@ -654,8 +707,7 @@ fun BibleScreen(
             onDismiss = {
                 showListenPlayer = false
                 listenMode = false
-                listenIsPlaying = false
-                listenActiveVerseIndex = 0
+                bibleBooksViewModel.stopAudio()
                 showSpeedSheet = false
                 showTimerSheet = false
                 showSavePanel = false
@@ -663,19 +715,17 @@ fun BibleScreen(
             },
             isDark = isDark,
             playbackSpeed = playbackSpeed,
-            onPlaybackSpeedChange = { playbackSpeed = it },
+            onPlaybackSpeedChange = { speed ->
+                playbackSpeed = speed
+                bibleBooksViewModel.setPlaybackSpeed(speed)
+            },
             progress = listenProgress,
             positionMs = listenPositionMs,
             durationMs = listenDurationMs,
-            isPlaying = listenIsPlaying,
-            onPlayPause = { listenIsPlaying = !listenIsPlaying },
-            onSkipBack = {
-                listenActiveVerseIndex = (listenActiveVerseIndex - 1).coerceAtLeast(0)
-            },
-            onSkipForward = {
-                val last = (verseCount - 1).coerceAtLeast(0)
-                listenActiveVerseIndex = (listenActiveVerseIndex + 1).coerceAtMost(last)
-            },
+            isPlaying = audioIsPlaying,
+            onPlayPause = { bibleBooksViewModel.togglePlayPause() },
+            onSkipBack = { bibleBooksViewModel.skipBack15() },
+            onSkipForward = { bibleBooksViewModel.skipForward15() },
             onSpeedClick = {
                 showTimerSheet = false
                 showSavePanel = false
@@ -703,14 +753,18 @@ fun BibleScreen(
             onTimerOptionSelected = { bibleTimerOptionName = it.name },
             timerEndOfChapterCount = bibleTimerChapterCount,
             onTimerEndOfChapterCountChange = { bibleTimerChapterCount = it },
-            onTimerStart = { showTimerSheet = false },
+            onTimerStart = {
+                bibleBooksViewModel.startTimer(bibleTimerOption, bibleTimerChapterCount)
+                showTimerSheet = false
+            },
             saveVerseText = saveTargetText,
             saveVerseReference = saveTargetReference,
             collections = bibleCollections,
             onCreateCollection = onCreateBibleCollection,
-            onSaveToCollection = { _ ->
-                showSavePanel = false
-            }
+            onSaveToCollection = { _ -> showSavePanel = false },
+            onSeek = { fraction ->
+                bibleBooksViewModel.seekTo((fraction * listenDurationMs).toLong())
+            },
         )
 
         if (showCarMode && uiMode == BibleUiMode.VERSE_OVERVIEW) {
@@ -735,7 +789,9 @@ fun BibleScreen(
                         chapter = selectedChapter ?: 1,
                         verses = verses,
                         activeVerseIndex = listenIndexClamped,
-                        isPlaying = listenIsPlaying,
+                        activeVerseFraction = activeVerseFraction,
+                        listenBarTracksApiTimings = listenBarTracksApiTimings,
+                        isPlaying = audioIsPlaying,
                         progress = listenProgress,
                         positionMs = listenPositionMs,
                         durationMs = listenDurationMs,
@@ -743,10 +799,8 @@ fun BibleScreen(
                             showCarMode = false
                             showListenPlayer = true
                         },
-                        onPlayPause = { listenIsPlaying = !listenIsPlaying },
-                        onRewind30 = {
-                            listenActiveVerseIndex = (listenActiveVerseIndex - 1).coerceAtLeast(0)
-                        },
+                        onPlayPause = { bibleBooksViewModel.togglePlayPause() },
+                        onRewind30 = { bibleBooksViewModel.seekRelative(-30_000L) },
                         onSave = {
                             saveVerseNumber = activeListenVerse?.number
                             showCarMode = false
@@ -755,10 +809,96 @@ fun BibleScreen(
                             showTimerSheet = false
                             showSavePanel = true
                         },
+                        onSeek = { fraction ->
+                            bibleBooksViewModel.seekTo((fraction * listenDurationMs).toLong())
+                        },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
             }
         }
     }
+}
+
+/**
+ * Maps playback position to list index + fraction using API windows.
+ *
+ * When [actualFileDurationMs] differs from the API timeline end (`max end_ms`), we remap the
+ * player position linearly into API time: `lookupMs = positionMs * apiEnd / actualFileDurationMs`.
+ * That fixes backends where verse `end_ms` values are on a compressed scale but the MP3 matches
+ * ExoPlayer’s reported length. If both lengths already match, no remap is applied.
+ *
+ * - Strict half-open window **[startMs, endMs)** on the (possibly remapped) timeline.
+ * - Row index: if timing count matches verse count, use **playback order** (Nth timing → Nth verse row);
+ *   else match `verse_number` to [VerseUi.number], then fall back to order.
+ * - Gaps between windows keep the previous verse highlighted at full progress until the next start.
+ */
+private fun resolveListenVerseFromApiTimings(
+    positionMs: Long,
+    timings: List<BibleVerseTiming>,
+    verses: List<VerseUi>,
+    actualFileDurationMs: Long,
+): Pair<Int, Float> {
+    val sorted = timings.sortedBy { it.startMs }
+    if (sorted.isEmpty() || verses.isEmpty()) return 0 to 0f
+
+    val apiEndMs = sorted.maxOf { it.endMs }.coerceAtLeast(1L)
+    val lookupMs = mapPlayerPositionToApiTimeline(
+        positionMs = positionMs,
+        apiTimelineEndMs = apiEndMs,
+        actualFileDurationMs = actualFileDurationMs,
+    )
+
+    fun listIndexForTiming(ordinal: Int, timing: BibleVerseTiming): Int {
+        if (sorted.size == verses.size) {
+            return ordinal.coerceIn(0, verses.lastIndex)
+        }
+        val byNumber = verses.indexOfFirst { it.number == timing.verseNumber }
+        if (byNumber >= 0) return byNumber
+        return ordinal.coerceIn(0, verses.lastIndex)
+    }
+
+    if (lookupMs < sorted.first().startMs) {
+        return listIndexForTiming(0, sorted.first()) to 0f
+    }
+
+    var lastFinished: BibleVerseTiming? = null
+    var lastOrdinal = 0
+    for ((ordinal, timing) in sorted.withIndex()) {
+        if (lookupMs < timing.startMs) {
+            val anchor = lastFinished ?: sorted.first()
+            val ord = if (lastFinished == null) 0 else lastOrdinal
+            return listIndexForTiming(ord, anchor) to if (lastFinished == null) 0f else 1f
+        }
+        if (lookupMs < timing.endMs) {
+            val span = (timing.endMs - timing.startMs).coerceAtLeast(1L)
+            val frac = ((lookupMs - timing.startMs).toFloat() / span.toFloat()).coerceIn(0f, 1f)
+            return listIndexForTiming(ordinal, timing) to frac
+        }
+        lastFinished = timing
+        lastOrdinal = ordinal
+    }
+
+    val last = sorted.last()
+    return listIndexForTiming(sorted.lastIndex, last) to 1f
+}
+
+private const val API_VS_FILE_DURATION_EPSILON_MS = 80L
+
+/**
+ * Converts ExoPlayer position (real file ms) into the coordinate system of API `start_ms`/`end_ms`.
+ */
+private fun mapPlayerPositionToApiTimeline(
+    positionMs: Long,
+    apiTimelineEndMs: Long,
+    actualFileDurationMs: Long,
+): Long {
+    if (actualFileDurationMs <= 0L || apiTimelineEndMs <= 0L) return positionMs
+    if (abs(actualFileDurationMs - apiTimelineEndMs) <= API_VS_FILE_DURATION_EPSILON_MS) {
+        return positionMs
+    }
+    val scaled =
+        (positionMs.toDouble() * apiTimelineEndMs.toDouble() / actualFileDurationMs.toDouble())
+            .roundToLong()
+    return scaled.coerceIn(0L, apiTimelineEndMs)
 }

@@ -3,13 +3,17 @@ package com.infaithlife.android.data.repository
 import com.infaithlife.android.data.models.Bible
 import com.infaithlife.android.data.models.BibleBook
 import com.infaithlife.android.data.models.BibleChapter
+import com.infaithlife.android.data.models.BibleChapterAudio
 import com.infaithlife.android.data.models.BibleChapterDetail
 import com.infaithlife.android.data.models.BibleVerseLine
 import com.infaithlife.android.data.models.BibleLanguage
+import com.infaithlife.android.data.models.BibleVerseTiming
 import com.infaithlife.android.data.remote.api.BibleApiService
 import com.infaithlife.android.data.remote.dto.BibleBookDto
+import com.infaithlife.android.data.remote.dto.BibleChapterAudioDto
 import com.infaithlife.android.data.remote.dto.BibleChapterDetailDto
 import com.infaithlife.android.data.remote.dto.BibleVerseDto
+import com.infaithlife.android.data.remote.dto.BibleVerseTimingDto
 import com.infaithlife.android.domain.repository.BibleRepository
 import java.util.Locale
 import javax.inject.Inject
@@ -127,6 +131,22 @@ class BibleRepositoryImpl @Inject constructor(
             version = version,
         ).toDomain()
     }
+
+    override suspend fun getChapterAudio(
+        bookNumber: Int,
+        chapterNumber: Int,
+        versionCode: String,
+    ): Result<BibleChapterAudio> = runCatching {
+        val version = versionCode.trim()
+        require(version.isNotEmpty()) { "version code required" }
+        require(bookNumber > 0) { "book_number must be positive" }
+        require(chapterNumber > 0) { "chapter_number must be positive" }
+        bibleApi.getChapterAudio(
+            bookNumber = bookNumber,
+            chapterNumber = chapterNumber,
+            version = version,
+        ).toDomain()
+    }
 }
 
 private fun BibleChapterDetailDto.toDomain(): BibleChapterDetail {
@@ -141,6 +161,25 @@ private fun BibleChapterDetailDto.toDomain(): BibleChapterDetail {
         verses = verseLines,
     )
 }
+
+private fun BibleChapterAudioDto.toDomain(): BibleChapterAudio =
+    BibleChapterAudio(
+        chapterId = chapterId,
+        bookName = bookName.trim(),
+        bookNumber = bookNumber,
+        chapterNumber = chapterNumber,
+        audioUrl = audioUrl,
+        audioStatus = audioStatus,
+        audioDurationMs = audioDurationMs,
+        verseTimings = verseTimings.orEmpty().map { it.toDomain() }.sortedBy { it.verseNumber },
+    )
+
+private fun BibleVerseTimingDto.toDomain(): BibleVerseTiming =
+    BibleVerseTiming(
+        verseNumber = verseNumber,
+        startMs = startMs,
+        endMs = endMs,
+    )
 
 private fun BibleVerseDto.toDomain(): BibleVerseLine =
     BibleVerseLine(

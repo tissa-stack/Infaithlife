@@ -1,5 +1,9 @@
 package com.infaithlife.android.presentation.bible.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,13 +38,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.infaithlife.android.R
@@ -319,16 +329,29 @@ fun VerseOverviewBody(
     contentLoading: Boolean = false,
     contentError: String? = null,
     onRetryContent: (() -> Unit)? = null,
+    /** Whether the current chapter has audio on the server. Disables the Listen button when false. */
+    audioAvailable: Boolean = true,
+    /** Fractional progress (0f–1f) within the currently active verse for the partial side bar. */
+    activeVerseFraction: Float = 1f,
+    /**
+     * When true, side bar height matches [activeVerseFraction] directly (from API `start_ms`/`end_ms`).
+     * When false, within-verse fill is estimated from line character counts (no timings fallback).
+     */
+    listenBarTracksApiTimings: Boolean = false,
 ) {
     val isDark = isSystemInDarkTheme()
     val onSurface = MaterialTheme.colorScheme.onSurface
     val primary = MaterialTheme.colorScheme.primary
     val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
     val selectionBarColor = if (isDark) Color.White else primary
+    val density = LocalDensity.current
+    // Height of the listen player bottom sheet in pixels — used to exclude the covered area
+    // from the "active verse is visible" check so we don't falsely skip scrolling.
+    val sheetHeightPx = remember(density) { with(density) { 260.dp.roundToPx() } }
     val safeListenIndex =
         if (verses.isEmpty()) 0 else listenActiveVerseIndex.coerceIn(0, verses.lastIndex)
     val listenAvailable =
-        !contentLoading && contentError == null && verses.isNotEmpty()
+        !contentLoading && contentError == null && verses.isNotEmpty() && audioAvailable
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -492,9 +515,24 @@ fun VerseOverviewBody(
 
                 else -> {
                     val verseListState = rememberLazyListState()
-                    LaunchedEffect(listenMode, safeListenIndex, verses.size) {
+                    LaunchedEffect(listenMode, safeListenIndex, verses.size, sheetHeightPx) {
                         if (listenMode && verses.isNotEmpty()) {
-                            verseListState.animateScrollToItem(safeListenIndex)
+                            val visible = verseListState.layoutInfo.visibleItemsInfo
+                            val viewportH = verseListState.layoutInfo.viewportSize.height
+                            // Exclude the bottom area covered by the player bottom sheet so
+                            // we scroll whenever the active verse is obscured by it.
+                            val safeH = (viewportH - sheetHeightPx).coerceAtLeast(0)
+                            val activeItem = visible.firstOrNull { it.index == safeListenIndex }
+                            val isInSafeZone = activeItem != null
+                                && activeItem.offset >= 0
+                                && (activeItem.offset + activeItem.size) <= safeH
+                            if (!isInSafeZone) {
+                                // Scroll to one index before so the outgoing verse stays at the
+                                // top and the new active verse slides in below it.
+                                verseListState.animateScrollToItem(
+                                    (safeListenIndex - 1).coerceAtLeast(0)
+                                )
+                            }
                         }
                     }
                     LazyColumn(
@@ -517,6 +555,8 @@ fun VerseOverviewBody(
                                 VerseListenRow(
                                     verse = verse,
                                     isActive = isListenActive,
+                                    activeFraction = if (isListenActive) activeVerseFraction else 1f,
+                                    sideBarTracksApiTime = listenBarTracksApiTimings,
                                     selectionBarColor = selectionBarColor,
                                     dimmedTextAlpha = 0.45f
                                 )
@@ -565,13 +605,63 @@ private fun VerseListenRow(
     verse: VerseUi,
     isActive: Boolean,
     selectionBarColor: Color,
-    dimmedTextAlpha: Float
+    dimmedTextAlpha: Float,
+    /** 0f–1f fraction of the verse that has been read; drives the partial side bar height. */
+    activeFraction: Float = 1f,
+    /** If true, [activeFraction] already reflects API verse timing — map it linearly to bar height. */
+    sideBarTracksApiTime: Boolean = false,
 ) {
     val onSurface = MaterialTheme.colorScheme.onSurface
     val primary = MaterialTheme.colorScheme.primary
     val textColor = if (isActive) onSurface else onSurface.copy(alpha = dimmedTextAlpha)
     val verseNumColor = if (isActive) primary else onSurface.copy(alpha = dimmedTextAlpha)
     val barWidth = 5.dp
+
+    var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+
+    // API timings: full-height strip beside the active verse only (no in-verse progress).
+    // No timings: approximate with character-weighted partial fill.
+    val targetFill = remember(activeFraction, textLayout, sideBarTracksApiTime) {
+        if (sideBarTracksApiTime) {
+            return@remember 1f
+        }
+        val layout = textLayout ?: return@remember activeFraction
+        val lineCount = layout.lineCount.coerceAtLeast(1)
+        val totalH = layout.size.height.toFloat().coerceAtLeast(1f)
+
+        val lineChars = (0 until lineCount).map { line ->
+            (layout.getLineEnd(line) - layout.getLineStart(line)).toFloat().coerceAtLeast(1f)
+        }
+        val totalLineChars = lineChars.sum()
+
+        var cumWeight = 0f
+        var currentLine = lineCount - 1
+        var lineFrac = 1f
+        for (line in 0 until lineCount) {
+            val weight = lineChars[line] / totalLineChars
+            if (activeFraction <= cumWeight + weight) {
+                currentLine = line
+                lineFrac = ((activeFraction - cumWeight) / weight).coerceIn(0f, 1f)
+                break
+            }
+            cumWeight += weight
+        }
+
+        val lineTop = if (currentLine == 0) 0f else layout.getLineBottom(currentLine - 1)
+        val lineBottom = layout.getLineBottom(currentLine)
+        val currentHeight = lineTop + (lineBottom - lineTop) * lineFrac
+        (currentHeight / totalH).coerceIn(0f, 1f)
+    }
+
+    val barFillFraction by animateFloatAsState(
+        targetValue = targetFill,
+        animationSpec = if (sideBarTracksApiTime) {
+            snap()
+        } else {
+            tween(durationMillis = 220, easing = LinearEasing)
+        },
+        label = "verseFill"
+    )
 
     Row(
         modifier = Modifier
@@ -586,9 +676,10 @@ private fun VerseListenRow(
             if (isActive) {
                 Box(
                     modifier = Modifier
-                        .fillMaxHeight()
+                        .fillMaxHeight(barFillFraction.coerceIn(0f, 1f))
                         .width(barWidth)
                         .background(selectionBarColor, RoundedCornerShape(2.dp))
+                        .align(Alignment.TopStart)
                 )
             }
         }
@@ -610,6 +701,7 @@ private fun VerseListenRow(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = verse.text,
+                onTextLayout = { textLayout = it },
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontFamily = OnboardingPlayfairDisplay,
                     fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
