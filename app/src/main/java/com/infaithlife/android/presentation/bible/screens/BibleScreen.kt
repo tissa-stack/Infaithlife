@@ -246,13 +246,27 @@ fun BibleScreen(
             booksState.audioBookNumber == selectedBookNumber &&
             booksState.audioChapterNumber == selectedChapterNumber
 
-    val listenDurationMs = if (audioAligned) booksState.audioDurationMs else 0L
+    /** API `audio_duration_ms` (may not match decoded file length). */
+    val apiAudioDurationMs = if (audioAligned) booksState.audioDurationMs else 0L
+    /**
+     * Duration shown on the seek bar / clocks and used for seek math: prefer ExoPlayer’s decoded
+     * length so the scrubber reaches 100% when playback actually ends.
+     */
+    val listenUiDurationMs = if (audioAligned) {
+        when {
+            audioPlayerReportedDurationMs > 0L -> audioPlayerReportedDurationMs
+            apiAudioDurationMs > 0L -> apiAudioDurationMs
+            else -> 0L
+        }
+    } else {
+        0L
+    }
     /** When true, side bar height follows `start_ms`/`end_ms` linearly (no character re-weighting). */
     val listenBarTracksApiTimings =
         audioAligned && booksState.verseTimings.isNotEmpty()
-    val listenPositionMs = audioPositionMs.coerceAtMost(listenDurationMs.coerceAtLeast(1L))
+    val listenPositionMs = audioPositionMs.coerceAtMost(listenUiDurationMs.coerceAtLeast(1L))
     val listenProgress =
-        if (listenDurationMs > 0L) listenPositionMs.toFloat() / listenDurationMs.toFloat() else 0f
+        if (listenUiDurationMs > 0L) listenPositionMs.toFloat() / listenUiDurationMs.toFloat() else 0f
 
     // Active verse + within-verse fraction: one source of truth so highlight and bar never desync.
     val (listenActiveVerseIndex, activeVerseFraction) = remember(
@@ -261,13 +275,13 @@ fun BibleScreen(
         audioPlayerReportedDurationMs,
         booksState.verseTimings,
         verses,
-        listenDurationMs,
+        listenUiDurationMs,
     ) {
         val timings = if (audioAligned) booksState.verseTimings else emptyList()
         if (timings.isNotEmpty() && verses.isNotEmpty()) {
             val actualFileDurationMs = when {
                 audioPlayerReportedDurationMs > 0L -> audioPlayerReportedDurationMs
-                listenDurationMs > 0L -> listenDurationMs
+                apiAudioDurationMs > 0L -> apiAudioDurationMs
                 else -> 0L
             }
             resolveListenVerseFromApiTimings(
@@ -279,7 +293,7 @@ fun BibleScreen(
         } else {
             // No API timings — character-weighted fallback for index + fraction.
             val n = verses.size
-            if (n == 0 || listenDurationMs <= 0L) {
+            if (n == 0 || listenUiDurationMs <= 0L) {
                 return@remember 0 to 0f
             }
             val charCounts = verses.map { it.text.length.toFloat().coerceAtLeast(1f) }
@@ -287,14 +301,14 @@ fun BibleScreen(
             fun fractionForVerseIndex(i: Int): Float {
                 var verseStartMs = 0f
                 for (j in 0 until i) {
-                    verseStartMs += (charCounts[j] / totalChars) * listenDurationMs
+                    verseStartMs += (charCounts[j] / totalChars) * listenUiDurationMs
                 }
-                val verseDurMs = (charCounts[i] / totalChars) * listenDurationMs
+                val verseDurMs = (charCounts[i] / totalChars) * listenUiDurationMs
                 return ((audioPositionMs - verseStartMs) / verseDurMs.coerceAtLeast(1f)).coerceIn(0f, 1f)
             }
             var cumMs = 0f
             for (i in verses.indices) {
-                cumMs += (charCounts[i] / totalChars) * listenDurationMs
+                cumMs += (charCounts[i] / totalChars) * listenUiDurationMs
                 if (audioPositionMs < cumMs) {
                     return@remember i to fractionForVerseIndex(i)
                 }
@@ -721,7 +735,7 @@ fun BibleScreen(
             },
             progress = listenProgress,
             positionMs = listenPositionMs,
-            durationMs = listenDurationMs,
+            durationMs = listenUiDurationMs,
             isPlaying = audioIsPlaying,
             onPlayPause = { bibleBooksViewModel.togglePlayPause() },
             onSkipBack = { bibleBooksViewModel.skipBack15() },
@@ -763,7 +777,7 @@ fun BibleScreen(
             onCreateCollection = onCreateBibleCollection,
             onSaveToCollection = { _ -> showSavePanel = false },
             onSeek = { fraction ->
-                bibleBooksViewModel.seekTo((fraction * listenDurationMs).toLong())
+                bibleBooksViewModel.seekTo((fraction * listenUiDurationMs).toLong())
             },
         )
 
@@ -794,7 +808,7 @@ fun BibleScreen(
                         isPlaying = audioIsPlaying,
                         progress = listenProgress,
                         positionMs = listenPositionMs,
-                        durationMs = listenDurationMs,
+                        durationMs = listenUiDurationMs,
                         onClose = {
                             showCarMode = false
                             showListenPlayer = true
@@ -810,7 +824,7 @@ fun BibleScreen(
                             showSavePanel = true
                         },
                         onSeek = { fraction ->
-                            bibleBooksViewModel.seekTo((fraction * listenDurationMs).toLong())
+                            bibleBooksViewModel.seekTo((fraction * listenUiDurationMs).toLong())
                         },
                         modifier = Modifier.fillMaxSize()
                     )
