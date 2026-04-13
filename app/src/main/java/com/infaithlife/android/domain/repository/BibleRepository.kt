@@ -1,0 +1,26 @@
+package com.infaithlife.android.domain.repository
+
+import com.infaithlife.android.data.models.Bible
+import com.infaithlife.android.data.models.BibleBook
+import com.infaithlife.android.data.models.BibleChapter
+import com.infaithlife.android.data.models.BibleChapterDetail
+import com.infaithlife.android.data.models.BibleLanguage
+
+interface BibleRepository {
+
+    suspend fun listVersions(): Result<List<Bible>>
+
+    suspend fun listLanguages(): Result<List<BibleLanguage>>
+
+    /** [versionCode] is the API `version` query param (e.g. `KJV`). */
+    suspend fun listBooks(versionCode: String): Result<List<BibleBook>>
+
+    /** [bookNumber] is the API `book_number` path (same as catalog `book_number`). */
+    suspend fun listChapters(bookNumber: Int, versionCode: String): Result<List<BibleChapter>>
+
+    suspend fun getChapter(
+        bookNumber: Int,
+        chapterNumber: Int,
+        versionCode: String,
+    ): Result<BibleChapterDetail>
+}

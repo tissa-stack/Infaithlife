@@ -40,11 +40,12 @@ fun BibleAvailableSection(
     bibles: List<Bible>,
     downloadStatusById: Map<String, DownloadStatus>,
     onDownloadClick: (String) -> Unit,
+    onReadOnlineClick: (Bible) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
         BibleSectionHeading(
-            text = stringResource(R.string.bible_section_english_versions, bibles.size)
+            text = stringResource(R.string.bible_section_versions, bibles.size)
         )
         bibles.forEach { bible ->
             val status = downloadStatusById[bible.id] ?: DownloadStatus.NOT_DOWNLOADED
@@ -54,6 +55,7 @@ fun BibleAvailableSection(
                 downloadStatus = status,
                 onDownloadAction = { onDownloadClick(bible.id) },
                 onCardClick = null,
+                onReadOnlineClick = { onReadOnlineClick(bible) },
                 modifier = Modifier.padding(top = BibleUiTokens.CardVerticalSpacing)
             )
         }

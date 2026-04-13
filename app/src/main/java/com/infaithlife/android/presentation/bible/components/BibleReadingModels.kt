@@ -7,9 +7,18 @@ enum class BibleUiMode {
     VERSE_OVERVIEW
 }
 
-data class BibleBookUi(val index: Int, val title: String)
+data class BibleBookUi(
+    val index: Int,
+    val title: String,
+    val id: String = "",
+    val chapterCount: Int = 1,
+)
 
-data class BibleChapterUi(val index: Int)
+data class BibleChapterUi(
+    val index: Int,
+    val id: String = "",
+    val verseCount: Int = 0,
+)
 
 data class VerseUi(val number: Int, val text: String)
 

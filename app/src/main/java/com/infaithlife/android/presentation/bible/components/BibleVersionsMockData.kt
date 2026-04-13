@@ -8,19 +8,19 @@ import com.infaithlife.android.data.models.DownloadStatus
 object BibleVersionsMockData {
 
     val languages: List<BibleLanguage> = listOf(
-        BibleLanguage("ar", "Arabic"),
+        BibleLanguage("ar", "Arabic", hasAudio = true),
         BibleLanguage("eu", "Basque"),
-        BibleLanguage("bn-in", "Bengali (India)"),
+        BibleLanguage("bn-in", "Bengali (India)", hasAudio = true),
         BibleLanguage("bho-in", "Bhojpuri (India)"),
         BibleLanguage("bg", "Bulgarian"),
-        BibleLanguage("yue-hk", "Cantonese (Hong Kong)"),
+        BibleLanguage("yue-hk", "Cantonese (Hong Kong)", hasAudio = true),
         BibleLanguage("ca", "Catalan"),
         BibleLanguage("hr", "Croatian"),
         BibleLanguage("cs", "Czech"),
         BibleLanguage("da", "Danish"),
         BibleLanguage("nl-be", "Dutch (Belgium)"),
-        BibleLanguage("en-in", "English (India)"),
-        BibleLanguage("en-us", "English (US)")
+        BibleLanguage("en-in", "English (India)", hasAudio = true),
+        BibleLanguage("en-us", "English (US)", hasAudio = true),
     )
 
     private val niv = Bible("niv", "NIV", "New International Version")

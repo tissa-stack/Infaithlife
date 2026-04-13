@@ -258,7 +258,14 @@
     <string name="bible_language_label">Language</string>
     <string name="bible_select_language">Select Language</string>
     <string name="bible_section_downloaded">Downloaded</string>
-    <string name="bible_section_english_versions">English Versions (%1$d)</string>
+    <string name="bible_section_versions">Versions (%1$d)</string>
+    <string name="bible_versions_load_error">Couldn\'t load Bible versions. Check your connection and try again.</string>
+    <string name="bible_versions_retry">Retry</string>
+    <string name="bible_books_load_error">Couldn\'t load books for this version. Check your connection and try again.</string>
+    <string name="bible_chapters_load_error">Couldn\'t load chapters for this book. Check your connection and try again.</string>
+    <string name="bible_chapters_empty">No chapters for this book.</string>
+    <string name="bible_verses_load_error">Couldn\'t load this chapter. Check your connection and try again.</string>
+    <string name="bible_verses_empty">No verses for this chapter.</string>
     <string name="bible_back_content_description">Back</string>
     <string name="bible_search_content_description">Search languages</string>
     <string name="bible_search_hint">Search languages</string>

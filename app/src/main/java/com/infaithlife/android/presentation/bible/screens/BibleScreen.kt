@@ -16,15 +16,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -33,17 +34,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.infaithlife.android.R
 import com.infaithlife.android.presentation.bible.components.BibleBookUi
 import com.infaithlife.android.presentation.bible.components.BibleChapterUi
@@ -62,18 +64,20 @@ import com.infaithlife.android.presentation.bible.modal.BibleTimerOption
 import com.infaithlife.android.presentation.bible.modal.BibleVerseActionsBottomSheet
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
-import com.infaithlife.android.ui.theme.InFaithTheme
 import kotlinx.coroutines.delay
 
 @Composable
 fun BibleScreen(
+    bibleBooksViewModel: BibleBooksViewModel,
     selectedBibleShortName: String,
     onBack: () -> Unit,
     onOpenSelectBible: () -> Unit,
     bibleCollections: SnapshotStateList<BibleCollectionItem>,
     onCreateBibleCollection: (String) -> Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
+    val booksState by bibleBooksViewModel.uiState.collectAsStateWithLifecycle()
+
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
     val onBackground = MaterialTheme.colorScheme.onBackground
@@ -101,41 +105,131 @@ fun BibleScreen(
     var showSavePanel by rememberSaveable { mutableStateOf(false) }
     var saveVerseNumber by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    val books = remember {
-        listOf(
-            BibleBookUi(1, "Job"),
-            BibleBookUi(2, "Psalms"),
-            BibleBookUi(3, "Proverbs"),
-            BibleBookUi(4, "Ecclesiastes"),
-            BibleBookUi(5, "Song of Solomon")
-        )
+    LaunchedEffect(selectedBibleShortName) {
+        bibleBooksViewModel.loadBooks(selectedBibleShortName)
+        uiMode = BibleUiMode.BOOKS
+        selectedBook = null
+        selectedChapter = null
+        selectedVerse = null
+        showVerseActions = false
+        listenMode = false
+        showListenPlayer = false
+        showSpeedSheet = false
+        showTimerSheet = false
+        showSavePanel = false
+        showCarMode = false
+        listenIsPlaying = false
+        listenActiveVerseIndex = 0
     }
-    val chapters = remember { (1..7).map { BibleChapterUi(it) } }
-    val verses = remember {
-        listOf(
-            VerseUi(
-                1,
-                "There was a man in the land of Uz, whose name was Job; and that man was perfect and upright, and one that feared God, and eschewed evil."
-            ),
-            VerseUi(2, "And there were born unto him seven sons and three daughters."),
-            VerseUi(
-                3,
-                "His substance also was seven thousand sheep, and three thousand camels, and five hundred yoke of oxen, and five hundred she asses; and a very great household; so that this man was the greatest of all the men of the east."
-            ),
-            VerseUi(
-                4,
-                "Hast not thou made an hedge about him, and about his house, and about all that he hath on every side? Thou hast blessed the work of his hands, and his substance is increased in the land."
-            ),
-            VerseUi(
-                5,
-                "For Job said, It may be that my sons have sinned, and cursed God in their hearts. Thus did Job continually."
-            ),
-            VerseUi(
-                6,
-                "And the Lord said unto Satan, Behold, all that he hath is in thy power; only upon himself put not forth thine hand."
+
+    LaunchedEffect(uiMode, selectedBook, selectedBibleShortName) {
+        if (uiMode == BibleUiMode.CHAPTERS && selectedBook != null) {
+            bibleBooksViewModel.loadChapters(selectedBibleShortName, selectedBook!!.index)
+        }
+    }
+
+    LaunchedEffect(uiMode, selectedBook, selectedChapter, selectedBibleShortName) {
+        if (uiMode == BibleUiMode.VERSE_OVERVIEW &&
+            selectedBook != null &&
+            selectedChapter != null
+        ) {
+            bibleBooksViewModel.loadChapterContent(
+                selectedBibleShortName,
+                selectedBook!!.index,
+                selectedChapter!!,
             )
-        )
+        }
     }
+
+    LaunchedEffect(uiMode, selectedBook?.index, selectedChapter) {
+        if (uiMode == BibleUiMode.VERSE_OVERVIEW) {
+            listenActiveVerseIndex = 0
+        }
+    }
+
+    val visibleBooks = remember(booksState.books, oldTestamentSelected) {
+        booksState.books
+            .filter { it.isOldTestament == oldTestamentSelected }
+            .sortedWith(compareBy({ it.sortOrder }, { it.name }))
+            .map { b ->
+                BibleBookUi(
+                    index = b.sortOrder.coerceAtLeast(1),
+                    title = b.name,
+                    id = b.id,
+                    chapterCount = b.chapterCount.coerceAtLeast(1),
+                )
+            }
+    }
+
+    val selectedBookNumber = selectedBook?.index
+    val chaptersForUi = remember(
+        booksState.chapters,
+        booksState.chaptersBookNumber,
+        selectedBookNumber,
+    ) {
+        val num = selectedBookNumber ?: return@remember emptyList()
+        if (booksState.chaptersBookNumber != num) return@remember emptyList()
+        booksState.chapters.map { c ->
+            BibleChapterUi(
+                index = c.chapterNumber.coerceAtLeast(1),
+                id = c.id,
+                verseCount = c.verseCount,
+            )
+        }.sortedBy { it.index }
+    }
+
+    val selectedChapterNumber = selectedChapter
+    val chapterContentAligned =
+        selectedBookNumber != null &&
+            selectedChapterNumber != null &&
+            booksState.chapterContentBookNumber == selectedBookNumber &&
+            booksState.chapterContentChapterNumber == selectedChapterNumber
+
+    val verses = remember(
+        booksState.chapterContentDetail,
+        chapterContentAligned,
+    ) {
+        if (!chapterContentAligned || booksState.chapterContentDetail == null) {
+            emptyList()
+        } else {
+            booksState.chapterContentDetail!!.verses
+                .map { VerseUi(number = it.number, text = it.text) }
+                .sortedBy { it.number }
+        }
+    }
+
+    val verseBookTitle = remember(
+        booksState.chapterContentDetail,
+        chapterContentAligned,
+        selectedBook,
+    ) {
+        when {
+            chapterContentAligned && booksState.chapterContentDetail != null -> {
+                val apiName = booksState.chapterContentDetail!!.bookName
+                if (apiName.isNotBlank()) apiName else (selectedBook?.title ?: "")
+            }
+
+            else -> selectedBook?.title ?: ""
+        }
+    }
+
+    val maxChapterForNav = remember(
+        selectedBook,
+        booksState.chapters,
+        booksState.chaptersBookNumber,
+    ) {
+        val book = selectedBook ?: return@remember 1
+        if (booksState.chaptersBookNumber == book.index && booksState.chapters.isNotEmpty()) {
+            booksState.chapters.maxOf { it.chapterNumber }.coerceAtLeast(1)
+        } else {
+            book.chapterCount.coerceAtLeast(1)
+        }
+    }
+
+    val chapterContentLoading =
+        chapterContentAligned && booksState.chapterContentLoading
+    val chapterContentError =
+        if (chapterContentAligned) booksState.chapterContentError else null
 
     val verseCount = verses.size
     val listenIndexClamped =
@@ -158,7 +252,8 @@ fun BibleScreen(
     val activeListenVerse = verses.getOrNull(listenIndexClamped)
     val saveTargetVerse = verses.firstOrNull { it.number == saveVerseNumber } ?: activeListenVerse
     val saveTargetText = saveTargetVerse?.text.orEmpty()
-    val saveTargetReference = "${selectedBook?.title ?: "Job"} ${selectedChapter ?: 1}:${saveTargetVerse?.number ?: 1}"
+    val saveTargetReference =
+        "${verseBookTitle.ifBlank { selectedBook?.title ?: "" }} ${selectedChapter ?: 1}:${saveTargetVerse?.number ?: 1}"
 
     LaunchedEffect(showListenPlayer, showCarMode, listenMode, listenIsPlaying, listenActiveVerseIndex) {
         val playbackSurfaceOpen = showListenPlayer || showCarMode
@@ -220,309 +315,450 @@ fun BibleScreen(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = BibleUiTokens.ScreenHorizontalPadding, vertical = 20.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = BibleUiTokens.ScreenHorizontalPadding, vertical = 20.dp)
         ) {
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_arrow_back),
-                    contentDescription = stringResource(R.string.profile_edit_back_content_description),
-                    modifier = Modifier
-                        .padding(top = 8.dp)
-                        .size(16.dp)
-                        .clickable(onClick = {onBackPressed()}),
-                    tint = onBackground
-                )
-                Spacer(modifier = Modifier.width(20.dp))
-                Column {
-                    Text(
-                        text = stringResource(R.string.bible_home_title),
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = OnboardingPlayfairDisplay,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        fontSize = 20.sp,
-                        color = onBackground
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_back),
+                        contentDescription = stringResource(R.string.profile_edit_back_content_description),
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .size(16.dp)
+                            .clickable(onClick = { onBackPressed() }),
+                        tint = onBackground
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.bible_home_subtitle),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
-                        fontSize = 13.sp,
-                        color = onBackground
-                    )
-                }
-            }
-            BibleVersionChip(
-                value = selectedBibleShortName,
-                onClick = onOpenSelectBible,
-                showBorder = !isDark
-            )
-        }
-
-        if (uiMode == BibleUiMode.BOOKS) {
-            Spacer(modifier = Modifier.height(16.dp))
-            SearchCard(showBorder = !isDark)
-            Spacer(modifier = Modifier.height(20.dp))
-            TestamentToggle(
-                oldTestamentSelected,
-                onOldSelected = { oldTestamentSelected = true },
-                onNewSelected = { oldTestamentSelected = false }
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-        } else {
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-
-        when (uiMode) {
-            BibleUiMode.BOOKS -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(books, key = { it.index }) { book ->
-                        BookCard(
-                            book = book,
-                            showBorder = !isDark,
-                            borderColor = outline,
-                            onClick = {
-                                selectedBook = book
-                                uiMode = BibleUiMode.CHAPTERS
-                            }
+                    Spacer(modifier = Modifier.width(20.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.bible_home_title),
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = OnboardingPlayfairDisplay,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            fontSize = 20.sp,
+                            color = onBackground
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.bible_home_subtitle),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
+                            fontSize = 13.sp,
+                            color = onBackground
                         )
                     }
                 }
+                BibleVersionChip(
+                    value = selectedBibleShortName,
+                    onClick = onOpenSelectBible,
+                    showBorder = !isDark
+                )
             }
 
-            BibleUiMode.CHAPTERS -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(chapters, key = { it.index }) { chapter ->
-                        ChapterCard(
-                            chapter = chapter,
-                            bookTitle = selectedBook?.title ?: "Job",
+            if (uiMode == BibleUiMode.BOOKS) {
+                Spacer(modifier = Modifier.height(16.dp))
+                SearchCard(showBorder = !isDark)
+                Spacer(modifier = Modifier.height(20.dp))
+                TestamentToggle(
+                    oldTestamentSelected,
+                    onOldSelected = { oldTestamentSelected = true },
+                    onNewSelected = { oldTestamentSelected = false }
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+            } else {
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
+            when (uiMode) {
+                BibleUiMode.BOOKS -> {
+                    when {
+                        booksState.isLoading -> {
+                            BibleBooksScreenShimmer(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                            )
+                        }
+
+                        booksState.loadError != null -> {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = booksState.loadError.orEmpty(),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Button(
+                                    onClick = { bibleBooksViewModel.retry(selectedBibleShortName) },
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.bible_versions_retry),
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFamily = OnboardingInter,
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+
+                        else -> {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(visibleBooks, key = { it.id.ifEmpty { it.title + it.index } }) { book ->
+                                    BookCard(
+                                        book = book,
+                                        showBorder = !isDark,
+                                        borderColor = outline,
+                                        onClick = {
+                                            selectedBook = book
+                                            uiMode = BibleUiMode.CHAPTERS
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                BibleUiMode.CHAPTERS -> {
+                    val bookNum = selectedBookNumber
+                    val aligned = bookNum != null && booksState.chaptersBookNumber == bookNum
+                    when {
+                        bookNum == null -> {
+                            Box(modifier = Modifier.fillMaxSize())
+                        }
+
+                        !aligned || booksState.chaptersLoading -> {
+                            BibleChaptersListShimmer(modifier = Modifier.fillMaxSize())
+                        }
+
+                        aligned && booksState.chaptersError != null -> {
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    text = booksState.chaptersError.orEmpty(),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Button(
+                                    onClick = {
+                                        bibleBooksViewModel.retryChapters(
+                                            selectedBibleShortName,
+                                            bookNum,
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.bible_versions_retry),
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFamily = OnboardingInter,
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+
+                        chaptersForUi.isEmpty() -> {
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.bible_chapters_empty),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+
+                        else -> {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(
+                                    chaptersForUi,
+                                    key = { ch -> ch.id.ifEmpty { "chapter-${ch.index}" } },
+                                ) { chapter ->
+                                    ChapterCard(
+                                        chapter = chapter,
+                                        bookTitle = selectedBook?.title.orEmpty(),
+                                        showBorder = !isDark,
+                                        borderColor = outline,
+                                        onClick = {
+                                            selectedChapter = chapter.index
+                                            selectedVerse = null
+                                            showVerseActions = false
+                                            listenMode = false
+                                            showListenPlayer = false
+                                            showSpeedSheet = false
+                                            showTimerSheet = false
+                                            showSavePanel = false
+                                            showCarMode = false
+                                            listenActiveVerseIndex = 0
+                                            listenIsPlaying = false
+                                            uiMode = BibleUiMode.VERSE_OVERVIEW
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                BibleUiMode.VERSE_OVERVIEW -> {
+                    val bn = selectedBookNumber
+                    val cn = selectedChapterNumber
+                    if (bn == null || cn == null) {
+                        Box(modifier = Modifier.fillMaxSize())
+                    } else {
+                        VerseOverviewBody(
+                            bookTitle = verseBookTitle,
+                            chapter = cn,
+                            verses = verses,
+                            listenMode = listenMode,
+                            listenActiveVerseIndex = listenActiveVerseIndex,
                             showBorder = !isDark,
                             borderColor = outline,
-                            onClick = {
-                                selectedChapter = chapter.index
+                            selectedVerse = selectedVerse,
+                            onVerseClick = { verse ->
+                                if (listenMode) return@VerseOverviewBody
+                                selectedVerse = verse.number
+                                showVerseActions = true
+                            },
+                            onListenClick = {
+                                showVerseActions = false
+                                listenMode = true
+                                showListenPlayer = true
+                                listenActiveVerseIndex = 0
+                                listenIsPlaying = true
+                            },
+                            onChapterPrev = {
+                                if (cn <= 1) return@VerseOverviewBody
+                                selectedChapter = cn - 1
                                 selectedVerse = null
                                 showVerseActions = false
                                 listenMode = false
                                 showListenPlayer = false
+                                listenIsPlaying = false
                                 showSpeedSheet = false
                                 showTimerSheet = false
                                 showSavePanel = false
                                 showCarMode = false
-                                listenActiveVerseIndex = 0
+                            },
+                            onChapterNext = {
+                                if (cn >= maxChapterForNav) return@VerseOverviewBody
+                                selectedChapter = cn + 1
+                                selectedVerse = null
+                                showVerseActions = false
+                                listenMode = false
+                                showListenPlayer = false
                                 listenIsPlaying = false
-                                uiMode = BibleUiMode.VERSE_OVERVIEW
-                            }
+                                showSpeedSheet = false
+                                showTimerSheet = false
+                                showSavePanel = false
+                                showCarMode = false
+                            },
+                            contentLoading = chapterContentLoading,
+                            contentError = chapterContentError,
+                            onRetryContent =
+                                if (chapterContentError != null) {
+                                    {
+                                        bibleBooksViewModel.retryChapterContent(
+                                            selectedBibleShortName,
+                                            bn,
+                                            cn,
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
                         )
                     }
                 }
             }
-
-            BibleUiMode.VERSE_OVERVIEW -> {
-                VerseOverviewBody(
-                    bookTitle = selectedBook?.title ?: "Job",
-                    chapter = selectedChapter ?: 1,
-                    verses = verses,
-                    listenMode = listenMode,
-                    listenActiveVerseIndex = listenActiveVerseIndex,
-                    showBorder = !isDark,
-                    borderColor = outline,
-                    selectedVerse = selectedVerse,
-                    onVerseClick = { verse ->
-                        if (listenMode) return@VerseOverviewBody
-                        selectedVerse = verse.number
-                        showVerseActions = true
-                    },
-                    onListenClick = {
-                        showVerseActions = false
-                        listenMode = true
-                        showListenPlayer = true
-                        listenActiveVerseIndex = 0
-                        listenIsPlaying = true
-                    },
-                    onChapterPrev = { },
-                    onChapterNext = { }
-                )
-            }
         }
-    }
 
-    BibleVerseActionsBottomSheet(
-        visible = showVerseActions && uiMode == BibleUiMode.VERSE_OVERVIEW,
-        isDark = isDark,
-        onDismiss = { showVerseActions = false },
-        onSave = { showVerseActions = false },
-        onCopy = {
-            val verse = verses.firstOrNull { it.number == selectedVerse }
-            if (verse != null) {
-                clipboard.setText(AnnotatedString("${verse.number}. ${verse.text}"))
-                showVerseActions = false
-            }
-        },
-        onShare = {
-            val verse = verses.firstOrNull { it.number == selectedVerse }
-            if (verse != null) {
-                val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "${verse.number}. ${verse.text}")
+        BibleVerseActionsBottomSheet(
+            visible = showVerseActions && uiMode == BibleUiMode.VERSE_OVERVIEW,
+            isDark = isDark,
+            onDismiss = { showVerseActions = false },
+            onSave = { showVerseActions = false },
+            onCopy = {
+                val verse = verses.firstOrNull { it.number == selectedVerse }
+                if (verse != null) {
+                    clipboard.setText(AnnotatedString("${verse.number}. ${verse.text}"))
+                    showVerseActions = false
                 }
-                context.startActivity(Intent.createChooser(sendIntent, null))
-                showVerseActions = false
-            }
-        }
-    )
-
-    BibleListenPlayerBottomSheet(
-        visible = showListenPlayer && uiMode == BibleUiMode.VERSE_OVERVIEW,
-        showSpeedPanel = showSpeedSheet,
-        showTimerPanel = showTimerSheet,
-        showSavePanel = showSavePanel,
-        onExitSubPanel = {
-            showSpeedSheet = false
-            showTimerSheet = false
-            showSavePanel = false
-        },
-        onDismiss = {
-            showListenPlayer = false
-            listenMode = false
-            listenIsPlaying = false
-            listenActiveVerseIndex = 0
-            showSpeedSheet = false
-            showTimerSheet = false
-            showSavePanel = false
-            showCarMode = false
-        },
-        isDark = isDark,
-        playbackSpeed = playbackSpeed,
-        onPlaybackSpeedChange = { playbackSpeed = it },
-        progress = listenProgress,
-        positionMs = listenPositionMs,
-        durationMs = listenDurationMs,
-        isPlaying = listenIsPlaying,
-        onPlayPause = { listenIsPlaying = !listenIsPlaying },
-        onSkipBack = {
-            listenActiveVerseIndex = (listenActiveVerseIndex - 1).coerceAtLeast(0)
-        },
-        onSkipForward = {
-            val last = (verseCount - 1).coerceAtLeast(0)
-            listenActiveVerseIndex = (listenActiveVerseIndex + 1).coerceAtMost(last)
-        },
-        onSpeedClick = {
-            showTimerSheet = false
-            showSavePanel = false
-            showSpeedSheet = true
-        },
-        onCarModeClick = {
-            showSpeedSheet = false
-            showTimerSheet = false
-            showSavePanel = false
-            showCarMode = true
-            showListenPlayer = false
-        },
-        onTimerClick = {
-            showSpeedSheet = false
-            showSavePanel = false
-            showTimerSheet = true
-        },
-        onSaveClick = {
-            saveVerseNumber = activeListenVerse?.number
-            showSpeedSheet = false
-            showTimerSheet = false
-            showSavePanel = true
-        },
-        timerSelectedOption = bibleTimerOption,
-        onTimerOptionSelected = { bibleTimerOptionName = it.name },
-        timerEndOfChapterCount = bibleTimerChapterCount,
-        onTimerEndOfChapterCountChange = { bibleTimerChapterCount = it },
-        onTimerStart = { showTimerSheet = false },
-        saveVerseText = saveTargetText,
-        saveVerseReference = saveTargetReference,
-        collections = bibleCollections,
-        onCreateCollection = onCreateBibleCollection,
-        onSaveToCollection = { _ ->
-            showSavePanel = false
-        }
-    )
-
-    if (showCarMode && uiMode == BibleUiMode.VERSE_OVERVIEW) {
-        Dialog(
-            onDismissRequest = {
-                showCarMode = false
-                showListenPlayer = true
             },
-            properties = DialogProperties(
-                dismissOnBackPress = true,
-                dismissOnClickOutside = false,
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false
-            )
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = Color.Transparent
-            ) {
-                BibleCarModeScreen(
-                    bookTitle = selectedBook?.title ?: "Job",
-                    chapter = selectedChapter ?: 1,
-                    verses = verses,
-                    activeVerseIndex = listenIndexClamped,
-                    isPlaying = listenIsPlaying,
-                    progress = listenProgress,
-                    positionMs = listenPositionMs,
-                    durationMs = listenDurationMs,
-                    onClose = {
-                        showCarMode = false
-                        showListenPlayer = true
-                    },
-                    onPlayPause = { listenIsPlaying = !listenIsPlaying },
-                    onRewind30 = {
-                        listenActiveVerseIndex = (listenActiveVerseIndex - 1).coerceAtLeast(0)
-                    },
-                    onSave = {
-                        saveVerseNumber = activeListenVerse?.number
-                        showCarMode = false
-                        showListenPlayer = true
-                        showSpeedSheet = false
-                        showTimerSheet = false
-                        showSavePanel = true
-                    },
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-        }
-    }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun BibleScreenPreviewDark() {
-    InFaithTheme(darkTheme = true) {
-        val cols = remember { mutableStateListOf<BibleCollectionItem>() }
-        var nextId by remember { mutableStateOf(1) }
-        BibleScreen(
-            selectedBibleShortName = "KJV",
-            onBack = {},
-            onOpenSelectBible = {},
-            bibleCollections = cols,
-            onCreateBibleCollection = { name ->
-                val id = nextId++
-                cols.add(BibleCollectionItem(id = id, name = name))
-                id
+            onShare = {
+                val verse = verses.firstOrNull { it.number == selectedVerse }
+                if (verse != null) {
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, "${verse.number}. ${verse.text}")
+                    }
+                    context.startActivity(Intent.createChooser(sendIntent, null))
+                    showVerseActions = false
+                }
             }
         )
+
+        BibleListenPlayerBottomSheet(
+            visible = showListenPlayer && uiMode == BibleUiMode.VERSE_OVERVIEW,
+            showSpeedPanel = showSpeedSheet,
+            showTimerPanel = showTimerSheet,
+            showSavePanel = showSavePanel,
+            onExitSubPanel = {
+                showSpeedSheet = false
+                showTimerSheet = false
+                showSavePanel = false
+            },
+            onDismiss = {
+                showListenPlayer = false
+                listenMode = false
+                listenIsPlaying = false
+                listenActiveVerseIndex = 0
+                showSpeedSheet = false
+                showTimerSheet = false
+                showSavePanel = false
+                showCarMode = false
+            },
+            isDark = isDark,
+            playbackSpeed = playbackSpeed,
+            onPlaybackSpeedChange = { playbackSpeed = it },
+            progress = listenProgress,
+            positionMs = listenPositionMs,
+            durationMs = listenDurationMs,
+            isPlaying = listenIsPlaying,
+            onPlayPause = { listenIsPlaying = !listenIsPlaying },
+            onSkipBack = {
+                listenActiveVerseIndex = (listenActiveVerseIndex - 1).coerceAtLeast(0)
+            },
+            onSkipForward = {
+                val last = (verseCount - 1).coerceAtLeast(0)
+                listenActiveVerseIndex = (listenActiveVerseIndex + 1).coerceAtMost(last)
+            },
+            onSpeedClick = {
+                showTimerSheet = false
+                showSavePanel = false
+                showSpeedSheet = true
+            },
+            onCarModeClick = {
+                showSpeedSheet = false
+                showTimerSheet = false
+                showSavePanel = false
+                showCarMode = true
+                showListenPlayer = false
+            },
+            onTimerClick = {
+                showSpeedSheet = false
+                showSavePanel = false
+                showTimerSheet = true
+            },
+            onSaveClick = {
+                saveVerseNumber = activeListenVerse?.number
+                showSpeedSheet = false
+                showTimerSheet = false
+                showSavePanel = true
+            },
+            timerSelectedOption = bibleTimerOption,
+            onTimerOptionSelected = { bibleTimerOptionName = it.name },
+            timerEndOfChapterCount = bibleTimerChapterCount,
+            onTimerEndOfChapterCountChange = { bibleTimerChapterCount = it },
+            onTimerStart = { showTimerSheet = false },
+            saveVerseText = saveTargetText,
+            saveVerseReference = saveTargetReference,
+            collections = bibleCollections,
+            onCreateCollection = onCreateBibleCollection,
+            onSaveToCollection = { _ ->
+                showSavePanel = false
+            }
+        )
+
+        if (showCarMode && uiMode == BibleUiMode.VERSE_OVERVIEW) {
+            Dialog(
+                onDismissRequest = {
+                    showCarMode = false
+                    showListenPlayer = true
+                },
+                properties = DialogProperties(
+                    dismissOnBackPress = true,
+                    dismissOnClickOutside = false,
+                    usePlatformDefaultWidth = false,
+                    decorFitsSystemWindows = false
+                )
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = Color.Transparent
+                ) {
+                    BibleCarModeScreen(
+                        bookTitle = verseBookTitle,
+                        chapter = selectedChapter ?: 1,
+                        verses = verses,
+                        activeVerseIndex = listenIndexClamped,
+                        isPlaying = listenIsPlaying,
+                        progress = listenProgress,
+                        positionMs = listenPositionMs,
+                        durationMs = listenDurationMs,
+                        onClose = {
+                            showCarMode = false
+                            showListenPlayer = true
+                        },
+                        onPlayPause = { listenIsPlaying = !listenIsPlaying },
+                        onRewind30 = {
+                            listenActiveVerseIndex = (listenActiveVerseIndex - 1).coerceAtLeast(0)
+                        },
+                        onSave = {
+                            saveVerseNumber = activeListenVerse?.number
+                            showCarMode = false
+                            showListenPlayer = true
+                            showSpeedSheet = false
+                            showTimerSheet = false
+                            showSavePanel = true
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        }
     }
 }

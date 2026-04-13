@@ -135,11 +135,14 @@ fun BibleLanguagePickerBody(
     val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
     val q = searchQuery.trim()
     val filtered =
-        if (q.isEmpty()) languages else languages.filter {
-            it.displayName.contains(
-                q,
-                ignoreCase = true
-            )
+        if (q.isEmpty()) {
+            languages
+        } else {
+            languages.filter { lang ->
+                lang.displayName.contains(q, ignoreCase = true) ||
+                    lang.nativeName.contains(q, ignoreCase = true) ||
+                    lang.code.contains(q, ignoreCase = true)
+            }
         }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -210,7 +213,7 @@ fun BibleLanguagePickerBody(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
             ) {
-                items(filtered, key = { it.code }) { lang ->
+                items(filtered, key = { it.id ?: it.code }) { lang ->
                     BibleLanguageRow(
                         language = lang,
                         onClick = { onLanguageSelected(lang) }

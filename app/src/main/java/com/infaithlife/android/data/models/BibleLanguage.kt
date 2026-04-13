@@ -3,5 +3,7 @@ package com.infaithlife.android.data.models
 data class BibleLanguage(
     val code: String,
     val displayName: String,
-    val hasAudio: Boolean = true
+    val nativeName: String = "",
+    val hasAudio: Boolean = false,
+    val id: String? = null,
 )

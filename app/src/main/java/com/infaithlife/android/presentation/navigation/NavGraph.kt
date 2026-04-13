@@ -13,6 +13,8 @@ import com.infaithlife.android.domain.model.AppStartDestination
 import com.infaithlife.android.presentation.onboarding.OnBoardingScreen
 import com.infaithlife.android.presentation.onboarding.SelectInterestScreen
 import com.infaithlife.android.presentation.onboarding.SelectInterestsViewModel
+import com.infaithlife.android.presentation.bible.screens.BibleBooksViewModel
+import com.infaithlife.android.presentation.bible.screens.SelectBibleViewModel
 import com.infaithlife.android.presentation.home.HomeViewModel
 import com.infaithlife.android.presentation.onboarding.SignInRoute
 import com.infaithlife.android.presentation.profile.ProfileEvent
@@ -80,6 +82,8 @@ fun InFaithNavHost(
             val profileVm: ProfileViewModel = hiltViewModel(entry)
             val shellVm: MainShellViewModel = hiltViewModel(entry)
             val homeVm: HomeViewModel = hiltViewModel(entry)
+            val selectBibleVm: SelectBibleViewModel = hiltViewModel(entry)
+            val bibleBooksVm: BibleBooksViewModel = hiltViewModel(entry)
             LaunchedEffect(profileVm, navController) {
                 profileVm.events.collect { event ->
                     when (event) {
@@ -91,6 +95,8 @@ fun InFaithNavHost(
                 profileViewModel = profileVm,
                 shellViewModel = shellVm,
                 homeViewModel = homeVm,
+                selectBibleViewModel = selectBibleVm,
+                bibleBooksViewModel = bibleBooksVm,
                 onNavigateToGoogleSignIn = {
                     navController.navigate(Routes.googleSignIn())
                 },

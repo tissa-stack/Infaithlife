@@ -43,7 +43,9 @@ import com.infaithlife.android.presentation.alarm.CreateBlessedMomentScreen
 import com.infaithlife.android.presentation.bible.modal.BibleCollectionItem
 import com.infaithlife.android.presentation.bible.screens.BibleScreen
 import com.infaithlife.android.presentation.calendar.CalendarScreen
+import com.infaithlife.android.presentation.bible.screens.BibleBooksViewModel
 import com.infaithlife.android.presentation.bible.screens.SelectBibleScreen
+import com.infaithlife.android.presentation.bible.screens.SelectBibleViewModel
 import com.infaithlife.android.presentation.home.HomeScreen
 import com.infaithlife.android.presentation.home.HomeViewModel
 import com.infaithlife.android.presentation.profile.AboutScreen
@@ -103,6 +105,8 @@ fun AppBottomNavScreen(
     profileViewModel: ProfileViewModel,
     shellViewModel: MainShellViewModel,
     homeViewModel: HomeViewModel,
+    selectBibleViewModel: SelectBibleViewModel,
+    bibleBooksViewModel: BibleBooksViewModel,
     onNavigateToGoogleSignIn: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -232,6 +236,7 @@ fun AppBottomNavScreen(
                 )
                 selectedTab == BottomTab.Bible && (selectedBibleVersion == null || showSelectBibleScreen) ->
                     SelectBibleScreen(
+                        viewModel = selectBibleViewModel,
                         onBack = {
                             if (selectedBibleVersion == null) {
                                 showNotifications = false
@@ -244,6 +249,10 @@ fun AppBottomNavScreen(
                             selectedBibleVersion = bible.shortName
                             showSelectBibleScreen = false
                         },
+                        onReadOnline = { bible ->
+                            selectedBibleVersion = bible.shortName
+                            showSelectBibleScreen = false
+                        },
                         isGuest = isGuest,
                         onGuestDownloadBlocked = { bibleId ->
                             guestLoginGate = GuestLoginReturn.BibleDownload(bibleId)
@@ -252,6 +261,7 @@ fun AppBottomNavScreen(
                         onConsumedPendingAutoDownload = { pendingBibleAutoDownloadId = null },
                     )
                 selectedTab == BottomTab.Bible -> BibleScreen(
+                    bibleBooksViewModel = bibleBooksViewModel,
                     selectedBibleShortName = selectedBibleVersion ?: "NIV",
                     onBack = {
                         showNotifications = false

@@ -21,8 +21,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -312,7 +315,10 @@ fun VerseOverviewBody(
     onVerseClick: (VerseUi) -> Unit,
     onListenClick: () -> Unit,
     onChapterPrev: () -> Unit,
-    onChapterNext: () -> Unit
+    onChapterNext: () -> Unit,
+    contentLoading: Boolean = false,
+    contentError: String? = null,
+    onRetryContent: (() -> Unit)? = null,
 ) {
     val isDark = isSystemInDarkTheme()
     val onSurface = MaterialTheme.colorScheme.onSurface
@@ -321,6 +327,8 @@ fun VerseOverviewBody(
     val selectionBarColor = if (isDark) Color.White else primary
     val safeListenIndex =
         if (verses.isEmpty()) 0 else listenActiveVerseIndex.coerceIn(0, verses.lastIndex)
+    val listenAvailable =
+        !contentLoading && contentError == null && verses.isNotEmpty()
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -389,7 +397,10 @@ fun VerseOverviewBody(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .clickable(onClick = onListenClick),
+                    .clickable(
+                        enabled = listenAvailable,
+                        onClick = onListenClick,
+                    ),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -400,13 +411,13 @@ fun VerseOverviewBody(
                         fontWeight = FontWeight.SemiBold
                     ),
                     fontSize = 15.sp,
-                    color = onSurface
+                    color = if (listenAvailable) onSurface else onSurface.copy(alpha = 0.38f)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
                     painter = painterResource(R.drawable.ic_headset),
                     contentDescription = null,
-                    tint = Color.Unspecified,
+                    tint = if (listenAvailable) Color.Unspecified else onSurface.copy(alpha = 0.38f),
                     modifier = Modifier.size(14.dp)
                 )
             }
@@ -423,66 +434,124 @@ fun VerseOverviewBody(
                 .fillMaxWidth()
                 .weight(1f)
         ) {
-            val verseListState = rememberLazyListState()
-            LaunchedEffect(listenMode, safeListenIndex, verses.size) {
-                if (listenMode && verses.isNotEmpty()) {
-                    verseListState.animateScrollToItem(safeListenIndex)
+            when {
+                contentLoading -> {
+                    BibleVersesShimmer(modifier = Modifier.fillMaxSize())
                 }
-            }
-            LazyColumn(
-                state = verseListState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                // Keep active listening verse visible above the player bottom sheet.
-                contentPadding = PaddingValues(
-                    bottom = if (listenMode) 260.dp else 0.dp
-                )
-            ) {
-                items(
-                    count = verses.size,
-                    key = { index -> verses[index].number }
-                ) { index ->
-                    val verse = verses[index]
-                    val isListenActive = listenMode && index == safeListenIndex
-                    if (listenMode) {
-                        VerseListenRow(
-                            verse = verse,
-                            isActive = isListenActive,
-                            selectionBarColor = selectionBarColor,
-                            dimmedTextAlpha = 0.45f
+
+                contentError != null -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = contentError,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
+                            color = onSurface,
+                            textAlign = TextAlign.Center,
                         )
-                    } else {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onVerseClick(verse) },
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Text(
-                                text = "${verse.number}",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = OnboardingInter,
-                                    fontWeight = FontWeight.Bold
+                        if (onRetryContent != null) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Button(
+                                onClick = onRetryContent,
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
                                 ),
-                                color = if (selectedVerse == verse.number) primary else onSurface,
-                                modifier = Modifier.padding(top = 2.dp),
-                                fontSize = 10.sp
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = verse.text,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontFamily = OnboardingPlayfairDisplay,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                lineHeight = 22.sp,
-                                fontSize = 15.sp,
-                                color = onSurface,
-                                modifier = Modifier.fillMaxWidth(),
-                                textAlign = TextAlign.Start
-                            )
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.bible_versions_retry),
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = OnboardingInter,
+                                        fontWeight = FontWeight.Bold,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                verses.isEmpty() -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.bible_verses_empty),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
+                            color = onSurface.copy(alpha = 0.7f),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(24.dp),
+                        )
+                    }
+                }
+
+                else -> {
+                    val verseListState = rememberLazyListState()
+                    LaunchedEffect(listenMode, safeListenIndex, verses.size) {
+                        if (listenMode && verses.isNotEmpty()) {
+                            verseListState.animateScrollToItem(safeListenIndex)
+                        }
+                    }
+                    LazyColumn(
+                        state = verseListState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(
+                            bottom = if (listenMode) 260.dp else 0.dp
+                        )
+                    ) {
+                        items(
+                            count = verses.size,
+                            key = { index -> verses[index].number }
+                        ) { index ->
+                            val verse = verses[index]
+                            val isListenActive = listenMode && index == safeListenIndex
+                            if (listenMode) {
+                                VerseListenRow(
+                                    verse = verse,
+                                    isActive = isListenActive,
+                                    selectionBarColor = selectionBarColor,
+                                    dimmedTextAlpha = 0.45f
+                                )
+                            } else {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onVerseClick(verse) },
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Text(
+                                        text = "${verse.number}",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = OnboardingInter,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = if (selectedVerse == verse.number) primary else onSurface,
+                                        modifier = Modifier.padding(top = 2.dp),
+                                        fontSize = 10.sp
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = verse.text,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFamily = OnboardingPlayfairDisplay,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        lineHeight = 22.sp,
+                                        fontSize = 15.sp,
+                                        color = onSurface,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        textAlign = TextAlign.Start
+                                    )
+                                }
+                            }
                         }
                     }
                 }

@@ -56,6 +56,8 @@ fun BibleVersionCard(
     downloadStatus: DownloadStatus,
     onDownloadAction: (() -> Unit)?,
     onCardClick: (() -> Unit)? = null,
+    /** For [BibleVersionCardKind.Available]: tap title area to read online (download control stays separate). */
+    onReadOnlineClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val showBorder = !isSystemInDarkTheme()
@@ -92,8 +94,11 @@ fun BibleVersionCard(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (onCardClick != null) Modifier.clickable(onClick = onCardClick)
-                else Modifier
+                if (kind != BibleVersionCardKind.Available && onCardClick != null) {
+                    Modifier.clickable(onClick = onCardClick)
+                } else {
+                    Modifier
+                }
             ),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = surfaceVariant),
@@ -106,7 +111,17 @@ fun BibleVersionCard(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (kind == BibleVersionCardKind.Available && onReadOnlineClick != null) {
+                            Modifier.clickable(onClick = onReadOnlineClick)
+                        } else {
+                            Modifier
+                        }
+                    )
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = bible.shortName,

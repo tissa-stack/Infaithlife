@@ -85,6 +85,7 @@ fun BibleCarModeScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .statusBarsPadding()
             .background(background)
     ) {
         Column(
@@ -92,7 +93,7 @@ fun BibleCarModeScreen(
                 .fillMaxSize()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(top = 8.dp, bottom = 24.dp)
+                .padding(top = 12.dp, bottom = 24.dp)
         ) {
             IconButton(
                 onClick = onClose,
