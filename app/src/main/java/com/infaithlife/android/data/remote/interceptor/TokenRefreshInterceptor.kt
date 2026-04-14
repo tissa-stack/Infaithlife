@@ -1,5 +1,6 @@
 package com.infaithlife.android.data.remote.interceptor
 
+import com.infaithlife.android.BuildConfig
 import com.infaithlife.android.data.auth.AuthTokenStore
 import com.infaithlife.android.data.remote.api.TokenRefreshApi
 import com.infaithlife.android.data.remote.dto.TokenRefreshRequest
@@ -11,9 +12,13 @@ import okhttp3.Response
 import javax.inject.Inject
 
 /**
- * On **401** or **403** with an auth-style JSON body (e.g. FastAPI's `{"detail":"Not authenticated"}`),
- * exchanges refresh token (OAuth) or current access token (guest) for new tokens, persists them,
- * and retries once.
+ * On **401** or **403** with an auth-style JSON body, optionally exchanges refresh token (OAuth) or
+ * current access token (guest) for new tokens, persists them, and retries once.
+ *
+ * - [BuildConfig.ENABLE_TOKEN_REFRESH]: when `false` (debug by default), no refresh is attempted;
+ *   the original response is returned (login token only until it expires on the server).
+ * - When refresh is enabled but fails, the session is **not** cleared (soft fail); the original
+ *   error response is returned so the user can retry or sign in again without a silent full logout.
  */
 class TokenRefreshInterceptor @Inject constructor(
     private val authTokenStore: AuthTokenStore,
@@ -30,6 +35,9 @@ class TokenRefreshInterceptor @Inject constructor(
         }
 
         val response = chain.proceed(request)
+        if (!BuildConfig.ENABLE_TOKEN_REFRESH) {
+            return response
+        }
         if (!shouldRefreshForAuthFailure(response) || !shouldAttemptRefresh(request)) {
             return response
         }
@@ -46,12 +54,11 @@ class TokenRefreshInterceptor @Inject constructor(
             return response
         }
 
-        response.close()
-
         synchronized(refreshLock) {
             val latestAccess = authTokenStore.peekToken().orEmpty()
 
             if (latestAccess.isNotBlank() && effectiveSentBearer.isNotBlank() && latestAccess != effectiveSentBearer) {
+                response.close()
                 val retry = request.newBuilder()
                     .removeHeader("Authorization")
                     .header(HEADER_INFAITH_ALREADY_REFRESHED, "true")
@@ -61,42 +68,29 @@ class TokenRefreshInterceptor @Inject constructor(
 
             val refreshBody = refreshCredential(effectiveSentBearer)
             if (refreshBody.isBlank()) {
-                runBlocking(Dispatchers.IO) { sessionRepository.clearAuthAfterRefreshFailure() }
-                return chain.proceed(
-                    request.newBuilder()
-                        .removeHeader("Authorization")
-                        .header(HEADER_INFAITH_ALREADY_REFRESHED, "true")
-                        .build()
-                )
+                return response
             }
 
-            val call = tokenRefreshApi.refreshToken(TokenRefreshRequest(refreshToken = refreshBody))
-            val refreshResponse = try {
-                call.execute()
+            val refreshHttp = try {
+                tokenRefreshApi.refreshToken(TokenRefreshRequest(refreshToken = refreshBody)).execute()
             } catch (_: Exception) {
                 null
             }
 
-            if (refreshResponse == null || !refreshResponse.isSuccessful || refreshResponse.body() == null) {
-                runBlocking(Dispatchers.IO) { sessionRepository.clearAuthAfterRefreshFailure() }
-                return chain.proceed(
-                    request.newBuilder()
-                        .removeHeader("Authorization")
-                        .header(HEADER_INFAITH_ALREADY_REFRESHED, "true")
-                        .build()
-                )
+            if (refreshHttp == null || !refreshHttp.isSuccessful || refreshHttp.body() == null) {
+                refreshHttp?.raw()?.close()
+                return response
             }
 
-            val body = refreshResponse.body()!!
+            val body = try {
+                refreshHttp.body()!!
+            } finally {
+                refreshHttp.raw().close()
+            }
+
             val newAccess = body.accessToken?.trim().orEmpty()
             if (newAccess.isEmpty()) {
-                runBlocking(Dispatchers.IO) { sessionRepository.clearAuthAfterRefreshFailure() }
-                return chain.proceed(
-                    request.newBuilder()
-                        .removeHeader("Authorization")
-                        .header(HEADER_INFAITH_ALREADY_REFRESHED, "true")
-                        .build()
-                )
+                return response
             }
             runBlocking(Dispatchers.IO) {
                 sessionRepository.applyRefreshedTokens(
@@ -110,6 +104,7 @@ class TokenRefreshInterceptor @Inject constructor(
                 newRefresh.ifBlank { authTokenStore.peekRefreshToken().orEmpty() }
             authTokenStore.setSession(newAccess, refreshForStore)
 
+            response.close()
             val retry = request.newBuilder()
                 .removeHeader("Authorization")
                 .header(HEADER_INFAITH_ALREADY_REFRESHED, "true")

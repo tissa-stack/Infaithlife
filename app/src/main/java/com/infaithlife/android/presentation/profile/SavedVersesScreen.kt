@@ -47,11 +47,21 @@ import com.infaithlife.android.ui.theme.InFaithTheme
 import com.infaithlife.android.util.writeLog
 
 private val previewCollectionsWithItems = listOf(
-    BibleCollectionItem("1", "Job Chapter-1"),
-    BibleCollectionItem("2", "Job Chapter-2"),
-    BibleCollectionItem("3", "Job Chapter-3"),
+    BibleCollectionItem(
+        "1",
+        "Job Chapter-1",
+        previewVerseText = "In the land of Uz there lived a man whose name was Job.",
+        previewVerseReference = "Job 1:1",
+    ),
+    BibleCollectionItem("2", "Job Chapter-2", previewVerseText = null, previewVerseReference = null),
+    BibleCollectionItem(
+        "3",
+        "Job Chapter-3",
+        previewVerseText = "After this opened Job his mouth, and cursed his day.",
+        previewVerseReference = "Job 3:1",
+    ),
     BibleCollectionItem("4", "Job Chapter-4"),
-    BibleCollectionItem("5", "Job Chapter-5")
+    BibleCollectionItem("5", "Job Chapter-5"),
 )
 
 @Composable
@@ -84,8 +94,6 @@ fun SavedVersesScreen(
     val subtitleColor = onBackground.copy(alpha = if (isDark) 0.85f else 0.55f)
     val showViewAll = latestVerse != null && totalSavedVersesCount > 0
     val showVerseShimmer = loadingLatestVerse || mutatingSavedVerse
-    val featuredRef = latestVerse?.reference.orEmpty()
-    val previewSnippet = stringResource(R.string.profile_saved_collection_preview_snippet)
 
     Column(
         modifier = modifier
@@ -229,13 +237,13 @@ fun SavedVersesScreen(
                     color = subtitleColor,
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     repeat(3) {
                         ShimmerBox(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(64.dp),
-                            shape = RoundedCornerShape(12.dp),
+                                .height(56.dp),
+                            shape = RoundedCornerShape(24.dp),
                         )
                     }
                 }
@@ -268,12 +276,12 @@ fun SavedVersesScreen(
             }
             else -> {
                 writeLog("Collections - Loading: $collections")
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     collections.forEach { item ->
                         BibleCollectionListRow(
                             collectionName = item.name,
-                            previewVerseText = previewSnippet,
-                            previewVerseReference = featuredRef,
+                            previewVerseText = item.previewVerseText,
+                            previewVerseReference = item.previewVerseReference,
                             selected = false,
                             onClick = { onCollectionClick(item) },
                             bookmarkIconRes = R.drawable.ic_saved

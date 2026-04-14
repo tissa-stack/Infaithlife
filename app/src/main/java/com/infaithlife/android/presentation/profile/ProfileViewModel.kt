@@ -9,6 +9,7 @@ import com.infaithlife.android.data.local.VerseCollectionsLocalStore
 import com.infaithlife.android.domain.repository.AuthRepository
 import com.infaithlife.android.domain.repository.BibleRepository
 import com.infaithlife.android.domain.repository.SessionRepository
+import com.infaithlife.android.data.models.BibleCollection
 import com.infaithlife.android.data.models.SavedVerse
 import com.infaithlife.android.presentation.bible.audio.BibleAudioPlayer
 import com.infaithlife.android.presentation.bible.modal.BibleCollectionItem
@@ -275,7 +276,12 @@ class ProfileViewModel @Inject constructor(
                 onSuccess = { detail ->
                     _uiState.update {
                         it.copy(
-                            openCollectionDetail = BibleCollectionItem(id = detail.id, name = detail.name),
+                            openCollectionDetail = BibleCollectionItem(
+                                id = detail.id,
+                                name = detail.name,
+                                previewVerseText = collection.previewVerseText,
+                                previewVerseReference = collection.previewVerseReference,
+                            ),
                             collectionDetailVerses = detail.verses.map { v -> v.toListEntry() },
                             collectionDetailLoading = false,
                             collectionDetailError = null,
@@ -405,7 +411,13 @@ class ProfileViewModel @Inject constructor(
         for (id in ids) {
             bibleRepository.getCollectionDetail(id).fold(
                 onSuccess = { c ->
-                    rows += BibleCollectionItem(id = c.id, name = c.name) to c.updatedAt
+                    val (previewText, previewRef) = firstVersePreviewForList(c)
+                    rows += BibleCollectionItem(
+                        id = c.id,
+                        name = c.name,
+                        previewVerseText = previewText,
+                        previewVerseReference = previewRef,
+                    ) to c.updatedAt
                 },
                 onFailure = {
                     rows += BibleCollectionItem(
@@ -551,6 +563,18 @@ data class SavedVersePlaybackUi(
     val durationMs: Long = 0L,
     val isPlaying: Boolean = false,
 )
+
+/** Earliest verse in scripture order in this collection, for list preview. */
+private fun firstVersePreviewForList(collection: BibleCollection): Pair<String?, String?> {
+    val verses = collection.verses
+    if (verses.isEmpty()) return null to null
+    val v = verses.minWithOrNull(
+        compareBy({ it.bookNumber }, { it.chapterNumber }, { it.verseNumber }, { it.id }),
+    )!!
+    val text = v.text.trim().takeIf { it.isNotBlank() }
+    val ref = v.verseReference.trim().takeIf { it.isNotBlank() }
+    return text to ref
+}
 
 private fun SavedVerse.toListEntry(): SavedVerseListEntry =
     SavedVerseListEntry(

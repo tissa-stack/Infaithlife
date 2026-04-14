@@ -30,7 +30,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            /** Stage/debug: avoid refresh wiping session when the refresh contract is still unstable. */
+            buildConfigField("boolean", "ENABLE_TOKEN_REFRESH", "false")
+        }
         release {
+            buildConfigField("boolean", "ENABLE_TOKEN_REFRESH", "true")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
