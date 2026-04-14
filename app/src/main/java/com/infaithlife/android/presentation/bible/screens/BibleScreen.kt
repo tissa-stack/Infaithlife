@@ -28,7 +28,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -75,8 +74,9 @@ fun BibleScreen(
     selectedBibleShortName: String,
     onBack: () -> Unit,
     onOpenSelectBible: () -> Unit,
-    bibleCollections: SnapshotStateList<BibleCollectionItem>,
-    onCreateBibleCollection: (String) -> Int,
+    bibleCollections: List<BibleCollectionItem>,
+    onCreateBibleCollection: (String, (Result<String>) -> Unit) -> Unit,
+    onSaveVerseToCollection: (verseId: String, collectionId: String, (Result<Unit>) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val booksState by bibleBooksViewModel.uiState.collectAsStateWithLifecycle()
@@ -327,6 +327,7 @@ fun BibleScreen(
     val activeListenVerse = verses.getOrNull(listenIndexClamped)
     val saveTargetVerse = verses.firstOrNull { it.number == saveVerseNumber } ?: activeListenVerse
     val saveTargetText = saveTargetVerse?.text.orEmpty()
+    val saveTargetVerseId = saveTargetVerse?.id.orEmpty()
     val saveTargetReference =
         "${verseBookTitle.ifBlank { selectedBook?.title ?: "" }} ${selectedChapter ?: 1}:${saveTargetVerse?.number ?: 1}"
 
@@ -789,7 +790,13 @@ fun BibleScreen(
             saveVerseReference = saveTargetReference,
             collections = bibleCollections,
             onCreateCollection = onCreateBibleCollection,
-            onSaveToCollection = { _ -> showSavePanel = false },
+            onSaveToCollection = { collectionId, cb ->
+                if (saveTargetVerseId.isBlank()) {
+                    cb(Result.failure(IllegalStateException("verse")))
+                } else {
+                    onSaveVerseToCollection(saveTargetVerseId, collectionId, cb)
+                }
+            },
             onSeek = { fraction ->
                 bibleBooksViewModel.seekTo((fraction * listenUiDurationMs).toLong())
             },
@@ -802,7 +809,16 @@ fun BibleScreen(
             collections = bibleCollections,
             onDismiss = { showSavePanel = false },
             onCreateCollection = onCreateBibleCollection,
-            onSaveToCollection = { _ -> showSavePanel = false }
+            onSaveToCollection = { collectionId, cb ->
+                if (saveTargetVerseId.isBlank()) {
+                    cb(Result.failure(IllegalStateException("verse")))
+                } else {
+                    onSaveVerseToCollection(saveTargetVerseId, collectionId) { r ->
+                        if (r.isSuccess) showSavePanel = false
+                        cb(r)
+                    }
+                }
+            }
         )
 
         if (showCarMode && uiMode == BibleUiMode.VERSE_OVERVIEW) {
@@ -939,3 +955,4 @@ private fun mapPlayerPositionToApiTimeline(
             .roundToLong()
     return scaled.coerceIn(0L, apiTimelineEndMs)
 }
+

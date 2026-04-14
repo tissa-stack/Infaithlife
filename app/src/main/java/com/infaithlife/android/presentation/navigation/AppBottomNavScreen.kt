@@ -40,7 +40,6 @@ import com.infaithlife.android.presentation.guest.GuestLoginPromptOverlay
 import com.infaithlife.android.presentation.alarm.BlessedMomentAlarm
 import com.infaithlife.android.presentation.alarm.BlessedMomentsScreen
 import com.infaithlife.android.presentation.alarm.CreateBlessedMomentScreen
-import com.infaithlife.android.presentation.bible.modal.BibleCollectionItem
 import com.infaithlife.android.presentation.bible.screens.BibleScreen
 import com.infaithlife.android.presentation.calendar.CalendarScreen
 import com.infaithlife.android.presentation.bible.screens.BibleBooksViewModel
@@ -56,6 +55,7 @@ import com.infaithlife.android.presentation.profile.HelpSupportScreen
 import com.infaithlife.android.presentation.profile.ProfileMenuOption
 import com.infaithlife.android.presentation.profile.PrivacySettingsScreen
 import com.infaithlife.android.presentation.profile.ProfileScreen
+import com.infaithlife.android.presentation.profile.CollectionVersesScreen
 import com.infaithlife.android.presentation.profile.ProfileViewModel
 import com.infaithlife.android.presentation.profile.SavedVersesScreen
 import com.infaithlife.android.presentation.notification.NotificationScreen
@@ -126,14 +126,12 @@ fun AppBottomNavScreen(
     var showAbout by rememberSaveable { mutableStateOf(false) }
     var showSavedVerses by rememberSaveable { mutableStateOf(false) }
     var showAllSavedVerses by rememberSaveable { mutableStateOf(false) }
-    val blessedAlarms = remember { mutableStateListOf<BlessedMomentAlarm>() }
-    val bibleCollections = remember {
-        mutableStateListOf(
-            BibleCollectionItem(1, "Job Chapter-1"),
-            BibleCollectionItem(2, "Job Chapter-2")
-        )
+    LaunchedEffect(showSavedVerses) {
+        if (!showSavedVerses) {
+            profileViewModel.closeCollectionDetail()
+        }
     }
-    var nextBibleCollectionId by rememberSaveable { mutableStateOf(3) }
+    val blessedAlarms = remember { mutableStateListOf<BlessedMomentAlarm>() }
     var guestLoginGate by remember { mutableStateOf<GuestLoginReturn?>(null) }
     var guestResumeApply by remember { mutableStateOf<GuestLoginReturn?>(null) }
     var pendingBibleAutoDownloadId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -268,13 +266,13 @@ fun AppBottomNavScreen(
                         selectedTab = BottomTab.Home
                     },
                     onOpenSelectBible = { showSelectBibleScreen = true },
-                    bibleCollections = bibleCollections,
-                    onCreateBibleCollection = { name ->
-                        val id = nextBibleCollectionId
-                        bibleCollections.add(BibleCollectionItem(id = id, name = name))
-                        nextBibleCollectionId += 1
-                        id
-                    }
+                    bibleCollections = profileUi.verseCollections,
+                    onCreateBibleCollection = { name, cb ->
+                        profileViewModel.createVerseCollection(name, cb)
+                    },
+                    onSaveVerseToCollection = { verseId, collectionId, cb ->
+                        profileViewModel.addVerseToCollection(collectionId, verseId, "", cb)
+                    },
                 )
                 selectedTab == BottomTab.Alarm && showCreateBlessedMoment -> {
                     val editingId = editingBlessedAlarmId
@@ -329,23 +327,37 @@ fun AppBottomNavScreen(
                     }
                 )
                 selectedTab == BottomTab.Collection -> CalendarScreen()
-                               selectedTab == BottomTab.Profile && showSavedVerses && showAllSavedVerses -> AllSavedVersesScreen(
+                selectedTab == BottomTab.Profile && showSavedVerses && profileUi.openCollectionDetail != null ->
+                    CollectionVersesScreen(
+                        collection = profileUi.openCollectionDetail!!,
+                        verses = profileUi.collectionDetailVerses,
+                        loading = profileUi.collectionDetailLoading,
+                        mutating = profileUi.collectionDetailMutating,
+                        error = profileUi.collectionDetailError,
+                        savedVerseAudio = profileUi.savedVerseAudio,
+                        savedVersePlayback = savedVersePlayback,
+                        onBack = { profileViewModel.closeCollectionDetail() },
+                        onRemoveVerseFromCollection = { profileViewModel.removeVerseFromCollection(it) },
+                        onDeleteCollection = { profileViewModel.deleteOpenCollection() },
+                        onEnsureVerseAudio = { profileViewModel.ensureVerseAudioLoaded(it) },
+                        onToggleVersePlayback = { profileViewModel.toggleSavedVersePlayback(it) },
+                    )
+                selectedTab == BottomTab.Profile && showSavedVerses && showAllSavedVerses -> AllSavedVersesScreen(
                     verses = profileUi.allSavedVerses,
-                    collections = bibleCollections,
+                    collections = profileUi.verseCollections,
                     loading = profileUi.allSavedVersesLoading,
-                    mutating = profileUi.savedVersesMutating,
+                    mutating = profileUi.savedVersesMutating || profileUi.collectionsMutating,
                     error = profileUi.savedVersesError,
                     searchQuery = profileUi.savedVersesSearchQuery,
                     appliedFilters = profileUi.savedVersesFilters,
                     savedVerseAudio = profileUi.savedVerseAudio,
                     savedVersePlayback = savedVersePlayback,
                     onBack = { showAllSavedVerses = false },
-                    onCreateCollectionFromToolbar = { },
-                    createCollectionNamed = { name ->
-                        val id = nextBibleCollectionId
-                        bibleCollections.add(BibleCollectionItem(id = id, name = name))
-                        nextBibleCollectionId += 1
-                        id
+                    createCollectionNamed = { name, cb ->
+                        profileViewModel.createVerseCollection(name, cb)
+                    },
+                    onAddVersesToCollection = { collectionId, verseIds, cb ->
+                        profileViewModel.addVersesToCollection(collectionId, verseIds, "", cb)
                     },
                     onFilterClick = { },
                     onSearchQueryChange = { profileViewModel.setSavedVersesSearchQuery(it) },
@@ -355,6 +367,9 @@ fun AppBottomNavScreen(
                     onToggleVersePlayback = { profileViewModel.toggleSavedVersePlayback(it) },
                 )
                 selectedTab == BottomTab.Profile && showSavedVerses -> SavedVersesScreen(
+                    collections = profileUi.verseCollections,
+                    collectionsLoading = profileUi.collectionsLoading,
+                    collectionsMutating = profileUi.collectionsMutating,
                     latestVerse = profileUi.latestSavedVerse,
                     totalSavedVersesCount = profileUi.savedVersesTotalCount,
                     loadingLatestVerse = profileUi.savedVersesPreviewLoading,
@@ -362,6 +377,9 @@ fun AppBottomNavScreen(
                     loadError = profileUi.savedVersesError,
                     savedVerseAudio = profileUi.savedVerseAudio,
                     savedVersePlayback = savedVersePlayback,
+                    createCollectionNamed = { name, cb ->
+                        profileViewModel.createVerseCollection(name, cb)
+                    },
                     onBack = {
                         showSavedVerses = false
                         showAllSavedVerses = false
@@ -373,6 +391,7 @@ fun AppBottomNavScreen(
                     onUnsaveVerse = { profileViewModel.unsaveVerse(it) },
                     onEnsureVerseAudio = { profileViewModel.ensureVerseAudioLoaded(it) },
                     onToggleVersePlayback = { profileViewModel.toggleSavedVersePlayback(it) },
+                    onCollectionClick = { profileViewModel.openCollectionDetail(it) },
                 )
                 selectedTab == BottomTab.Profile && showAbout -> AboutScreen(
                     onBack = { showAbout = false }
@@ -486,3 +505,5 @@ fun AppBottomNavScreen(
         }
     }
 }
+
+

@@ -153,6 +153,11 @@
     <string name="profile_saved_verses_selected_count">%d Selected</string>
     <string name="profile_saved_verses_loading">Loading saved verses...</string>
     <string name="profile_saved_verses_empty">No saved verses</string>
+    <string name="profile_saved_collections_loading">Loading collections…</string>
+    <string name="profile_saved_collections_empty">No collections yet</string>
+    <string name="profile_collection_list_placeholder">Collection</string>
+    <string name="profile_collection_action_failed">Couldn\'t complete that. Try again.</string>
+    <string name="profile_collection_added_toast">Added to %1$s</string>
     <string name="profile_saved_filter_title">Filters</string>
     <string name="profile_saved_filter_reset">Reset</string>
     <string name="profile_saved_filter_select_language">Select language</string>
@@ -169,6 +174,13 @@
     <string name="profile_collection_name_duplicate">The name has already been used</string>
     <string name="profile_add_verses_existing_toast">Adding to %1$s</string>
     <string name="profile_add_verses_created_toast">Collection created and verses added</string>
+    <string name="profile_collection_created_toast">Collection created</string>
+    <string name="profile_collection_detail_empty">No verses in this collection yet.</string>
+    <string name="profile_collection_detail_delete_collection_cd">Delete collection</string>
+    <string name="profile_collection_remove_verse_cd">Remove verse from collection</string>
+    <string name="profile_collection_detail_delete_dialog_title">Delete this collection?</string>
+    <string name="profile_collection_detail_delete_dialog_body">%1$s and every verse saved in it will be removed. This cannot be undone.</string>
+    <string name="profile_collection_detail_delete_confirm">Delete</string>
 
     <string name="calendar_title">CALENDAR</string>
     <string name="calendar_subtitle">Dive into stories</string>

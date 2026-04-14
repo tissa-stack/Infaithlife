@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,13 +25,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,18 +44,21 @@ import com.infaithlife.android.presentation.bible.modal.BibleCollectionItem
 import com.infaithlife.android.presentation.bible.modal.BibleCollectionListRow
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.ui.theme.InFaithTheme
+import com.infaithlife.android.util.writeLog
 
 private val previewCollectionsWithItems = listOf(
-    BibleCollectionItem(1, "Job Chapter-1"),
-    BibleCollectionItem(2, "Job Chapter-2"),
-    BibleCollectionItem(3, "Job Chapter-3"),
-    BibleCollectionItem(4, "Job Chapter-4"),
-    BibleCollectionItem(5, "Job Chapter-5")
+    BibleCollectionItem("1", "Job Chapter-1"),
+    BibleCollectionItem("2", "Job Chapter-2"),
+    BibleCollectionItem("3", "Job Chapter-3"),
+    BibleCollectionItem("4", "Job Chapter-4"),
+    BibleCollectionItem("5", "Job Chapter-5")
 )
 
 @Composable
 fun SavedVersesScreen(
     collections: List<BibleCollectionItem> = emptyList(),
+    collectionsLoading: Boolean = false,
+    collectionsMutating: Boolean = false,
     latestVerse: SavedVerseListEntry? = null,
     totalSavedVersesCount: Int = 0,
     loadingLatestVerse: Boolean = false,
@@ -60,15 +66,18 @@ fun SavedVersesScreen(
     loadError: String? = null,
     savedVerseAudio: Map<String, SavedVerseAudioUiState> = emptyMap(),
     savedVersePlayback: SavedVersePlaybackUi = SavedVersePlaybackUi(),
+    createCollectionNamed: (String, (Result<String>) -> Unit) -> Unit = { _, cb ->
+        cb(Result.success(""))
+    },
     onEnsureVerseAudio: (String) -> Unit = {},
     onToggleVersePlayback: (String) -> Unit = {},
     onBack: () -> Unit = {},
-    onCreateCollection: () -> Unit = {},
     onViewAllVerses: () -> Unit = {},
     onUnsaveVerse: (String) -> Unit = {},
     onCollectionClick: (BibleCollectionItem) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    var showCreateCollectionSheet by remember { mutableStateOf(false) }
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
     val onBackground = MaterialTheme.colorScheme.onBackground
@@ -115,7 +124,8 @@ fun SavedVersesScreen(
                 )
             }
             Button(
-                onClick = onCreateCollection,
+                onClick = { showCreateCollectionSheet = true },
+                enabled = !collectionsMutating,
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = primary,
@@ -210,37 +220,76 @@ fun SavedVersesScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        if (collections.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 20.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.img_empty_collection),
-                    contentDescription = stringResource(R.string.profile_saved_collections_empty_content_description),
-                    modifier = Modifier
-                        .fillMaxWidth(0.92f)
-                        .height(240.dp),
-                    contentScale = ContentScale.Fit
+        when {
+            collectionsLoading && collections.isEmpty() -> {
+                writeLog("Collections - Loading: $collections")
+                Text(
+                    text = stringResource(R.string.profile_saved_collections_loading),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
+                    color = subtitleColor,
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    repeat(3) {
+                        ShimmerBox(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp),
+                            shape = RoundedCornerShape(12.dp),
+                        )
+                    }
+                }
             }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                collections.forEach { item ->
-                    BibleCollectionListRow(
-                        collectionName = item.name,
-                        previewVerseText = previewSnippet,
-                        previewVerseReference = featuredRef,
-                        selected = false,
-                        onClick = { onCollectionClick(item) },
-                        bookmarkIconRes = R.drawable.ic_saved
+            collections.isEmpty() -> {
+                writeLog("Collections - Loading: $collections")
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.img_empty_collection),
+                        contentDescription = stringResource(R.string.profile_saved_collections_empty_content_description),
+                        modifier = Modifier
+                            .fillMaxWidth(0.85f)
+                            .height(180.dp),
+                        contentScale = ContentScale.Fit
                     )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.profile_saved_collections_empty),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
+                        color = subtitleColor,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+            else -> {
+                writeLog("Collections - Loading: $collections")
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    collections.forEach { item ->
+                        BibleCollectionListRow(
+                            collectionName = item.name,
+                            previewVerseText = previewSnippet,
+                            previewVerseReference = featuredRef,
+                            selected = false,
+                            onClick = { onCollectionClick(item) },
+                            bookmarkIconRes = R.drawable.ic_saved
+                        )
+                    }
                 }
             }
         }
     }
+
+    CreateVerseCollectionNameBottomSheet(
+        visible = showCreateCollectionSheet,
+        collections = collections,
+        onDismiss = { showCreateCollectionSheet = false },
+        createCollectionNamed = createCollectionNamed,
+    )
 }
 
 @Composable
@@ -287,3 +336,4 @@ private fun SavedVersesDarkPreview() {
         }
     }
 }
+

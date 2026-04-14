@@ -7,6 +7,7 @@ import com.infaithlife.android.data.models.BibleChapterAudio
 import com.infaithlife.android.data.models.BibleChapterDetail
 import com.infaithlife.android.data.models.BibleLanguage
 import com.infaithlife.android.data.models.BibleVerseAudio
+import com.infaithlife.android.data.models.BibleCollection
 import com.infaithlife.android.data.models.SavedVersesPage
 
 interface BibleRepository {
@@ -52,4 +53,24 @@ interface BibleRepository {
     suspend fun unsaveVerse(verseId: String): Result<Unit>
 
     suspend fun getVerseAudio(verseId: String): Result<BibleVerseAudio>
+    suspend fun createCollection(
+        name: String,
+        description: String = "",
+    ): Result<BibleCollection>
+
+    suspend fun getCollectionDetail(collectionId: String): Result<BibleCollection>
+
+    suspend fun addVerseToCollection(
+        collectionId: String,
+        verseId: String,
+        note: String = "",
+    ): Result<Unit>
+
+    suspend fun removeVerseFromCollection(
+        collectionId: String,
+        verseId: String,
+    ): Result<Unit>
+
+    suspend fun deleteCollection(collectionId: String): Result<Unit>
 }
+

@@ -5,10 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.R
 import com.infaithlife.android.domain.model.GoogleProfileSnapshot
+import com.infaithlife.android.data.local.VerseCollectionsLocalStore
 import com.infaithlife.android.domain.repository.AuthRepository
 import com.infaithlife.android.domain.repository.BibleRepository
 import com.infaithlife.android.domain.repository.SessionRepository
+import com.infaithlife.android.data.models.SavedVerse
 import com.infaithlife.android.presentation.bible.audio.BibleAudioPlayer
+import com.infaithlife.android.presentation.bible.modal.BibleCollectionItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.Channel
@@ -17,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -26,6 +30,7 @@ class ProfileViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val bibleRepository: BibleRepository,
     private val sessionRepository: SessionRepository,
+    private val verseCollectionsLocalStore: VerseCollectionsLocalStore,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -71,6 +76,11 @@ class ProfileViewModel @Inject constructor(
                     isPlaying = playing,
                 )
             }.collect { _savedVersePlayback.value = it }
+        }
+        viewModelScope.launch {
+            verseCollectionsLocalStore.collectionIds.collectLatest { ids ->
+                refreshVerseCollectionsFromIds(ids)
+            }
         }
         refreshSavedVersesPreview()
     }
@@ -204,6 +214,196 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
+    fun createVerseCollection(name: String, onResult: (Result<String>) -> Unit) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(collectionsMutating = true) }
+            val result = bibleRepository.createCollection(name = name, description = "")
+            result.onSuccess { created ->
+                verseCollectionsLocalStore.rememberCollectionId(created.id)
+            }
+            _uiState.update { it.copy(collectionsMutating = false) }
+            onResult(result.map { it.id })
+        }
+    }
+
+    fun addVerseToCollection(
+        collectionId: String,
+        verseId: String,
+        note: String = "",
+        onResult: (Result<Unit>) -> Unit,
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(collectionsMutating = true) }
+            val r = bibleRepository.addVerseToCollection(
+                collectionId = collectionId,
+                verseId = verseId,
+                note = note,
+            )
+            _uiState.update { it.copy(collectionsMutating = false) }
+            onResult(r)
+        }
+    }
+
+    fun openCollectionDetail(collection: BibleCollectionItem) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    openCollectionDetail = collection,
+                    collectionDetailLoading = true,
+                    collectionDetailError = null,
+                    collectionDetailVerses = emptyList(),
+                )
+            }
+            bibleRepository.getCollectionDetail(collection.id).fold(
+                onSuccess = { detail ->
+                    _uiState.update {
+                        it.copy(
+                            openCollectionDetail = BibleCollectionItem(id = detail.id, name = detail.name),
+                            collectionDetailVerses = detail.verses.map { v -> v.toListEntry() },
+                            collectionDetailLoading = false,
+                            collectionDetailError = null,
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            collectionDetailLoading = false,
+                            collectionDetailError = e.localizedMessage?.takeIf { m -> m.isNotBlank() }
+                                ?: appContext.getString(R.string.bible_verses_load_error),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun closeCollectionDetail() {
+        _uiState.update {
+            it.copy(
+                openCollectionDetail = null,
+                collectionDetailVerses = emptyList(),
+                collectionDetailLoading = false,
+                collectionDetailError = null,
+                collectionDetailMutating = false,
+            )
+        }
+    }
+
+    fun removeVerseFromCollection(verseId: String) {
+        val collectionId = _uiState.value.openCollectionDetail?.id ?: return
+        if (verseId.isBlank()) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(collectionDetailMutating = true, collectionDetailError = null) }
+            bibleRepository.removeVerseFromCollection(collectionId, verseId).fold(
+                onSuccess = {
+                    _uiState.update { s ->
+                        s.copy(
+                            collectionDetailMutating = false,
+                            collectionDetailError = null,
+                            collectionDetailVerses = s.collectionDetailVerses.filterNot { it.verseId == verseId },
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            collectionDetailMutating = false,
+                            collectionDetailError = e.localizedMessage?.takeIf { m -> m.isNotBlank() }
+                                ?: appContext.getString(R.string.profile_collection_action_failed),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun deleteOpenCollection() {
+        val open = _uiState.value.openCollectionDetail ?: return
+        val id = open.id
+        viewModelScope.launch {
+            _uiState.update { it.copy(collectionDetailMutating = true, collectionDetailError = null) }
+            bibleRepository.deleteCollection(id).fold(
+                onSuccess = {
+                    verseCollectionsLocalStore.removeCollectionId(id)
+                    _uiState.update {
+                        it.copy(
+                            openCollectionDetail = null,
+                            collectionDetailVerses = emptyList(),
+                            collectionDetailMutating = false,
+                            collectionDetailError = null,
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            collectionDetailMutating = false,
+                            collectionDetailError = e.localizedMessage?.takeIf { m -> m.isNotBlank() }
+                                ?: appContext.getString(R.string.profile_collection_action_failed),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun addVersesToCollection(
+        collectionId: String,
+        verseIds: List<String>,
+        note: String = "",
+        onResult: (Result<Unit>) -> Unit,
+    ) {
+        viewModelScope.launch {
+            if (verseIds.isEmpty()) {
+                onResult(Result.success(Unit))
+                return@launch
+            }
+            _uiState.update { it.copy(collectionsMutating = true) }
+            for (vid in verseIds) {
+                val r = bibleRepository.addVerseToCollection(collectionId, vid, note)
+                if (r.isFailure) {
+                    _uiState.update { it.copy(collectionsMutating = false) }
+                    onResult(r)
+                    return@launch
+                }
+            }
+            _uiState.update { it.copy(collectionsMutating = false) }
+            onResult(Result.success(Unit))
+        }
+    }
+
+    private suspend fun refreshVerseCollectionsFromIds(ids: List<String>) {
+        if (ids.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    verseCollections = emptyList(),
+                    collectionsLoading = false,
+                )
+            }
+            return
+        }
+        _uiState.update { it.copy(collectionsLoading = true) }
+        val rows = mutableListOf<Pair<BibleCollectionItem, String>>()
+        for (id in ids) {
+            bibleRepository.getCollectionDetail(id).fold(
+                onSuccess = { c ->
+                    rows += BibleCollectionItem(id = c.id, name = c.name) to c.updatedAt
+                },
+                onFailure = {
+                    rows += BibleCollectionItem(
+                        id = id,
+                        name = appContext.getString(R.string.profile_collection_list_placeholder),
+                    ) to ""
+                },
+            )
+        }
+        val sorted = rows.sortedByDescending { it.second }.map { it.first }
+        _uiState.update {
+            it.copy(verseCollections = sorted, collectionsLoading = false)
+        }
+    }
+
     fun unsaveVerse(verseId: String) {
         viewModelScope.launch {
             if (verseId.isBlank()) return@launch
@@ -308,6 +508,14 @@ data class ProfileUiState(
     val savedVersesTotalCount: Int = 0,
     val savedVersesMutating: Boolean = false,
     val savedVerseAudio: Map<String, SavedVerseAudioUiState> = emptyMap(),
+    val verseCollections: List<BibleCollectionItem> = emptyList(),
+    val collectionsLoading: Boolean = false,
+    val collectionsMutating: Boolean = false,
+    val openCollectionDetail: BibleCollectionItem? = null,
+    val collectionDetailVerses: List<SavedVerseListEntry> = emptyList(),
+    val collectionDetailLoading: Boolean = false,
+    val collectionDetailError: String? = null,
+    val collectionDetailMutating: Boolean = false,
 )
 
 sealed interface ProfileEvent {
@@ -327,7 +535,7 @@ data class SavedVersePlaybackUi(
     val isPlaying: Boolean = false,
 )
 
-private fun com.infaithlife.android.data.models.SavedVerse.toListEntry(): SavedVerseListEntry =
+private fun SavedVerse.toListEntry(): SavedVerseListEntry =
     SavedVerseListEntry(
         id = id,
         verseId = verseId,

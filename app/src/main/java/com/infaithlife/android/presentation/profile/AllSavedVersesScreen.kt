@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -79,8 +77,8 @@ fun AllSavedVersesScreen(
     savedVerseAudio: Map<String, SavedVerseAudioUiState> = emptyMap(),
     savedVersePlayback: SavedVersePlaybackUi = SavedVersePlaybackUi(),
     onBack: () -> Unit = {},
-    onCreateCollectionFromToolbar: () -> Unit = {},
-    createCollectionNamed: (String) -> Int,
+    createCollectionNamed: (String, (Result<String>) -> Unit) -> Unit,
+    onAddVersesToCollection: (collectionId: String, verseIds: List<String>, (Result<Unit>) -> Unit) -> Unit,
     onFilterClick: () -> Unit = {},
     onSearchQueryChange: (String) -> Unit = {},
     onFiltersApplied: (SavedVersesFilters) -> Unit = {},
@@ -89,7 +87,6 @@ fun AllSavedVersesScreen(
     onToggleVersePlayback: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
     val onBackground = MaterialTheme.colorScheme.onBackground
@@ -99,6 +96,7 @@ fun AllSavedVersesScreen(
 
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var showAddToCollectionSheet by remember { mutableStateOf(false) }
+    var showStandaloneCreateCollectionSheet by remember { mutableStateOf(false) }
     var showFilterSheet by remember { mutableStateOf(false) }
 
     val previewEntry = remember(selectedIds, verses) {
@@ -151,8 +149,11 @@ fun AllSavedVersesScreen(
                     }
                     Button(
                         onClick = {
-                            if (hasSelection) showAddToCollectionSheet =
-                                true else onCreateCollectionFromToolbar()
+                            if (hasSelection) {
+                                showAddToCollectionSheet = true
+                            } else {
+                                showStandaloneCreateCollectionSheet = true
+                            }
                         },
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -360,30 +361,33 @@ fun AllSavedVersesScreen(
             }
         }
 
+        CreateVerseCollectionNameBottomSheet(
+            visible = showStandaloneCreateCollectionSheet,
+            collections = collections,
+            onDismiss = { showStandaloneCreateCollectionSheet = false },
+            createCollectionNamed = createCollectionNamed,
+        )
         AddVersesToCollectionBottomSheet(
             visible = showAddToCollectionSheet,
             previewVerseText = previewSnippet,
             previewVerseReference = previewRef,
             collections = collections,
             onDismiss = { showAddToCollectionSheet = false },
-            onExistingCollectionChosen = { collection ->
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.profile_add_verses_existing_toast, collection.name),
-                    Toast.LENGTH_SHORT
-                ).show()
-                selectedIds = emptySet()
-                showAddToCollectionSheet = false
+            onSuccessfulAdd = { selectedIds = emptySet() },
+            onExistingCollectionChosen = { collection, done ->
+                val verseIds = verses.filter { it.id in selectedIds }.map { it.verseId }
+                onAddVersesToCollection(collection.id, verseIds, done)
             },
-            onCreateCollection = { name ->
-                createCollectionNamed(name)
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.profile_add_verses_created_toast),
-                    Toast.LENGTH_SHORT
-                ).show()
-                selectedIds = emptySet()
-                showAddToCollectionSheet = false
+            onCreateCollection = { name, done ->
+                val verseIds = verses.filter { it.id in selectedIds }.map { it.verseId }
+                createCollectionNamed(name) { createResult ->
+                    createResult.fold(
+                        onSuccess = { newId ->
+                            onAddVersesToCollection(newId, verseIds, done)
+                        },
+                        onFailure = { e -> done(Result.failure(e)) },
+                    )
+                }
             }
         )
         SavedVersesFilterBottomSheet(
@@ -493,8 +497,10 @@ private fun AllSavedVersesDarkPreview() {
             AllSavedVersesScreen(
                 verses = DefaultSavedVersesEntries,
                 collections = emptyList(),
-                createCollectionNamed = { 0 },
+                createCollectionNamed = { _, cb -> cb(Result.success("preview-id")) },
+                onAddVersesToCollection = { _, _, cb -> cb(Result.success(Unit)) },
             )
         }
     }
 }
+

@@ -7,6 +7,9 @@ import com.infaithlife.android.data.remote.dto.BibleChapterDto
 import com.infaithlife.android.data.remote.dto.BibleLanguageDto
 import com.infaithlife.android.data.remote.dto.BibleVersionDto
 import com.infaithlife.android.data.remote.dto.BibleVerseAudioDto
+import com.infaithlife.android.data.remote.dto.BibleCollectionResponseDto
+import com.infaithlife.android.data.remote.dto.CreateCollectionRequest
+import com.infaithlife.android.data.remote.dto.AddCollectionVerseRequest
 import com.infaithlife.android.data.remote.dto.LogoutResponse
 import com.infaithlife.android.data.remote.dto.SaveVerseRequest
 import com.infaithlife.android.data.remote.dto.SaveVerseResponse
@@ -84,4 +87,31 @@ interface BibleApiService {
     suspend fun getVerseAudio(
         @Path("verse_id") verseId: String,
     ): BibleVerseAudioDto
+    @POST("api/v1/bible/collections")
+    suspend fun createCollection(
+        @Body body: CreateCollectionRequest,
+    ): BibleCollectionResponseDto
+
+    @GET("api/v1/bible/collections/{collection_id}")
+    suspend fun getCollectionDetail(
+        @Path("collection_id") collectionId: String,
+    ): BibleCollectionResponseDto
+
+    @POST("api/v1/bible/collections/{collection_id}/verses")
+    suspend fun addVerseToCollection(
+        @Path("collection_id") collectionId: String,
+        @Body body: AddCollectionVerseRequest,
+    ): SaveVerseResponse
+
+    @DELETE("api/v1/bible/collections/{collection_id}/verses/{verse_id}")
+    suspend fun removeVerseFromCollection(
+        @Path("collection_id") collectionId: String,
+        @Path("verse_id") verseId: String,
+    ): LogoutResponse
+
+    @DELETE("api/v1/bible/collections/{collection_id}")
+    suspend fun deleteCollection(
+        @Path("collection_id") collectionId: String,
+    ): LogoutResponse
 }
+

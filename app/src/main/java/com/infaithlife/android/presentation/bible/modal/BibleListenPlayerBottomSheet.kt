@@ -49,8 +49,8 @@ fun BibleListenPlayerBottomSheet(
     saveVerseText: String,
     saveVerseReference: String,
     collections: List<BibleCollectionItem>,
-    onCreateCollection: (String) -> Int,
-    onSaveToCollection: (Int) -> Unit,
+    onCreateCollection: (String, (Result<String>) -> Unit) -> Unit,
+    onSaveToCollection: (String, (Result<Unit>) -> Unit) -> Unit,
     onSeek: (Float) -> Unit = {},
 ) {
     if (visible) {
@@ -130,3 +130,4 @@ fun BibleListenPlayerBottomSheet(
         }
     }
 }
+

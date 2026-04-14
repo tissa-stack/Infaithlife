@@ -9,6 +9,7 @@ import com.infaithlife.android.data.models.BibleVerseLine
 import com.infaithlife.android.data.models.BibleLanguage
 import com.infaithlife.android.data.models.BibleVerseTiming
 import com.infaithlife.android.data.models.BibleVerseAudio
+import com.infaithlife.android.data.models.BibleCollection
 import com.infaithlife.android.data.models.SavedVerse
 import com.infaithlife.android.data.models.SavedVersesPage
 import com.infaithlife.android.data.remote.api.BibleApiService
@@ -17,6 +18,12 @@ import com.infaithlife.android.data.remote.dto.BibleChapterAudioDto
 import com.infaithlife.android.data.remote.dto.BibleChapterDetailDto
 import com.infaithlife.android.data.remote.dto.BibleVerseAudioDto
 import com.infaithlife.android.data.remote.dto.BibleVerseDto
+import com.google.gson.Gson
+import com.google.gson.JsonElement
+import com.infaithlife.android.data.remote.dto.BibleCollectionBodyDto
+import com.infaithlife.android.data.remote.dto.BibleCollectionResponseDto
+import com.infaithlife.android.data.remote.dto.CreateCollectionRequest
+import com.infaithlife.android.data.remote.dto.AddCollectionVerseRequest
 import com.infaithlife.android.data.remote.dto.BibleVerseTimingDto
 import com.infaithlife.android.data.remote.dto.SaveVerseRequest
 import com.infaithlife.android.data.remote.dto.SavedVerseItemDto
@@ -29,6 +36,7 @@ import javax.inject.Singleton
 @Singleton
 class BibleRepositoryImpl @Inject constructor(
     private val bibleApi: BibleApiService,
+    private val gson: Gson,
 ) : BibleRepository {
 
     companion object {
@@ -205,6 +213,66 @@ class BibleRepositoryImpl @Inject constructor(
         require(id.isNotEmpty()) { "verse_id required" }
         bibleApi.getVerseAudio(id).toDomain()
     }
+    override suspend fun createCollection(
+        name: String,
+        description: String,
+    ): Result<BibleCollection> = runCatching {
+        val resolvedName = name.trim()
+        require(resolvedName.isNotEmpty()) { "collection name required" }
+        bibleApi.createCollection(
+            CreateCollectionRequest(
+                name = resolvedName,
+                description = description.trim(),
+            )
+        ).toDomainModel(gson)
+    }
+
+    override suspend fun getCollectionDetail(collectionId: String): Result<BibleCollection> = runCatching {
+        val id = collectionId.trim()
+        require(id.isNotEmpty()) { "collection_id required" }
+        bibleApi.getCollectionDetail(id).toDomainModel(gson)
+    }
+
+    override suspend fun addVerseToCollection(
+        collectionId: String,
+        verseId: String,
+        note: String,
+    ): Result<Unit> = runCatching {
+        val cid = collectionId.trim()
+        val vid = verseId.trim()
+        require(cid.isNotEmpty()) { "collection_id required" }
+        require(vid.isNotEmpty()) { "verse_id required" }
+        bibleApi.addVerseToCollection(
+            collectionId = cid,
+            body = AddCollectionVerseRequest(verseId = vid, note = note),
+        )
+        Unit
+    }
+
+    override suspend fun removeVerseFromCollection(
+        collectionId: String,
+        verseId: String,
+    ): Result<Unit> = runCatching {
+        val cid = collectionId.trim()
+        val vid = verseId.trim()
+        require(cid.isNotEmpty()) { "collection_id required" }
+        require(vid.isNotEmpty()) { "verse_id required" }
+        val response = bibleApi.removeVerseFromCollection(collectionId = cid, verseId = vid)
+        if (response.success == false) {
+            error(response.message?.takeIf { it.isNotBlank() } ?: "Remove verse failed")
+        }
+        Unit
+    }
+
+    override suspend fun deleteCollection(collectionId: String): Result<Unit> = runCatching {
+        val cid = collectionId.trim()
+        require(cid.isNotEmpty()) { "collection_id required" }
+        val response = bibleApi.deleteCollection(collectionId = cid)
+        if (response.success == false) {
+            error(response.message?.takeIf { it.isNotBlank() } ?: "Delete collection failed")
+        }
+        Unit
+    }
 }
 
 private fun BibleChapterDetailDto.toDomain(): BibleChapterDetail {
@@ -239,6 +307,40 @@ private fun BibleVerseTimingDto.toDomain(): BibleVerseTiming =
         endMs = endMs,
     )
 
+private fun BibleCollectionResponseDto.toDomainModel(gson: Gson): BibleCollection {
+    if (success == false) {
+        error(message?.takeIf { it.isNotBlank() } ?: "Collection request failed")
+    }
+    val body = resolveBody() ?: error("Missing collection body")
+    return body.toDomain(gson)
+}
+
+private fun BibleCollectionBodyDto.toDomain(gson: Gson): BibleCollection {
+    val rid = id?.trim().orEmpty()
+    val rname = name?.trim().orEmpty().ifBlank { "Collection" }
+    require(rid.isNotEmpty()) { "collection id required" }
+    val verseList = parseCollectionVerses(items ?: verses, gson)
+    return BibleCollection(
+        id = rid,
+        name = rname,
+        description = description.orEmpty(),
+        verseCount = verseCount ?: verseList.size,
+        createdAt = createdAt.orEmpty(),
+        updatedAt = updatedAt.orEmpty(),
+        verses = verseList,
+    )
+}
+
+private fun parseCollectionVerses(verses: JsonElement?, gson: Gson): List<SavedVerse> {
+    if (verses == null || !verses.isJsonArray) return emptyList()
+    val out = ArrayList<SavedVerse>()
+    for (el in verses.asJsonArray) {
+        if (!el.isJsonObject) continue
+        runCatching { gson.fromJson(el, SavedVerseItemDto::class.java).toDomain() }
+            .onSuccess { out.add(it) }
+    }
+    return out
+}
 private fun BibleVerseAudioDto.toDomain(): BibleVerseAudio =
     BibleVerseAudio(
         audioUrl = resolvedUrl(),
@@ -309,3 +411,7 @@ private fun String?.toBooleanOldTestamentStrict(): Boolean? {
         else -> null
     }
 }
+
+
+
+

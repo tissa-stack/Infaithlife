@@ -1,5 +1,6 @@
 package com.infaithlife.android.presentation.bible.modal
 
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,11 +28,13 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +48,7 @@ import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
 import com.infaithlife.android.ui.theme.InFaithTheme
 
 data class BibleCollectionItem(
-    val id: Int,
+    val id: String,
     val name: String
 )
 
@@ -148,8 +151,8 @@ fun BibleSaveToCollectionBottomSheet(
     verseReference: String,
     collections: List<BibleCollectionItem>,
     onDismiss: () -> Unit,
-    onCreateCollection: (String) -> Int,
-    onSaveToCollection: (Int) -> Unit
+    onCreateCollection: (String, (Result<String>) -> Unit) -> Unit,
+    onSaveToCollection: (String, (Result<Unit>) -> Unit) -> Unit,
 ) {
     if (!visible) return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -177,17 +180,19 @@ fun BibleSaveToCollectionSheetContent(
     verseReference: String,
     collections: List<BibleCollectionItem>,
     onDone: () -> Unit,
-    onCreateCollection: (String) -> Int,
-    onSaveToCollection: (Int) -> Unit,
+    onCreateCollection: (String, (Result<String>) -> Unit) -> Unit,
+    onSaveToCollection: (String, (Result<Unit>) -> Unit) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
     var page by rememberSaveable(collections.size) {
         mutableStateOf(if (collections.isEmpty()) SaveCollectionSheetPage.EMPTY else SaveCollectionSheetPage.LIST)
     }
     var nameInput by rememberSaveable { mutableStateOf("") }
-    var selectedCollectionId by rememberSaveable(collections.size) { mutableStateOf<Int?>(null) }
+    var selectedCollectionId by rememberSaveable(collections.size) { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -242,14 +247,41 @@ fun BibleSaveToCollectionSheetContent(
                     title = stringResource(R.string.bible_collection_new),
                     right = stringResource(R.string.bible_collection_save),
                     onLeft = onDone,
-                    rightEnabled = nameInput.trim().isNotEmpty(),
-                    rightColor = if (nameInput.trim().isNotEmpty()) onSurface else onSurface.copy(alpha = 0.42f),
+                    rightEnabled = nameInput.trim().isNotEmpty() && !saving,
+                    rightColor = if (nameInput.trim().isNotEmpty() && !saving) onSurface else onSurface.copy(alpha = 0.42f),
                     onRight = {
                         val trimmed = nameInput.trim()
-                        if (trimmed.isNotEmpty()) {
-                            val newId = onCreateCollection(trimmed)
-                            onSaveToCollection(newId)
-                            onDone()
+                        if (trimmed.isNotEmpty() && !saving) {
+                            saving = true
+                            onCreateCollection(trimmed) { createResult ->
+                                createResult.fold(
+                                    onSuccess = { newId ->
+                                        onSaveToCollection(newId) { saveResult ->
+                                            saving = false
+                                            saveResult.fold(
+                                                onSuccess = { onDone() },
+                                                onFailure = { e ->
+                                                    Toast.makeText(
+                                                        context,
+                                                        e.localizedMessage?.takeIf { it.isNotBlank() }
+                                                            ?: context.getString(R.string.profile_collection_action_failed),
+                                                        Toast.LENGTH_SHORT,
+                                                    ).show()
+                                                },
+                                            )
+                                        }
+                                    },
+                                    onFailure = { e ->
+                                        saving = false
+                                        Toast.makeText(
+                                            context,
+                                            e.localizedMessage?.takeIf { it.isNotBlank() }
+                                                ?: context.getString(R.string.profile_collection_action_failed),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    },
+                                )
+                            }
                         }
                     }
                 )
@@ -272,11 +304,31 @@ fun BibleSaveToCollectionSheetContent(
                     title = "",
                     right = stringResource(R.string.bible_collection_save),
                     onLeft = onDone,
-                    rightEnabled = true,
-                    rightColor = onSurface,
+                    rightEnabled = !saving,
+                    rightColor = if (!saving) onSurface else onSurface.copy(alpha = 0.42f),
                     onRight = {
-                        selectedCollectionId?.let(onSaveToCollection)
-                        onDone()
+                        val chosenId = selectedCollectionId
+                        when {
+                            saving -> Unit
+                            chosenId == null -> onDone()
+                            else -> {
+                                saving = true
+                                onSaveToCollection(chosenId) { result ->
+                                    saving = false
+                                    result.fold(
+                                        onSuccess = { onDone() },
+                                        onFailure = { e ->
+                                            Toast.makeText(
+                                                context,
+                                                e.localizedMessage?.takeIf { it.isNotBlank() }
+                                                    ?: context.getString(R.string.profile_collection_action_failed),
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        },
+                                    )
+                                }
+                            }
+                        }
                     }
                 )
                 SavedVerseCard(verseText, verseReference, VerseCardStyle.COMPACT_SAVED)
@@ -460,8 +512,8 @@ private fun BibleSaveToCollectionSheetContentEmptyPreview() {
             verseReference = "John 3:16",
             collections = emptyList(),
             onDone = {},
-            onCreateCollection = { 0 },
-            onSaveToCollection = {}
+            onCreateCollection = { _, cb -> cb(Result.success("0")) },
+            onSaveToCollection = { _, cb -> cb(Result.success(Unit)) }
         )
     }
 }
@@ -474,13 +526,13 @@ private fun BibleSaveToCollectionSheetContentListPreview() {
             verseText = "For God so loved the world that he gave his one and only Son, that whoever believes in him shall not perish but have eternal life.",
             verseReference = "John 3:16",
             collections = listOf(
-                BibleCollectionItem(1, "Daily Verses"),
-                BibleCollectionItem(2, "Faith & Hope"),
-                BibleCollectionItem(3, "My Favorites")
+                BibleCollectionItem("1", "Daily Verses"),
+                BibleCollectionItem("2", "Faith & Hope"),
+                BibleCollectionItem("3", "My Favorites")
             ),
             onDone = {},
-            onCreateCollection = { 0 },
-            onSaveToCollection = {}
+            onCreateCollection = { _, cb -> cb(Result.success("0")) },
+            onSaveToCollection = { _, cb -> cb(Result.success(Unit)) }
         )
     }
 }
@@ -494,12 +546,14 @@ private fun BibleSaveToCollectionBottomSheetPreview() {
             verseText = "For God so loved the world that he gave his one and only Son.",
             verseReference = "John 3:16",
             collections = listOf(
-                BibleCollectionItem(1, "Daily Verses"),
-                BibleCollectionItem(2, "Faith & Hope")
+                BibleCollectionItem("1", "Daily Verses"),
+                BibleCollectionItem("2", "Faith & Hope")
             ),
             onDismiss = {},
-            onCreateCollection = { 0 },
-            onSaveToCollection = {}
+            onCreateCollection = { _, cb -> cb(Result.success("0")) },
+            onSaveToCollection = { _, cb -> cb(Result.success(Unit)) }
         )
     }
 }
+
+

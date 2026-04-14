@@ -64,6 +64,7 @@ fun SavedVerseItemCard(
     isPlaying: Boolean = false,
     onPlayClick: () -> Unit = {},
     onUnsaveClick: (() -> Unit)? = null,
+    onRemoveFromCollectionClick: (() -> Unit)? = null,
 ) {
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
@@ -163,19 +164,31 @@ fun SavedVerseItemCard(
                             .size(36.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .then(
-                                if (onUnsaveClick != null) {
-                                    Modifier.clickable(onClick = onUnsaveClick)
-                                } else {
-                                    Modifier
+                                when {
+                                    onRemoveFromCollectionClick != null ->
+                                        Modifier.clickable(onClick = onRemoveFromCollectionClick)
+                                    onUnsaveClick != null ->
+                                        Modifier.clickable(onClick = onUnsaveClick)
+                                    else -> Modifier
                                 }
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_saved),
-                            contentDescription = null,
+                            painter = painterResource(
+                                if (onRemoveFromCollectionClick != null) {
+                                    R.drawable.ic_trash
+                                } else {
+                                    R.drawable.ic_saved
+                                }
+                            ),
+                            contentDescription = if (onRemoveFromCollectionClick != null) {
+                                stringResource(R.string.profile_collection_remove_verse_cd)
+                            } else {
+                                null
+                            },
                             modifier = Modifier.size(15.dp),
-                            tint = bookmarkIconTint
+                            tint = if (onRemoveFromCollectionClick != null) primary else bookmarkIconTint
                         )
                     }
                 }

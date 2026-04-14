@@ -1,5 +1,6 @@
 package com.infaithlife.android.presentation.profile
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -139,8 +141,9 @@ fun AddVersesToCollectionBottomSheet(
     previewVerseReference: String,
     collections: List<BibleCollectionItem>,
     onDismiss: () -> Unit,
-    onExistingCollectionChosen: (BibleCollectionItem) -> Unit,
-    onCreateCollection: (String) -> Unit
+    onSuccessfulAdd: () -> Unit = {},
+    onExistingCollectionChosen: (BibleCollectionItem, (Result<Unit>) -> Unit) -> Unit,
+    onCreateCollection: (String, (Result<Unit>) -> Unit) -> Unit,
 ) {
     if (!visible) return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -156,6 +159,7 @@ fun AddVersesToCollectionBottomSheet(
             previewVerseReference = previewVerseReference,
             collections = collections,
             onDismiss = onDismiss,
+            onSuccessfulAdd = onSuccessfulAdd,
             onExistingCollectionChosen = onExistingCollectionChosen,
             onCreateCollection = onCreateCollection
         )
@@ -168,16 +172,19 @@ fun AddVersesToCollectionSheetContent(
     previewVerseReference: String,
     collections: List<BibleCollectionItem>,
     onDismiss: () -> Unit,
-    onExistingCollectionChosen: (BibleCollectionItem) -> Unit,
-    onCreateCollection: (String) -> Unit,
+    onSuccessfulAdd: () -> Unit = {},
+    onExistingCollectionChosen: (BibleCollectionItem, (Result<Unit>) -> Unit) -> Unit,
+    onCreateCollection: (String, (Result<Unit>) -> Unit) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
     val themeColors = rememberAddVersesSheetThemeColors()
     var page by remember { mutableStateOf(AddVersesSheetPage.LIST) }
     var nameInput by remember { mutableStateOf("") }
     var showDuplicateError by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
 
     LaunchedEffect(page) {
         if (page == AddVersesSheetPage.CREATE) {
@@ -227,7 +234,36 @@ fun AddVersesToCollectionSheetContent(
                             previewVerseReference = previewVerseReference,
                             themeColors = themeColors,
                             primaryAccent = primary,
-                            onClick = { onExistingCollectionChosen(collection) }
+                            onClick = {
+                                if (!saving) {
+                                    saving = true
+                                    onExistingCollectionChosen(collection) { result ->
+                                        saving = false
+                                        result.fold(
+                                            onSuccess = {
+                                                Toast.makeText(
+                                                    context,
+                                                    context.getString(
+                                                        R.string.profile_collection_added_toast,
+                                                        collection.name,
+                                                    ),
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                                onSuccessfulAdd()
+                                                onDismiss()
+                                            },
+                                            onFailure = { e ->
+                                                Toast.makeText(
+                                                    context,
+                                                    e.localizedMessage?.takeIf { it.isNotBlank() }
+                                                        ?: context.getString(R.string.profile_collection_action_failed),
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            },
+                                        )
+                                    }
+                                }
+                            }
                         )
                     }
                 }
@@ -263,7 +299,7 @@ fun AddVersesToCollectionSheetContent(
                             val trimmed = nameInput.trim()
                             TextButton(
                                 onClick = {
-                                    if (trimmed.isEmpty()) return@TextButton
+                                    if (trimmed.isEmpty() || saving) return@TextButton
                                     val duplicate = collections.any {
                                         it.name.equals(trimmed, ignoreCase = true)
                                     }
@@ -271,9 +307,31 @@ fun AddVersesToCollectionSheetContent(
                                         showDuplicateError = true
                                         return@TextButton
                                     }
-                                    onCreateCollection(trimmed)
+                                    saving = true
+                                    onCreateCollection(trimmed) { result ->
+                                        saving = false
+                                        result.fold(
+                                            onSuccess = {
+                                                Toast.makeText(
+                                                    context,
+                                                    context.getString(R.string.profile_add_verses_created_toast),
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                                onSuccessfulAdd()
+                                                onDismiss()
+                                            },
+                                            onFailure = { e ->
+                                                Toast.makeText(
+                                                    context,
+                                                    e.localizedMessage?.takeIf { it.isNotBlank() }
+                                                        ?: context.getString(R.string.profile_collection_action_failed),
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            },
+                                        )
+                                    }
                                 },
-                                enabled = trimmed.isNotEmpty(),
+                                enabled = trimmed.isNotEmpty() && !saving,
                                 colors = ButtonDefaults.textButtonColors(
                                     contentColor = themeColors.createActionEnabled,
                                     disabledContentColor = themeColors.createActionDisabled
@@ -345,6 +403,183 @@ fun AddVersesToCollectionSheetContent(
                                 color = themeColors.cancelAction
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CreateVerseCollectionNameBottomSheet(
+    visible: Boolean,
+    collections: List<BibleCollectionItem>,
+    onDismiss: () -> Unit,
+    createCollectionNamed: (String, (Result<String>) -> Unit) -> Unit,
+) {
+    if (!visible) return
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
+    val isDark = isSystemInDarkTheme()
+    val primary = MaterialTheme.colorScheme.primary
+    val themeColors = rememberAddVersesSheetThemeColors()
+    var nameInput by remember { mutableStateOf("") }
+    var showDuplicateError by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+
+    LaunchedEffect(visible) {
+        if (visible) {
+            nameInput = ""
+            showDuplicateError = false
+            saving = false
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = { if (!saving) onDismiss() },
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = { BibleBottomSheetDragHandle() },
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp)
+        ) {
+            if (isDark) {
+                Text(
+                    text = stringResource(R.string.profile_new_collection_section_label),
+                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
+                    color = themeColors.sectionLabel,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = themeColors.createCardBg,
+                tonalElevation = 0.dp
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.profile_new_collection_name_title),
+                            style = MaterialTheme.typography.titleSmall.copy(fontFamily = OnboardingInter),
+                            color = themeColors.createTitleText,
+                            fontWeight = FontWeight.Bold
+                        )
+                        val trimmed = nameInput.trim()
+                        TextButton(
+                            onClick = {
+                                if (trimmed.isEmpty() || saving) return@TextButton
+                                val duplicate = collections.any {
+                                    it.name.equals(trimmed, ignoreCase = true)
+                                }
+                                if (duplicate) {
+                                    showDuplicateError = true
+                                    return@TextButton
+                                }
+                                saving = true
+                                createCollectionNamed(trimmed) { result ->
+                                    saving = false
+                                    result.fold(
+                                        onSuccess = {
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.profile_collection_created_toast),
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                            onDismiss()
+                                        },
+                                        onFailure = { e ->
+                                            Toast.makeText(
+                                                context,
+                                                e.localizedMessage?.takeIf { it.isNotBlank() }
+                                                    ?: context.getString(R.string.profile_collection_action_failed),
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        },
+                                    )
+                                }
+                            },
+                            enabled = trimmed.isNotEmpty() && !saving,
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = themeColors.createActionEnabled,
+                                disabledContentColor = themeColors.createActionDisabled
+                            )
+                        ) {
+                            Text(
+                                text = stringResource(R.string.profile_new_collection_create),
+                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
+                                fontWeight = if (trimmed.isNotEmpty()) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    val fieldTextColor =
+                        if (showDuplicateError) themeColors.inputTextError else themeColors.inputText
+                    OutlinedTextField(
+                        value = nameInput,
+                        onValueChange = {
+                            nameInput = it
+                            showDuplicateError = false
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        isError = showDuplicateError,
+                        supportingText = if (showDuplicateError) {
+                            {
+                                Text(
+                                    text = stringResource(R.string.profile_collection_name_duplicate),
+                                    color = themeColors.inputTextError
+                                )
+                            }
+                        } else null,
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.bible_collection_name_hint),
+                                color = themeColors.placeholder
+                            )
+                        },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = fieldTextColor,
+                            unfocusedTextColor = fieldTextColor,
+                            disabledTextColor = fieldTextColor,
+                            errorTextColor = themeColors.inputTextError,
+                            focusedBorderColor = if (showDuplicateError) {
+                                themeColors.inputTextError
+                            } else {
+                                themeColors.inputBorderIdle
+                            },
+                            unfocusedBorderColor = if (showDuplicateError) {
+                                themeColors.inputTextError
+                            } else {
+                                themeColors.inputBorderIdle
+                            },
+                            cursorColor = primary,
+                            focusedContainerColor = themeColors.inputContainerBg,
+                            unfocusedContainerColor = themeColors.inputContainerBg,
+                            disabledContainerColor = themeColors.inputContainerBg,
+                            errorBorderColor = themeColors.inputTextError,
+                            errorSupportingTextColor = themeColors.inputTextError,
+                            focusedPlaceholderColor = themeColors.placeholder,
+                            unfocusedPlaceholderColor = themeColors.placeholder
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    TextButton(onClick = { if (!saving) onDismiss() }, enabled = !saving) {
+                        Text(
+                            text = stringResource(R.string.bible_collection_cancel),
+                            color = themeColors.cancelAction
+                        )
                     }
                 }
             }
