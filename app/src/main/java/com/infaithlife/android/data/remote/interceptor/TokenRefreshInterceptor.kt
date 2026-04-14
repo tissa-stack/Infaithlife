@@ -11,7 +11,9 @@ import okhttp3.Response
 import javax.inject.Inject
 
 /**
- * On 401, exchanges refresh token (OAuth) or current access token (guest) for new tokens, persists them, and retries once.
+ * On **401** or **403** with an auth-style JSON body (e.g. FastAPI's `{"detail":"Not authenticated"}`),
+ * exchanges refresh token (OAuth) or current access token (guest) for new tokens, persists them,
+ * and retries once.
  */
 class TokenRefreshInterceptor @Inject constructor(
     private val authTokenStore: AuthTokenStore,
@@ -28,7 +30,7 @@ class TokenRefreshInterceptor @Inject constructor(
         }
 
         val response = chain.proceed(request)
-        if (response.code != 401 || !shouldAttemptRefresh(request)) {
+        if (!shouldRefreshForAuthFailure(response) || !shouldAttemptRefresh(request)) {
             return response
         }
 
@@ -86,14 +88,27 @@ class TokenRefreshInterceptor @Inject constructor(
             }
 
             val body = refreshResponse.body()!!
+            val newAccess = body.accessToken?.trim().orEmpty()
+            if (newAccess.isEmpty()) {
+                runBlocking(Dispatchers.IO) { sessionRepository.clearAuthAfterRefreshFailure() }
+                return chain.proceed(
+                    request.newBuilder()
+                        .removeHeader("Authorization")
+                        .header(HEADER_INFAITH_ALREADY_REFRESHED, "true")
+                        .build()
+                )
+            }
             runBlocking(Dispatchers.IO) {
                 sessionRepository.applyRefreshedTokens(
-                    accessToken = body.accessToken,
+                    accessToken = newAccess,
                     refreshToken = body.refreshToken,
                     expiresInSeconds = body.expiresIn?.toLong(),
                 )
             }
-            authTokenStore.setSession(body.accessToken, body.refreshToken.orEmpty())
+            val newRefresh = body.refreshToken?.trim().orEmpty()
+            val refreshForStore =
+                newRefresh.ifBlank { authTokenStore.peekRefreshToken().orEmpty() }
+            authTokenStore.setSession(newAccess, refreshForStore)
 
             val retry = request.newBuilder()
                 .removeHeader("Authorization")
@@ -107,6 +122,21 @@ class TokenRefreshInterceptor @Inject constructor(
         val storedRefresh = authTokenStore.peekRefreshToken()
         if (!storedRefresh.isNullOrBlank()) return storedRefresh
         return sentAccessToken
+    }
+
+    private fun shouldRefreshForAuthFailure(response: Response): Boolean {
+        return when (response.code) {
+            401 -> true
+            403 -> {
+                val snippet = runCatching {
+                    response.peekBody(8192).string()
+                }.getOrDefault("")
+                snippet.contains("not authenticated", ignoreCase = true) ||
+                    snippet.contains("could not validate credentials", ignoreCase = true) ||
+                    snippet.contains("invalid token", ignoreCase = true)
+            }
+            else -> false
+        }
     }
 
     private fun shouldAttemptRefresh(request: okhttp3.Request): Boolean {

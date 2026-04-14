@@ -22,6 +22,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonElement
 import com.infaithlife.android.data.remote.dto.BibleCollectionBodyDto
 import com.infaithlife.android.data.remote.dto.BibleCollectionResponseDto
+import com.infaithlife.android.data.remote.dto.BibleCollectionsListParser
 import com.infaithlife.android.data.remote.dto.CreateCollectionRequest
 import com.infaithlife.android.data.remote.dto.AddCollectionVerseRequest
 import com.infaithlife.android.data.remote.dto.BibleVerseTimingDto
@@ -213,6 +214,48 @@ class BibleRepositoryImpl @Inject constructor(
         require(id.isNotEmpty()) { "verse_id required" }
         bibleApi.getVerseAudio(id).toDomain()
     }
+    override suspend fun listMyCollections(): Result<List<BibleCollection>> = runCatching {
+        val accumulated = mutableListOf<BibleCollection>()
+        var page = 1
+        var totalPages = 1
+        val perPage = 100
+        while (page <= totalPages && page <= 500) {
+            val http = bibleApi.listCollections(page = page, perPage = perPage)
+            if (!http.isSuccessful) {
+                error(
+                    http.errorBody()?.string()?.takeIf { it.isNotBlank() }
+                        ?: "Collections list HTTP ${http.code()}",
+                )
+            }
+            val raw = http.body()?.string().orEmpty()
+            val parsed = BibleCollectionsListParser.parse(gson, raw)
+            val chunk = parsed.items.mapNotNull { s ->
+                val id = s.id?.trim().orEmpty()
+                if (id.isEmpty()) return@mapNotNull null
+                BibleCollection(
+                    id = id,
+                    name = s.name?.trim().orEmpty().ifBlank { "Collection" },
+                    description = "",
+                    verseCount = 0,
+                    createdAt = "",
+                    updatedAt = "",
+                    verses = emptyList(),
+                )
+            }
+            accumulated += chunk
+            totalPages = parsed.totalPages
+            val done = when {
+                chunk.isEmpty() -> true
+                page >= totalPages -> true
+                totalPages == 1 && chunk.size < perPage -> true
+                else -> false
+            }
+            if (done) break
+            page++
+        }
+        accumulated.distinctBy { it.id }
+    }
+
     override suspend fun createCollection(
         name: String,
         description: String,

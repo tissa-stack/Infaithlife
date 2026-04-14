@@ -8,6 +8,8 @@ import com.infaithlife.android.data.remote.dto.BibleLanguageDto
 import com.infaithlife.android.data.remote.dto.BibleVersionDto
 import com.infaithlife.android.data.remote.dto.BibleVerseAudioDto
 import com.infaithlife.android.data.remote.dto.BibleCollectionResponseDto
+import okhttp3.ResponseBody
+import retrofit2.Response
 import com.infaithlife.android.data.remote.dto.CreateCollectionRequest
 import com.infaithlife.android.data.remote.dto.AddCollectionVerseRequest
 import com.infaithlife.android.data.remote.dto.LogoutResponse
@@ -91,6 +93,12 @@ interface BibleApiService {
     suspend fun createCollection(
         @Body body: CreateCollectionRequest,
     ): BibleCollectionResponseDto
+
+    @GET("api/v1/bible/collections")
+    suspend fun listCollections(
+        @Query("page") page: Int,
+        @Query("per_page") perPage: Int,
+    ): Response<ResponseBody>
 
     @GET("api/v1/bible/collections/{collection_id}")
     suspend fun getCollectionDetail(

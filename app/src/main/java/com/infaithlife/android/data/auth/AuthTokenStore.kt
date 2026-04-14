@@ -16,7 +16,7 @@ class AuthTokenStore @Inject constructor() {
     @Volatile
     private var refreshToken: String? = null
 
-    fun setSession(accessToken: String, refreshToken: String) {
+    fun setSession(accessToken: String?, refreshToken: String?) {
         this.accessToken = accessToken
         this.refreshToken = refreshToken
     }

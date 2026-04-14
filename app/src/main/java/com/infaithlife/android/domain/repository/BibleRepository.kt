@@ -58,6 +58,9 @@ interface BibleRepository {
         description: String = "",
     ): Result<BibleCollection>
 
+    /** All verse collections for the current user (re-sync after login; local IDs alone are cleared on logout). */
+    suspend fun listMyCollections(): Result<List<BibleCollection>>
+
     suspend fun getCollectionDetail(collectionId: String): Result<BibleCollection>
 
     suspend fun addVerseToCollection(

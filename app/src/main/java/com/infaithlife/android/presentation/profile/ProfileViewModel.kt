@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -52,6 +54,7 @@ class ProfileViewModel @Inject constructor(
                 sessionRepository.observeUserProfile(),
                 sessionRepository.observeIsGuest(),
             ) { profile, guest -> profile to guest }
+                .distinctUntilChanged()
                 .collect { (profile, guest) ->
                     _uiState.update {
                         it.copy(
@@ -60,6 +63,7 @@ class ProfileViewModel @Inject constructor(
                             profileLoading = false,
                         )
                     }
+                    syncVerseCollectionIdsFromServer()
                 }
         }
         viewModelScope.launch {
@@ -83,6 +87,19 @@ class ProfileViewModel @Inject constructor(
             }
         }
         refreshSavedVersesPreview()
+    }
+
+    /**
+     * Logout clears DataStore including locally remembered collection UUIDs. Reload id list from
+     * the API so save / saved-verses UIs match server state (avoids "already exists" with empty UI).
+     * Also runs when the session/profile updates (e.g. OAuth from the main graph).
+     */
+    private suspend fun syncVerseCollectionIdsFromServer() {
+        bibleRepository.listMyCollections().onSuccess { collections ->
+            val serverIds = collections.map { it.id }.toSet()
+            val existing = verseCollectionsLocalStore.collectionIds.first()
+            verseCollectionsLocalStore.replaceCollectionIds(serverIds.union(existing.toSet()))
+        }
     }
 
     fun confirmLogout() {

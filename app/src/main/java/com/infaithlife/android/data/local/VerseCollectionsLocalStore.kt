@@ -42,6 +42,21 @@ class VerseCollectionsLocalStore @Inject constructor(
         }
     }
 
+    /**
+     * Replaces the stored id set (e.g. after fetching the full list from the API).
+     * Empty [ids] clears the key.
+     */
+    suspend fun replaceCollectionIds(ids: Collection<String>) {
+        dataStore.edit { p ->
+            val distinct = ids.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            if (distinct.isEmpty()) {
+                p.remove(KEY_IDS)
+            } else {
+                p[KEY_IDS] = distinct.joinToString(",")
+            }
+        }
+    }
+
     suspend fun removeCollectionId(id: String) {
         val trimmed = id.trim()
         if (trimmed.isEmpty()) return

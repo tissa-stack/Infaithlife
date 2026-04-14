@@ -40,7 +40,7 @@ interface SessionRepository {
      * uses [refreshToken] when server returns one, otherwise clears stored refresh.
      */
     suspend fun applyRefreshedTokens(
-        accessToken: String,
+        accessToken: String?,
         refreshToken: String?,
         expiresInSeconds: Long? = null,
     )

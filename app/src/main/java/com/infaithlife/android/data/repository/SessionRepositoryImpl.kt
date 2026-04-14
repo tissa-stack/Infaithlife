@@ -108,13 +108,11 @@ class SessionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun markInterestsCompleted() {
-        dataStore.edit { p ->
-            p[KEY_INTERESTS_COMPLETED] = true
-        }
+        dataStore.edit { it[KEY_INTERESTS_COMPLETED] = true }
     }
 
     override suspend fun applyRefreshedTokens(
-        accessToken: String,
+        accessToken: String?,
         refreshToken: String?,
         expiresInSeconds: Long?,
     ) {
@@ -122,8 +120,11 @@ class SessionRepositoryImpl @Inject constructor(
         val isGuest = prefs[KEY_GUEST] == true
         val existingRefresh = prefs[KEY_REFRESH].orEmpty()
         val resolvedRefresh = refreshToken?.takeIf { it.isNotBlank() } ?: existingRefresh
+        val resolvedAccess = accessToken?.takeIf { it.isNotBlank() } ?: prefs[KEY_ACCESS].orEmpty()
         dataStore.edit { p ->
-            p[KEY_ACCESS] = accessToken
+            if (resolvedAccess.isNotEmpty()) {
+                p[KEY_ACCESS] = resolvedAccess
+            }
             if (isGuest) {
                 if (resolvedRefresh.isBlank()) {
                     p.remove(KEY_REFRESH)
@@ -139,7 +140,10 @@ class SessionRepositoryImpl @Inject constructor(
                 }
             }
         }
-        authTokenStore.setSession(accessToken, resolvedRefresh)
+        authTokenStore.setSession(
+            resolvedAccess.takeIf { it.isNotEmpty() },
+            resolvedRefresh,
+        )
     }
 
     override suspend fun clearAuthAfterRefreshFailure() {
@@ -165,16 +169,17 @@ class SessionRepositoryImpl @Inject constructor(
         remove(KEY_USER_PHOTO_URL)
     }
 
-    private companion object {
-        val KEY_ACCESS = stringPreferencesKey("access_token")
-        val KEY_REFRESH = stringPreferencesKey("refresh_token")
-        val KEY_INTERESTS_COMPLETED = booleanPreferencesKey("interests_completed")
-        val KEY_GUEST = booleanPreferencesKey("guest_session")
-        val KEY_GUEST_EXPIRES_AT = longPreferencesKey("guest_expires_in_seconds")
-        val KEY_USER_DISPLAY_NAME = stringPreferencesKey("user_display_name")
-        val KEY_USER_GIVEN_NAME = stringPreferencesKey("user_given_name")
-        val KEY_USER_FAMILY_NAME = stringPreferencesKey("user_family_name")
-        val KEY_USER_EMAIL = stringPreferencesKey("user_email")
-        val KEY_USER_PHOTO_URL = stringPreferencesKey("user_photo_url")
+    companion object {
+        private val KEY_ACCESS = stringPreferencesKey("access_token")
+        private val KEY_REFRESH = stringPreferencesKey("refresh_token")
+        private val KEY_GUEST = booleanPreferencesKey("is_guest")
+        private val KEY_GUEST_EXPIRES_AT = longPreferencesKey("guest_expires_at")
+        private val KEY_INTERESTS_COMPLETED = booleanPreferencesKey("interests_completed")
+
+        private val KEY_USER_DISPLAY_NAME = stringPreferencesKey("user_display_name")
+        private val KEY_USER_GIVEN_NAME = stringPreferencesKey("user_given_name")
+        private val KEY_USER_FAMILY_NAME = stringPreferencesKey("user_family_name")
+        private val KEY_USER_EMAIL = stringPreferencesKey("user_email")
+        private val KEY_USER_PHOTO_URL = stringPreferencesKey("user_photo_url")
     }
 }
