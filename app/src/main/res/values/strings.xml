@@ -151,6 +151,8 @@
     <string name="profile_saved_verses_filter_content_description">Filter verses</string>
     <string name="profile_saved_verses_add">Add</string>
     <string name="profile_saved_verses_selected_count">%d Selected</string>
+    <string name="profile_saved_verses_loading">Loading saved verses...</string>
+    <string name="profile_saved_verses_empty">No saved verses</string>
     <string name="profile_saved_filter_title">Filters</string>
     <string name="profile_saved_filter_reset">Reset</string>
     <string name="profile_saved_filter_select_language">Select language</string>

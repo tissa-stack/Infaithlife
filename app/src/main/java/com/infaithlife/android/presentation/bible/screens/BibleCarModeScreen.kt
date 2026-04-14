@@ -417,9 +417,9 @@ private fun BibleCarModeScreenPreviewDark() {
             bookTitle = "Job",
             chapter = 1,
             verses = listOf(
-                VerseUi(1, "There was a man in the land of Uz, whose name was Job."),
-                VerseUi(2, "And there were born unto him seven sons and three daughters."),
-                VerseUi(3, "And the Lord said unto Satan, Whence comest thou?")
+                VerseUi(id = "verse-1", number = 1, text = "There was a man in the land of Uz, whose name was Job."),
+                VerseUi(id = "verse-2", number = 2, text = "And there were born unto him seven sons and three daughters."),
+                VerseUi(id = "verse-3", number = 3, text = "And the Lord said unto Satan, Whence comest thou?")
             ),
             activeVerseIndex = 0,
             isPlaying = true,

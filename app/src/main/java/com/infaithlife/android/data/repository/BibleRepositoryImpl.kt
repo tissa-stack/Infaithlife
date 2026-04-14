@@ -8,12 +8,19 @@ import com.infaithlife.android.data.models.BibleChapterDetail
 import com.infaithlife.android.data.models.BibleVerseLine
 import com.infaithlife.android.data.models.BibleLanguage
 import com.infaithlife.android.data.models.BibleVerseTiming
+import com.infaithlife.android.data.models.BibleVerseAudio
+import com.infaithlife.android.data.models.SavedVerse
+import com.infaithlife.android.data.models.SavedVersesPage
 import com.infaithlife.android.data.remote.api.BibleApiService
 import com.infaithlife.android.data.remote.dto.BibleBookDto
 import com.infaithlife.android.data.remote.dto.BibleChapterAudioDto
 import com.infaithlife.android.data.remote.dto.BibleChapterDetailDto
+import com.infaithlife.android.data.remote.dto.BibleVerseAudioDto
 import com.infaithlife.android.data.remote.dto.BibleVerseDto
 import com.infaithlife.android.data.remote.dto.BibleVerseTimingDto
+import com.infaithlife.android.data.remote.dto.SaveVerseRequest
+import com.infaithlife.android.data.remote.dto.SavedVerseItemDto
+import com.infaithlife.android.data.remote.dto.SavedVersesResponseDto
 import com.infaithlife.android.domain.repository.BibleRepository
 import java.util.Locale
 import javax.inject.Inject
@@ -147,6 +154,57 @@ class BibleRepositoryImpl @Inject constructor(
             version = version,
         ).toDomain()
     }
+
+    override suspend fun saveVerse(
+        verseId: String,
+        note: String,
+    ): Result<Unit> = runCatching {
+        val id = verseId.trim()
+        require(id.isNotEmpty()) { "verse_id required" }
+        bibleApi.saveVerse(
+            verseId = id,
+            body = SaveVerseRequest(note = note),
+        )
+        Unit
+    }
+
+    override suspend fun listSavedVerses(
+        page: Int,
+        perPage: Int,
+        search: String?,
+        languageCode: String?,
+        versionCode: String?,
+        bookNumber: Int?,
+        chapterNumber: Int?,
+        sort: String,
+    ): Result<SavedVersesPage> = runCatching {
+        require(page > 0) { "page must be positive" }
+        require(perPage in 1..100) { "per_page must be between 1 and 100" }
+        val response = bibleApi.listSavedVerses(
+            page = page,
+            perPage = perPage,
+            search = search?.trim()?.ifBlank { null },
+            languageCode = languageCode?.trim()?.ifBlank { null },
+            versionCode = versionCode?.trim()?.ifBlank { null },
+            bookNumber = bookNumber,
+            chapterNumber = chapterNumber,
+            sort = sort,
+        )
+        response.toDomainPage()
+    }
+
+    override suspend fun unsaveVerse(verseId: String): Result<Unit> = runCatching {
+        val id = verseId.trim()
+        require(id.isNotEmpty()) { "verse_id required" }
+        bibleApi.unsaveVerse(id)
+        Unit
+    }
+
+    override suspend fun getVerseAudio(verseId: String): Result<BibleVerseAudio> = runCatching {
+        val id = verseId.trim()
+        require(id.isNotEmpty()) { "verse_id required" }
+        bibleApi.getVerseAudio(id).toDomain()
+    }
 }
 
 private fun BibleChapterDetailDto.toDomain(): BibleChapterDetail {
@@ -181,6 +239,12 @@ private fun BibleVerseTimingDto.toDomain(): BibleVerseTiming =
         endMs = endMs,
     )
 
+private fun BibleVerseAudioDto.toDomain(): BibleVerseAudio =
+    BibleVerseAudio(
+        audioUrl = resolvedUrl(),
+        durationMs = resolvedDurationMs(),
+    )
+
 private fun BibleVerseDto.toDomain(): BibleVerseLine =
     BibleVerseLine(
         id = id,
@@ -189,6 +253,40 @@ private fun BibleVerseDto.toDomain(): BibleVerseLine =
         audioUrl = audioUrl?.takeIf { it.isNotBlank() },
         audioStatus = audioStatus?.takeIf { it.isNotBlank() },
     )
+
+private fun SavedVersesResponseDto.toDomainPage(): SavedVersesPage {
+    if (success == false) {
+        error(message?.takeIf { it.isNotBlank() } ?: "Saved verses request failed")
+    }
+    val metaDto = meta
+    return SavedVersesPage(
+        page = metaDto?.page ?: 1,
+        perPage = metaDto?.perPage ?: 20,
+        total = metaDto?.total ?: 0,
+        totalPages = metaDto?.totalPages ?: 1,
+        items = data.orEmpty().map { it.toDomain() },
+    )
+}
+
+private fun SavedVerseItemDto.toDomain(): SavedVerse {
+    val detail = verse
+    return SavedVerse(
+        id = id,
+        verseId = verseId,
+        note = note.orEmpty(),
+        createdAt = createdAt.orEmpty(),
+        verseNumber = detail.verseNumber,
+        text = detail.text,
+        bookName = detail.bookName,
+        bookNumber = detail.bookNumber,
+        chapterNumber = detail.chapterNumber,
+        verseReference = detail.verseReference,
+        versionCode = detail.versionCode.orEmpty(),
+        versionName = detail.versionName.orEmpty(),
+        languageCode = detail.languageCode.orEmpty(),
+        languageName = detail.languageName.orEmpty(),
+    )
+}
 
 private fun BibleBookDto.toBibleBook(): BibleBook {
     val old = testament.toBooleanOldTestamentStrict()

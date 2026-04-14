@@ -41,12 +41,12 @@ import com.infaithlife.android.presentation.bible.modal.BibleBottomSheetDragHand
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 
 data class SavedVersesFilters(
-    val language: String? = null,
-    val bible: String? = null,
-    val chapter: String? = null
+    val languageCode: String? = null,
+    val versionCode: String? = null,
+    val chapterNumber: Int? = null,
 ) {
     val hasAnySelection: Boolean
-        get() = language != null || bible != null || chapter != null
+        get() = languageCode != null || versionCode != null || chapterNumber != null
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -86,11 +86,11 @@ private fun SavedVersesFilterSheetContent(
     val onSurface = MaterialTheme.colorScheme.onSurface
     val fieldBg = if (isDark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
 
-    var language by remember(currentFilters.language) { mutableStateOf(currentFilters.language) }
-    var bible by remember(currentFilters.bible) { mutableStateOf(currentFilters.bible) }
-    var chapter by remember(currentFilters.chapter) { mutableStateOf(currentFilters.chapter) }
+    var language by remember(currentFilters.languageCode) { mutableStateOf(currentFilters.languageCode) }
+    var bible by remember(currentFilters.versionCode) { mutableStateOf(currentFilters.versionCode) }
+    var chapter by remember(currentFilters.chapterNumber) { mutableStateOf(currentFilters.chapterNumber?.toString()) }
 
-    val languageOptions = remember { listOf("English", "Tamil", "Hindi") }
+    val languageOptions = remember { listOf("en", "ta", "hi") }
     val bibleOptions = remember { listOf("KJV", "NIV", "ESV") }
     val chapterOptions = remember { (1..10).map { it.toString() } }
 
@@ -159,7 +159,13 @@ private fun SavedVersesFilterSheetContent(
         Spacer(modifier = Modifier.height(18.dp))
         Button(
             onClick = {
-                onApply(SavedVersesFilters(language = language, bible = bible, chapter = chapter))
+                onApply(
+                    SavedVersesFilters(
+                        languageCode = language,
+                        versionCode = bible,
+                        chapterNumber = chapter?.toIntOrNull(),
+                    )
+                )
                 onDismiss()
             },
             modifier = Modifier

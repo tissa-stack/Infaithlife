@@ -36,7 +36,9 @@ class TokenRefreshInterceptor @Inject constructor(
             ?.removePrefix("Bearer")
             ?.trim()
             .orEmpty()
-        val canRefresh = sentBearer.isNotBlank() ||
+        val currentAccess = authTokenStore.peekToken().orEmpty()
+        val effectiveSentBearer = sentBearer.ifBlank { currentAccess }
+        val canRefresh = effectiveSentBearer.isNotBlank() ||
             !authTokenStore.peekRefreshToken().isNullOrBlank()
         if (!canRefresh) {
             return response
@@ -45,9 +47,9 @@ class TokenRefreshInterceptor @Inject constructor(
         response.close()
 
         synchronized(refreshLock) {
-            val currentAccess = authTokenStore.peekToken().orEmpty()
+            val latestAccess = authTokenStore.peekToken().orEmpty()
 
-            if (currentAccess.isNotBlank() && currentAccess != sentBearer) {
+            if (latestAccess.isNotBlank() && effectiveSentBearer.isNotBlank() && latestAccess != effectiveSentBearer) {
                 val retry = request.newBuilder()
                     .removeHeader("Authorization")
                     .header(HEADER_INFAITH_ALREADY_REFRESHED, "true")
@@ -55,7 +57,7 @@ class TokenRefreshInterceptor @Inject constructor(
                 return chain.proceed(retry)
             }
 
-            val refreshBody = refreshCredential(sentBearer)
+            val refreshBody = refreshCredential(effectiveSentBearer)
             if (refreshBody.isBlank()) {
                 runBlocking(Dispatchers.IO) { sessionRepository.clearAuthAfterRefreshFailure() }
                 return chain.proceed(

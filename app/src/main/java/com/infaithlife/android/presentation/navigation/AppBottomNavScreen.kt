@@ -50,7 +50,6 @@ import com.infaithlife.android.presentation.home.HomeScreen
 import com.infaithlife.android.presentation.home.HomeViewModel
 import com.infaithlife.android.presentation.profile.AboutScreen
 import com.infaithlife.android.presentation.profile.AllSavedVersesScreen
-import com.infaithlife.android.presentation.profile.DefaultSavedVersesEntries
 import com.infaithlife.android.presentation.profile.ChangeVoiceScreen
 import com.infaithlife.android.presentation.profile.EditProfileScreen
 import com.infaithlife.android.presentation.profile.HelpSupportScreen
@@ -111,6 +110,7 @@ fun AppBottomNavScreen(
     modifier: Modifier = Modifier,
 ) {
     val profileUi by profileViewModel.uiState.collectAsStateWithLifecycle()
+    val savedVersePlayback by profileViewModel.savedVersePlayback.collectAsStateWithLifecycle()
     val isGuest by shellViewModel.isGuest.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     var selectedTab by remember { mutableStateOf(BottomTab.Home) }
@@ -329,9 +329,16 @@ fun AppBottomNavScreen(
                     }
                 )
                 selectedTab == BottomTab.Collection -> CalendarScreen()
-                selectedTab == BottomTab.Profile && showSavedVerses && showAllSavedVerses -> AllSavedVersesScreen(
-                    verses = DefaultSavedVersesEntries,
+                               selectedTab == BottomTab.Profile && showSavedVerses && showAllSavedVerses -> AllSavedVersesScreen(
+                    verses = profileUi.allSavedVerses,
                     collections = bibleCollections,
+                    loading = profileUi.allSavedVersesLoading,
+                    mutating = profileUi.savedVersesMutating,
+                    error = profileUi.savedVersesError,
+                    searchQuery = profileUi.savedVersesSearchQuery,
+                    appliedFilters = profileUi.savedVersesFilters,
+                    savedVerseAudio = profileUi.savedVerseAudio,
+                    savedVersePlayback = savedVersePlayback,
                     onBack = { showAllSavedVerses = false },
                     onCreateCollectionFromToolbar = { },
                     createCollectionNamed = { name ->
@@ -340,14 +347,32 @@ fun AppBottomNavScreen(
                         nextBibleCollectionId += 1
                         id
                     },
-                    onFilterClick = { }
+                    onFilterClick = { },
+                    onSearchQueryChange = { profileViewModel.setSavedVersesSearchQuery(it) },
+                    onFiltersApplied = { profileViewModel.applySavedVersesFilters(it) },
+                    onUnsaveVerse = { profileViewModel.unsaveVerse(it) },
+                    onEnsureVerseAudio = { profileViewModel.ensureVerseAudioLoaded(it) },
+                    onToggleVersePlayback = { profileViewModel.toggleSavedVersePlayback(it) },
                 )
                 selectedTab == BottomTab.Profile && showSavedVerses -> SavedVersesScreen(
+                    latestVerse = profileUi.latestSavedVerse,
+                    totalSavedVersesCount = profileUi.savedVersesTotalCount,
+                    loadingLatestVerse = profileUi.savedVersesPreviewLoading,
+                    mutatingSavedVerse = profileUi.savedVersesMutating,
+                    loadError = profileUi.savedVersesError,
+                    savedVerseAudio = profileUi.savedVerseAudio,
+                    savedVersePlayback = savedVersePlayback,
                     onBack = {
                         showSavedVerses = false
                         showAllSavedVerses = false
                     },
-                    onViewAllVerses = { showAllSavedVerses = true }
+                    onViewAllVerses = {
+                        profileViewModel.loadAllSavedVerses()
+                        showAllSavedVerses = true
+                    },
+                    onUnsaveVerse = { profileViewModel.unsaveVerse(it) },
+                    onEnsureVerseAudio = { profileViewModel.ensureVerseAudioLoaded(it) },
+                    onToggleVersePlayback = { profileViewModel.toggleSavedVersePlayback(it) },
                 )
                 selectedTab == BottomTab.Profile && showAbout -> AboutScreen(
                     onBack = { showAbout = false }
@@ -428,6 +453,7 @@ fun AppBottomNavScreen(
                             showSavedVerses = false
                             showAllSavedVerses = false
                         } else if (option == ProfileMenuOption.SavedVerses) {
+                            profileViewModel.refreshSavedVersesPreview()
                             showSavedVerses = true
                             showAllSavedVerses = false
                             showEditProfile = false

@@ -6,6 +6,8 @@ import com.infaithlife.android.data.models.BibleChapter
 import com.infaithlife.android.data.models.BibleChapterAudio
 import com.infaithlife.android.data.models.BibleChapterDetail
 import com.infaithlife.android.data.models.BibleLanguage
+import com.infaithlife.android.data.models.BibleVerseAudio
+import com.infaithlife.android.data.models.SavedVersesPage
 
 interface BibleRepository {
 
@@ -30,4 +32,24 @@ interface BibleRepository {
         chapterNumber: Int,
         versionCode: String,
     ): Result<BibleChapterAudio>
+
+    suspend fun saveVerse(
+        verseId: String,
+        note: String = "",
+    ): Result<Unit>
+
+    suspend fun listSavedVerses(
+        page: Int = 1,
+        perPage: Int = 20,
+        search: String? = null,
+        languageCode: String? = null,
+        versionCode: String? = null,
+        bookNumber: Int? = null,
+        chapterNumber: Int? = null,
+        sort: String = "newest",
+    ): Result<SavedVersesPage>
+
+    suspend fun unsaveVerse(verseId: String): Result<Unit>
+
+    suspend fun getVerseAudio(verseId: String): Result<BibleVerseAudio>
 }

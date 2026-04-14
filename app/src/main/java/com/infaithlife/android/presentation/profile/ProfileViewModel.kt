@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.R
 import com.infaithlife.android.domain.model.GoogleProfileSnapshot
 import com.infaithlife.android.domain.repository.AuthRepository
+import com.infaithlife.android.domain.repository.BibleRepository
 import com.infaithlife.android.domain.repository.SessionRepository
+import com.infaithlife.android.presentation.bible.audio.BibleAudioPlayer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.Channel
@@ -22,6 +24,7 @@ import javax.inject.Inject
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val authRepository: AuthRepository,
+    private val bibleRepository: BibleRepository,
     private val sessionRepository: SessionRepository,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
@@ -31,6 +34,12 @@ class ProfileViewModel @Inject constructor(
 
     private val _events = Channel<ProfileEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
+
+    private val audioPlayer = BibleAudioPlayer(appContext, viewModelScope)
+    private val audioFetchInFlight = mutableSetOf<String>()
+    private val _activeSavedVerseId = MutableStateFlow<String?>(null)
+    private val _savedVersePlayback = MutableStateFlow(SavedVersePlaybackUi())
+    val savedVersePlayback: StateFlow<SavedVersePlaybackUi> = _savedVersePlayback.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -48,6 +57,22 @@ class ProfileViewModel @Inject constructor(
                     }
                 }
         }
+        viewModelScope.launch {
+            combine(
+                audioPlayer.positionMs,
+                audioPlayer.durationMs,
+                audioPlayer.isPlaying,
+                _activeSavedVerseId,
+            ) { pos, dur, playing, verseId ->
+                SavedVersePlaybackUi(
+                    activeVerseId = verseId,
+                    positionMs = pos,
+                    durationMs = dur,
+                    isPlaying = playing,
+                )
+            }.collect { _savedVersePlayback.value = it }
+        }
+        refreshSavedVersesPreview()
     }
 
     fun confirmLogout() {
@@ -70,6 +95,200 @@ class ProfileViewModel @Inject constructor(
     fun consumeLogoutError() {
         _uiState.update { it.copy(logoutError = null) }
     }
+
+    fun refreshSavedVersesPreview() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(savedVersesPreviewLoading = true, savedVersesError = null) }
+            bibleRepository.listSavedVerses(page = 1, perPage = 1, sort = "newest")
+                .onSuccess { page ->
+                    _uiState.update {
+                        it.copy(
+                            latestSavedVerse = page.items.firstOrNull()?.toListEntry(),
+                            savedVersesTotalCount = page.total.coerceAtLeast(0),
+                            savedVersesPreviewLoading = false,
+                            savedVersesError = null,
+                        )
+                    }
+                }
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(
+                            savedVersesPreviewLoading = false,
+                            savedVersesError = e.localizedMessage?.takeIf { msg -> msg.isNotBlank() }
+                                ?: appContext.getString(R.string.bible_verses_load_error),
+                        )
+                    }
+                }
+        }
+    }
+
+    fun loadAllSavedVerses() {
+        val current = _uiState.value
+        loadSavedVersesWithFilters(
+            search = current.savedVersesSearchQuery,
+            filters = current.savedVersesFilters,
+        )
+    }
+
+    fun setSavedVersesSearchQuery(query: String) {
+        _uiState.update { it.copy(savedVersesSearchQuery = query) }
+        loadSavedVersesWithFilters(
+            search = query,
+            filters = _uiState.value.savedVersesFilters,
+        )
+    }
+
+    fun applySavedVersesFilters(filters: SavedVersesFilters) {
+        _uiState.update { it.copy(savedVersesFilters = filters) }
+        loadSavedVersesWithFilters(
+            search = _uiState.value.savedVersesSearchQuery,
+            filters = filters,
+        )
+    }
+
+    fun ensureVerseAudioLoaded(verseId: String) {
+        if (verseId.isBlank()) return
+        val snap = _uiState.value.savedVerseAudio[verseId]
+        if (snap?.loading == true) return
+        if (snap != null && !snap.loading) return
+        if (!audioFetchInFlight.add(verseId)) return
+        viewModelScope.launch {
+            try {
+                _uiState.update { s ->
+                    val prev = s.savedVerseAudio[verseId] ?: SavedVerseAudioUiState()
+                    s.copy(savedVerseAudio = s.savedVerseAudio + (verseId to prev.copy(loading = true)))
+                }
+                bibleRepository.getVerseAudio(verseId).fold(
+                    onSuccess = { audio ->
+                        val url = audio.audioUrl?.takeIf { it.isNotBlank() }
+                        _uiState.update { s ->
+                            s.copy(
+                                savedVerseAudio = s.savedVerseAudio + (
+                                    verseId to SavedVerseAudioUiState(
+                                        url = url,
+                                        durationMs = audio.durationMs,
+                                        loading = false,
+                                    )
+                                ),
+                            )
+                        }
+                    },
+                    onFailure = {
+                        _uiState.update { s ->
+                            s.copy(
+                                savedVerseAudio = s.savedVerseAudio + (
+                                    verseId to SavedVerseAudioUiState(
+                                        url = null,
+                                        durationMs = 0L,
+                                        loading = false,
+                                    )
+                                ),
+                            )
+                        }
+                    },
+                )
+            } finally {
+                audioFetchInFlight.remove(verseId)
+            }
+        }
+    }
+
+    fun toggleSavedVersePlayback(verseId: String) {
+        val audio = _uiState.value.savedVerseAudio[verseId] ?: return
+        val url = audio.url ?: return
+        if (_activeSavedVerseId.value == verseId) {
+            audioPlayer.togglePlayPause()
+        } else {
+            _activeSavedVerseId.value = verseId
+            audioPlayer.prepare(url, audio.durationMs)
+        }
+    }
+
+    fun unsaveVerse(verseId: String) {
+        viewModelScope.launch {
+            if (verseId.isBlank()) return@launch
+            if (_activeSavedVerseId.value == verseId) {
+                audioPlayer.stop()
+                _activeSavedVerseId.value = null
+            }
+            val before = _uiState.value
+            val updatedList = before.allSavedVerses.filterNot { it.verseId == verseId }
+            _uiState.update {
+                it.copy(
+                    savedVersesMutating = true,
+                    savedVerseAudio = it.savedVerseAudio - verseId,
+                    allSavedVerses = updatedList,
+                    latestSavedVerse = if (it.latestSavedVerse?.verseId == verseId) {
+                        updatedList.firstOrNull()
+                    } else {
+                        it.latestSavedVerse
+                    },
+                    savedVersesTotalCount = (it.savedVersesTotalCount - 1).coerceAtLeast(0),
+                )
+            }
+            val result = bibleRepository.unsaveVerse(verseId)
+            if (result.isFailure) {
+                _uiState.update {
+                    it.copy(
+                        savedVersesMutating = false,
+                        savedVersesError = result.exceptionOrNull()?.localizedMessage?.takeIf { msg -> msg.isNotBlank() }
+                            ?: appContext.getString(R.string.profile_logout_failed),
+                    )
+                }
+                loadAllSavedVerses()
+                refreshSavedVersesPreview()
+            } else {
+                _uiState.update { it.copy(savedVersesMutating = false) }
+                refreshSavedVersesPreview()
+            }
+        }
+    }
+
+    private fun loadSavedVersesWithFilters(search: String, filters: SavedVersesFilters) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(allSavedVersesLoading = true, savedVersesError = null) }
+            val collected = mutableListOf<SavedVerseListEntry>()
+            var pageNumber = 1
+            var totalPages = 1
+            while (pageNumber <= totalPages) {
+                val result = bibleRepository.listSavedVerses(
+                    page = pageNumber,
+                    perPage = 100,
+                    search = search.trim().ifBlank { null },
+                    languageCode = filters.languageCode,
+                    versionCode = filters.versionCode,
+                    chapterNumber = filters.chapterNumber,
+                    sort = "newest",
+                )
+                if (result.isFailure) {
+                    _uiState.update {
+                        it.copy(
+                            allSavedVersesLoading = false,
+                            savedVersesError = result.exceptionOrNull()?.localizedMessage?.takeIf { msg -> msg.isNotBlank() }
+                                ?: appContext.getString(R.string.bible_verses_load_error),
+                        )
+                    }
+                    return@launch
+                }
+                val page = result.getOrThrow()
+                totalPages = page.totalPages.coerceAtLeast(1)
+                collected += page.items.map { it.toListEntry() }
+                pageNumber++
+            }
+            _uiState.update {
+                it.copy(
+                    allSavedVerses = collected,
+                    allSavedVersesLoading = false,
+                    savedVersesError = null,
+                )
+            }
+        }
+    }
+
+    override fun onCleared() {
+        audioPlayer.release()
+        super.onCleared()
+    }
 }
 
 data class ProfileUiState(
@@ -79,8 +298,44 @@ data class ProfileUiState(
     val isGuest: Boolean = false,
     /** True until first user profile + guest flags are read from DataStore. */
     val profileLoading: Boolean = true,
+    val latestSavedVerse: SavedVerseListEntry? = null,
+    val allSavedVerses: List<SavedVerseListEntry> = emptyList(),
+    val savedVersesPreviewLoading: Boolean = false,
+    val allSavedVersesLoading: Boolean = false,
+    val savedVersesError: String? = null,
+    val savedVersesSearchQuery: String = "",
+    val savedVersesFilters: SavedVersesFilters = SavedVersesFilters(),
+    val savedVersesTotalCount: Int = 0,
+    val savedVersesMutating: Boolean = false,
+    val savedVerseAudio: Map<String, SavedVerseAudioUiState> = emptyMap(),
 )
 
 sealed interface ProfileEvent {
     data object SignedOut : ProfileEvent
 }
+
+data class SavedVerseAudioUiState(
+    val url: String? = null,
+    val durationMs: Long = 0L,
+    val loading: Boolean = false,
+)
+
+data class SavedVersePlaybackUi(
+    val activeVerseId: String? = null,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val isPlaying: Boolean = false,
+)
+
+private fun com.infaithlife.android.data.models.SavedVerse.toListEntry(): SavedVerseListEntry =
+    SavedVerseListEntry(
+        id = id,
+        verseId = verseId,
+        title = bookName,
+        reference = verseReference,
+        body = text,
+        languageCode = languageCode,
+        versionCode = versionCode,
+        bookNumber = bookNumber,
+        chapterNumber = chapterNumber,
+    )

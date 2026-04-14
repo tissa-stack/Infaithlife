@@ -63,6 +63,7 @@ import com.infaithlife.android.presentation.bible.components.VerseOverviewBody
 import com.infaithlife.android.presentation.bible.components.VerseUi
 import com.infaithlife.android.presentation.bible.modal.BibleCollectionItem
 import com.infaithlife.android.presentation.bible.modal.BibleListenPlayerBottomSheet
+import com.infaithlife.android.presentation.bible.modal.BibleSaveToCollectionBottomSheet
 import com.infaithlife.android.presentation.bible.modal.BibleTimerOption
 import com.infaithlife.android.presentation.bible.modal.BibleVerseActionsBottomSheet
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
@@ -195,7 +196,7 @@ fun BibleScreen(
             emptyList()
         } else {
             booksState.chapterContentDetail!!.verses
-                .map { VerseUi(number = it.number, text = it.text) }
+                .map { VerseUi(id = it.id, number = it.number, text = it.text) }
                 .sortedBy { it.number }
         }
     }
@@ -328,6 +329,13 @@ fun BibleScreen(
     val saveTargetText = saveTargetVerse?.text.orEmpty()
     val saveTargetReference =
         "${verseBookTitle.ifBlank { selectedBook?.title ?: "" }} ${selectedChapter ?: 1}:${saveTargetVerse?.number ?: 1}"
+
+    fun saveVerseAndOpenBottomSheet(verse: VerseUi?) {
+        if (verse == null) return
+        saveVerseNumber = verse.number
+        bibleBooksViewModel.saveVerse(verseId = verse.id)
+        showSavePanel = true
+    }
 
     // ---- Back handling --------------------------------------------------------------
 
@@ -687,7 +695,14 @@ fun BibleScreen(
             visible = showVerseActions && uiMode == BibleUiMode.VERSE_OVERVIEW,
             isDark = isDark,
             onDismiss = { showVerseActions = false },
-            onSave = { showVerseActions = false },
+            onSave = {
+                val verse = verses.firstOrNull { it.number == selectedVerse }
+                showVerseActions = false
+                showSpeedSheet = false
+                showTimerSheet = false
+                showListenPlayer = false
+                saveVerseAndOpenBottomSheet(verse)
+            },
             onCopy = {
                 val verse = verses.firstOrNull { it.number == selectedVerse }
                 if (verse != null) {
@@ -758,10 +773,9 @@ fun BibleScreen(
                 showTimerSheet = true
             },
             onSaveClick = {
-                saveVerseNumber = activeListenVerse?.number
                 showSpeedSheet = false
                 showTimerSheet = false
-                showSavePanel = true
+                saveVerseAndOpenBottomSheet(activeListenVerse)
             },
             timerSelectedOption = bibleTimerOption,
             onTimerOptionSelected = { bibleTimerOptionName = it.name },
@@ -779,6 +793,16 @@ fun BibleScreen(
             onSeek = { fraction ->
                 bibleBooksViewModel.seekTo((fraction * listenUiDurationMs).toLong())
             },
+        )
+
+        BibleSaveToCollectionBottomSheet(
+            visible = showSavePanel && !showListenPlayer && uiMode == BibleUiMode.VERSE_OVERVIEW,
+            verseText = saveTargetText,
+            verseReference = saveTargetReference,
+            collections = bibleCollections,
+            onDismiss = { showSavePanel = false },
+            onCreateCollection = onCreateBibleCollection,
+            onSaveToCollection = { _ -> showSavePanel = false }
         )
 
         if (showCarMode && uiMode == BibleUiMode.VERSE_OVERVIEW) {
@@ -816,12 +840,11 @@ fun BibleScreen(
                         onPlayPause = { bibleBooksViewModel.togglePlayPause() },
                         onRewind30 = { bibleBooksViewModel.seekRelative(-30_000L) },
                         onSave = {
-                            saveVerseNumber = activeListenVerse?.number
                             showCarMode = false
                             showListenPlayer = true
                             showSpeedSheet = false
                             showTimerSheet = false
-                            showSavePanel = true
+                            saveVerseAndOpenBottomSheet(activeListenVerse)
                         },
                         onSeek = { fraction ->
                             bibleBooksViewModel.seekTo((fraction * listenUiDurationMs).toLong())

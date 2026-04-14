@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -33,6 +34,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,19 +57,36 @@ import com.infaithlife.android.ui.theme.InFaithTheme
 
 data class SavedVerseListEntry(
     val id: String,
+    val verseId: String,
     val title: String,
     val reference: String,
-    val body: String
+    val body: String,
+    val languageCode: String = "",
+    val versionCode: String = "",
+    val bookNumber: Int = 0,
+    val chapterNumber: Int = 0,
 )
 
 @Composable
 fun AllSavedVersesScreen(
     verses: List<SavedVerseListEntry>,
     collections: List<BibleCollectionItem>,
+    loading: Boolean = false,
+    mutating: Boolean = false,
+    error: String? = null,
+    searchQuery: String = "",
+    appliedFilters: SavedVersesFilters = SavedVersesFilters(),
+    savedVerseAudio: Map<String, SavedVerseAudioUiState> = emptyMap(),
+    savedVersePlayback: SavedVersePlaybackUi = SavedVersePlaybackUi(),
     onBack: () -> Unit = {},
     onCreateCollectionFromToolbar: () -> Unit = {},
     createCollectionNamed: (String) -> Int,
     onFilterClick: () -> Unit = {},
+    onSearchQueryChange: (String) -> Unit = {},
+    onFiltersApplied: (SavedVersesFilters) -> Unit = {},
+    onUnsaveVerse: (String) -> Unit = {},
+    onEnsureVerseAudio: (String) -> Unit = {},
+    onToggleVersePlayback: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -78,11 +97,9 @@ fun AllSavedVersesScreen(
     val fieldBg =
         if (isDark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
 
-    var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var showAddToCollectionSheet by remember { mutableStateOf(false) }
     var showFilterSheet by remember { mutableStateOf(false) }
-    var appliedFilters by remember { mutableStateOf(SavedVersesFilters()) }
 
     val previewEntry = remember(selectedIds, verses) {
         verses.firstOrNull { it.id in selectedIds }
@@ -92,35 +109,8 @@ fun AllSavedVersesScreen(
     }
     val previewRef = previewEntry?.reference.orEmpty()
 
-    val searchFiltered = if (searchQuery.isBlank()) {
-        verses
-    } else {
-        val q = searchQuery.trim().lowercase()
-        verses.filter {
-            it.title.lowercase().contains(q) ||
-                    it.reference.lowercase().contains(q) ||
-                    it.body.lowercase().contains(q)
-        }
-    }
-
-    val filtered = remember(searchFiltered, appliedFilters) {
-        searchFiltered.filter { entry ->
-            val languageOk = appliedFilters.language?.let {
-                // Verse entries do not carry language metadata yet.
-                true
-            } ?: true
-            val bibleOk = appliedFilters.bible?.let {
-                // Verse entries do not carry bible-version metadata yet.
-                true
-            } ?: true
-            val chapterOk = appliedFilters.chapter?.let { selectedChapter ->
-                entry.reference.substringAfter(":").substringBefore(" ").trim() == selectedChapter
-            } ?: true
-            languageOk && bibleOk && chapterOk
-        }
-    }
-
     val hasSelection = selectedIds.isNotEmpty()
+    val showShimmer = loading || mutating
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -207,7 +197,7 @@ fun AllSavedVersesScreen(
             ) {
                 OutlinedTextField(
                     value = searchQuery,
-                    onValueChange = { searchQuery = it },
+                    onValueChange = onSearchQueryChange,
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                     placeholder = {
@@ -273,31 +263,53 @@ fun AllSavedVersesScreen(
                         .padding(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    if (appliedFilters.language != null) {
+                    if (appliedFilters.languageCode != null) {
                         SavedVerseFilterChip(
                             label = stringResource(R.string.profile_saved_filter_chip_language),
                             isDark = isDark,
-                            onRemove = { appliedFilters = appliedFilters.copy(language = null) }
+                            onRemove = {
+                                onFiltersApplied(appliedFilters.copy(languageCode = null))
+                            }
                         )
                     }
-                    if (appliedFilters.bible != null) {
+                    if (appliedFilters.versionCode != null) {
                         SavedVerseFilterChip(
                             label = stringResource(R.string.profile_saved_filter_chip_bible),
                             isDark = isDark,
-                            onRemove = { appliedFilters = appliedFilters.copy(bible = null) }
+                            onRemove = {
+                                onFiltersApplied(appliedFilters.copy(versionCode = null))
+                            }
                         )
                     }
-                    if (appliedFilters.chapter != null) {
+                    if (appliedFilters.chapterNumber != null) {
                         SavedVerseFilterChip(
                             label = stringResource(R.string.profile_saved_filter_chip_chapter),
                             isDark = isDark,
-                            onRemove = { appliedFilters = appliedFilters.copy(chapter = null) }
+                            onRemove = {
+                                onFiltersApplied(appliedFilters.copy(chapterNumber = null))
+                            }
                         )
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
+
+            if (!showShimmer && !error.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = error,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
 
             LazyColumn(
                 modifier = Modifier
@@ -306,20 +318,44 @@ fun AllSavedVersesScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
-                itemsIndexed(
-                    filtered,
-                    key = { _, entry -> entry.id }
-                ) { _, entry ->
-                    SavedVerseItemCard(
-                        title = entry.title,
-                        reference = entry.reference,
-                        body = entry.body,
-                        selected = entry.id in selectedIds,
-                        onCardClick = {
-                            selectedIds =
-                                if (entry.id in selectedIds) selectedIds - entry.id else selectedIds + entry.id
+                if (showShimmer) {
+                    items(4) { SavedVerseListItemShimmer() }
+                } else if (verses.isEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.profile_saved_verses_empty),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
+                            color = onBackground.copy(alpha = 0.7f),
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                } else {
+                    itemsIndexed(
+                        verses,
+                        key = { _, entry -> entry.id }
+                    ) { _, entry ->
+                        val vId = entry.verseId
+                        LaunchedEffect(vId) {
+                            onEnsureVerseAudio(vId)
                         }
-                    )
+                        val audio = savedVerseAudio[vId]
+                        SavedVerseItemCard(
+                            title = entry.title,
+                            reference = entry.reference,
+                            body = entry.body,
+                            selected = entry.id in selectedIds,
+                            onCardClick = {
+                                selectedIds =
+                                    if (entry.id in selectedIds) selectedIds - entry.id else selectedIds + entry.id
+                            },
+                            audioLoading = audio?.loading == true,
+                            playEnabled = !audio?.url.isNullOrBlank(),
+                            playTimeLabel = savedVersePlayTimeLabel(vId, audio, savedVersePlayback),
+                            isPlaying = savedVersePlayback.activeVerseId == vId && savedVersePlayback.isPlaying,
+                            onPlayClick = { onToggleVersePlayback(vId) },
+                            onUnsaveClick = { onUnsaveVerse(vId) },
+                        )
+                    }
                 }
             }
         }
@@ -354,9 +390,19 @@ fun AllSavedVersesScreen(
             visible = showFilterSheet,
             currentFilters = appliedFilters,
             onDismiss = { showFilterSheet = false },
-            onApply = { appliedFilters = it }
+            onApply = onFiltersApplied
         )
     }
+}
+
+@Composable
+private fun SavedVerseListItemShimmer() {
+    ShimmerBox(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(220.dp),
+        shape = RoundedCornerShape(16.dp),
+    )
 }
 
 @Composable
@@ -411,24 +457,28 @@ private fun SavedVerseFilterChip(
 val DefaultSavedVersesEntries: List<SavedVerseListEntry> = listOf(
     SavedVerseListEntry(
         id = "saved-verse-1",
+        verseId = "verse-1",
         title = "Walking in Faith",
         reference = "Hebrews 11:1",
         body = "Now faith is confidence in what we hope for and assurance about what we do not see. Today, let us remember that our journey with God requires stepping out in faith, even when the path ahead seems unclear."
     ),
     SavedVerseListEntry(
         id = "saved-verse-2",
+        verseId = "verse-2",
         title = "Walking in Faith",
         reference = "Hebrews 11:1",
         body = "Now faith is confidence in what we hope for and assurance about what we do not see. Today, let us remember that our journey with God requires stepping out in faith, even when the path ahead seems unclear."
     ),
     SavedVerseListEntry(
         id = "saved-verse-3",
+        verseId = "verse-3",
         title = "Walking in Faith",
         reference = "Hebrews 11:1",
         body = "Now faith is confidence in what we hope for and assurance about what we do not see. Today, let us remember that our journey with God requires stepping out in faith, even when the path ahead seems unclear."
     ),
     SavedVerseListEntry(
         id = "saved-verse-4",
+        verseId = "verse-4",
         title = "Walking in Faith",
         reference = "Hebrews 11:1",
         body = "Now faith is confidence in what we hope for and assurance about what we do not see. Today, let us remember that our journey with God requires stepping out in faith, even when the path ahead seems unclear."
@@ -443,7 +493,7 @@ private fun AllSavedVersesDarkPreview() {
             AllSavedVersesScreen(
                 verses = DefaultSavedVersesEntries,
                 collections = emptyList(),
-                createCollectionNamed = { 0 }
+                createCollectionNamed = { 0 },
             )
         }
     }

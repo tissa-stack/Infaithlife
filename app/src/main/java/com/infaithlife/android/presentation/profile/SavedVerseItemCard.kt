@@ -25,6 +25,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -35,11 +36,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.infaithlife.android.R
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
+import com.infaithlife.android.ui.theme.InFaithTheme
 
 private val CardCorner = RoundedCornerShape(16.dp)
 
@@ -55,12 +58,18 @@ fun SavedVerseItemCard(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     onCardClick: (() -> Unit)? = null,
-    onPlayClick: () -> Unit = {}
+    audioLoading: Boolean = false,
+    playEnabled: Boolean = false,
+    playTimeLabel: String,
+    isPlaying: Boolean = false,
+    onPlayClick: () -> Unit = {},
+    onUnsaveClick: (() -> Unit)? = null,
 ) {
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
     val onBackground = MaterialTheme.colorScheme.onBackground
-    val defaultCardBg = if (isDark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
+    val defaultCardBg =
+        if (isDark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
     val selectedCardBg = when {
         selected && !isDark -> SelectedVerseLightFill
         selected && isDark -> MaterialTheme.colorScheme.surfaceVariant
@@ -72,12 +81,13 @@ fun SavedVerseItemCard(
         isDark -> null
         else -> BorderStroke(1.dp, primary.copy(alpha = 0.45f))
     }
-    val bookmarkCircleBg = when {
-        selected && !isDark -> Color.White
-        selected && isDark -> primary.copy(alpha = 0.14f)
-        isDark -> MaterialTheme.colorScheme.surface
-        else -> Color.White
-    }
+//    val bookmarkCircleBg = when {
+//        selected && !isDark -> Color.White
+//        selected && isDark -> primary.copy(alpha = 0.14f)
+//        isDark -> MaterialTheme.colorScheme.surface
+//        else -> Color.White
+//    }
+    val bookmarkCircleBg = Color.Transparent
     val bookmarkCircleBorderColor = when {
         selected && !isDark -> SelectedVerseLightBorder
         else -> primary
@@ -142,18 +152,32 @@ fun SavedVerseItemCard(
                 }
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(16.dp))
                         .background(bookmarkCircleBg)
-                        .border(1.dp, bookmarkCircleBorderColor, CircleShape),
+                        .border(1.dp, bookmarkCircleBorderColor, RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_saved),
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = bookmarkIconTint
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .then(
+                                if (onUnsaveClick != null) {
+                                    Modifier.clickable(onClick = onUnsaveClick)
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_saved),
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                            tint = bookmarkIconTint
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -172,30 +196,94 @@ fun SavedVerseItemCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center
             ) {
-                Button(
-                    onClick = onPlayClick,
-                    shape = RoundedCornerShape(24.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    modifier = Modifier.width(216.dp),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_play),
-                        contentDescription = stringResource(R.string.profile_saved_play_content_description),
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onPrimary
+                if (audioLoading) {
+                    ShimmerBox(
+                        modifier = Modifier
+                            .width(216.dp)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(24.dp),
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.profile_saved_audio_duration),
-                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
-                        fontWeight = FontWeight.SemiBold
-                    )
+                } else {
+                    val playTint = MaterialTheme.colorScheme.onPrimary
+                    Button(
+                        onClick = onPlayClick,
+                        enabled = playEnabled,
+                        shape = RoundedCornerShape(24.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = primary,
+                            contentColor = playTint,
+                            disabledContainerColor = primary.copy(alpha = 0.38f),
+                            disabledContentColor = playTint.copy(alpha = 0.55f),
+                        ),
+                        modifier = Modifier.width(216.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play
+                            ),
+                            contentDescription = stringResource(R.string.profile_saved_play_content_description),
+                            modifier = Modifier.size(18.dp),
+                            tint = Color.Unspecified
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = playTimeLabel,
+                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SavedVerseItemCardPreview() {
+    InFaithTheme(darkTheme = false) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            SavedVerseItemCard(
+                title = stringResource(R.string.profile_saved_featured_title),
+                reference = stringResource(R.string.profile_saved_featured_reference),
+                body = stringResource(R.string.profile_saved_featured_body),
+                playTimeLabel = stringResource(R.string.profile_saved_audio_duration),
+                modifier = Modifier.padding(16.dp)
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SavedVerseItemCardSelectedPreview() {
+    InFaithTheme(darkTheme = false) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            SavedVerseItemCard(
+                title = stringResource(R.string.profile_saved_featured_title),
+                reference = stringResource(R.string.profile_saved_featured_reference),
+                body = stringResource(R.string.profile_saved_featured_body),
+                playTimeLabel = stringResource(R.string.profile_saved_audio_duration),
+                selected = true,
+                modifier = Modifier.padding(16.dp)
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SavedVerseItemCardDarkPreview() {
+    InFaithTheme(darkTheme = true) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            SavedVerseItemCard(
+                title = stringResource(R.string.profile_saved_featured_title),
+                reference = stringResource(R.string.profile_saved_featured_reference),
+                body = stringResource(R.string.profile_saved_featured_body),
+                playTimeLabel = stringResource(R.string.profile_saved_audio_duration),
+                modifier = Modifier.padding(16.dp)
+            )
         }
     }
 }

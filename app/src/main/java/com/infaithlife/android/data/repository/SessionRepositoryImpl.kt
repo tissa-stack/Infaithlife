@@ -120,20 +120,26 @@ class SessionRepositoryImpl @Inject constructor(
     ) {
         val prefs = dataStore.data.first()
         val isGuest = prefs[KEY_GUEST] == true
+        val existingRefresh = prefs[KEY_REFRESH].orEmpty()
+        val resolvedRefresh = refreshToken?.takeIf { it.isNotBlank() } ?: existingRefresh
         dataStore.edit { p ->
             p[KEY_ACCESS] = accessToken
             if (isGuest) {
-                if (refreshToken.isNullOrBlank()) {
+                if (resolvedRefresh.isBlank()) {
                     p.remove(KEY_REFRESH)
                 } else {
-                    p[KEY_REFRESH] = refreshToken
+                    p[KEY_REFRESH] = resolvedRefresh
                 }
                 expiresInSeconds?.let { p[KEY_GUEST_EXPIRES_AT] = it }
             } else {
-                p[KEY_REFRESH] = refreshToken.orEmpty()
+                if (resolvedRefresh.isBlank()) {
+                    p.remove(KEY_REFRESH)
+                } else {
+                    p[KEY_REFRESH] = resolvedRefresh
+                }
             }
         }
-        authTokenStore.setSession(accessToken, refreshToken.orEmpty())
+        authTokenStore.setSession(accessToken, resolvedRefresh)
     }
 
     override suspend fun clearAuthAfterRefreshFailure() {

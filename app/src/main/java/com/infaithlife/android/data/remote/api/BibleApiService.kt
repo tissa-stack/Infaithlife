@@ -6,7 +6,15 @@ import com.infaithlife.android.data.remote.dto.BibleChapterDetailDto
 import com.infaithlife.android.data.remote.dto.BibleChapterDto
 import com.infaithlife.android.data.remote.dto.BibleLanguageDto
 import com.infaithlife.android.data.remote.dto.BibleVersionDto
+import com.infaithlife.android.data.remote.dto.BibleVerseAudioDto
+import com.infaithlife.android.data.remote.dto.LogoutResponse
+import com.infaithlife.android.data.remote.dto.SaveVerseRequest
+import com.infaithlife.android.data.remote.dto.SaveVerseResponse
+import com.infaithlife.android.data.remote.dto.SavedVersesResponseDto
 import retrofit2.http.GET
+import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -48,4 +56,32 @@ interface BibleApiService {
         @Path("chapter_number") chapterNumber: Int,
         @Query("version") version: String,
     ): BibleChapterAudioDto
+
+    @POST("api/v1/bible/verses/{verse_id}/save")
+    suspend fun saveVerse(
+        @Path("verse_id") verseId: String,
+        @Body body: SaveVerseRequest,
+    ): SaveVerseResponse
+
+    @GET("api/v1/bible/verses/saved")
+    suspend fun listSavedVerses(
+        @Query("page") page: Int,
+        @Query("per_page") perPage: Int,
+        @Query("search") search: String? = null,
+        @Query("language_code") languageCode: String? = null,
+        @Query("version_code") versionCode: String? = null,
+        @Query("book_number") bookNumber: Int? = null,
+        @Query("chapter_number") chapterNumber: Int? = null,
+        @Query("sort") sort: String = "newest",
+    ): SavedVersesResponseDto
+
+    @DELETE("api/v1/bible/verses/{verse_id}/save")
+    suspend fun unsaveVerse(
+        @Path("verse_id") verseId: String,
+    ): LogoutResponse
+
+    @GET("api/v1/bible/verses/{verse_id}/audio")
+    suspend fun getVerseAudio(
+        @Path("verse_id") verseId: String,
+    ): BibleVerseAudioDto
 }

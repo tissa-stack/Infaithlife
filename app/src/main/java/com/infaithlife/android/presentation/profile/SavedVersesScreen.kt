@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -52,9 +53,19 @@ private val previewCollectionsWithItems = listOf(
 @Composable
 fun SavedVersesScreen(
     collections: List<BibleCollectionItem> = emptyList(),
+    latestVerse: SavedVerseListEntry? = null,
+    totalSavedVersesCount: Int = 0,
+    loadingLatestVerse: Boolean = false,
+    mutatingSavedVerse: Boolean = false,
+    loadError: String? = null,
+    savedVerseAudio: Map<String, SavedVerseAudioUiState> = emptyMap(),
+    savedVersePlayback: SavedVersePlaybackUi = SavedVersePlaybackUi(),
+    onEnsureVerseAudio: (String) -> Unit = {},
+    onToggleVersePlayback: (String) -> Unit = {},
     onBack: () -> Unit = {},
     onCreateCollection: () -> Unit = {},
     onViewAllVerses: () -> Unit = {},
+    onUnsaveVerse: (String) -> Unit = {},
     onCollectionClick: (BibleCollectionItem) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -62,7 +73,9 @@ fun SavedVersesScreen(
     val primary = MaterialTheme.colorScheme.primary
     val onBackground = MaterialTheme.colorScheme.onBackground
     val subtitleColor = onBackground.copy(alpha = if (isDark) 0.85f else 0.55f)
-    val featuredRef = stringResource(R.string.profile_saved_featured_reference)
+    val showViewAll = latestVerse != null && totalSavedVersesCount > 0
+    val showVerseShimmer = loadingLatestVerse || mutatingSavedVerse
+    val featuredRef = latestVerse?.reference.orEmpty()
     val previewSnippet = stringResource(R.string.profile_saved_collection_preview_snippet)
 
     Column(
@@ -134,22 +147,56 @@ fun SavedVersesScreen(
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp
             )
-            Text(
-                text = stringResource(R.string.profile_saved_verses_view_all),
-                style = MaterialTheme.typography.labelMedium.copy(fontFamily = OnboardingInter),
-                color = onBackground,
-                modifier = Modifier.clickable(onClick = onViewAllVerses),
-                fontSize = 13.sp
-            )
+            if (showViewAll) {
+                Text(
+                    text = stringResource(R.string.profile_saved_verses_view_all),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = OnboardingInter),
+                    color = onBackground,
+                    modifier = Modifier.clickable(onClick = onViewAllVerses),
+                    fontSize = 13.sp
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        SavedVerseItemCard(
-            title = stringResource(R.string.profile_saved_featured_title),
-            reference = featuredRef,
-            body = stringResource(R.string.profile_saved_featured_body)
-        )
+        when {
+            showVerseShimmer -> {
+                SavedVerseCardShimmer()
+            }
+            !loadError.isNullOrBlank() -> {
+                Text(
+                    text = loadError,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            latestVerse != null -> {
+                val vId = latestVerse.verseId
+                LaunchedEffect(vId) {
+                    onEnsureVerseAudio(vId)
+                }
+                val audio = savedVerseAudio[vId]
+                SavedVerseItemCard(
+                    title = latestVerse.title,
+                    reference = latestVerse.reference,
+                    body = latestVerse.body,
+                    audioLoading = audio?.loading == true,
+                    playEnabled = !audio?.url.isNullOrBlank(),
+                    playTimeLabel = savedVersePlayTimeLabel(vId, audio, savedVersePlayback),
+                    isPlaying = savedVersePlayback.activeVerseId == vId && savedVersePlayback.isPlaying,
+                    onPlayClick = { onToggleVersePlayback(vId) },
+                    onUnsaveClick = { onUnsaveVerse(vId) },
+                )
+            }
+            else -> {
+                Text(
+                    text = stringResource(R.string.profile_saved_verses_empty),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
+                    color = subtitleColor,
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(22.dp))
 
@@ -193,6 +240,21 @@ fun SavedVersesScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SavedVerseCardShimmer() {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        ShimmerBox(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(220.dp),
+            shape = RoundedCornerShape(16.dp),
+        )
     }
 }
 

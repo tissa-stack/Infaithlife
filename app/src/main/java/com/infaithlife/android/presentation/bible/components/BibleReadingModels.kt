@@ -20,7 +20,11 @@ data class BibleChapterUi(
     val verseCount: Int = 0,
 )
 
-data class VerseUi(val number: Int, val text: String)
+data class VerseUi(
+    val id: String,
+    val number: Int,
+    val text: String,
+)
 
 fun formatClockMs(ms: Long): String {
     val totalSec = (ms / 1000L).toInt().coerceAtLeast(0)
