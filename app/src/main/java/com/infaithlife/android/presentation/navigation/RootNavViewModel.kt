@@ -42,7 +42,14 @@ class RootNavViewModel @Inject constructor(
 
     fun hydrate() {
         viewModelScope.launch {
+            // 1. Load whatever is persisted on disk into the in-memory token store so that the
+            //    refresh call below has access to the stored refresh token.
             sessionRepository.hydrateAuthFromDisk()
+            // 2. Exchange the refresh token for a brand-new access token while the splash screen
+            //    is still visible.  This guarantees that every API call fired after the app
+            //    navigates to its first screen starts with a valid token — no startup 401s.
+            sessionRepository.proactiveRefresh()
+            // 3. Determine where to send the user and reveal the UI.
             _startDestination.value = sessionRepository.resolveStartDestination()
             _isReady.value = true
         }

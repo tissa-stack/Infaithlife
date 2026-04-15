@@ -6,6 +6,7 @@ import com.infaithlife.android.data.auth.SessionEventBus
 import com.infaithlife.android.data.remote.api.TokenRefreshApi
 import com.infaithlife.android.data.remote.dto.TokenRefreshRequest
 import com.infaithlife.android.domain.repository.SessionRepository
+import com.infaithlife.android.util.writeLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
@@ -58,10 +59,12 @@ class TokenRefreshInterceptor @Inject constructor(
             val latestAccess = authTokenStore.peekToken().orEmpty()
 
             if (latestAccess.isNotBlank() && effectiveSentBearer.isNotBlank() && latestAccess != effectiveSentBearer) {
+                // Another concurrent request already refreshed the token while this one was
+                // waiting on the lock — just retry with the already-updated token.
                 response.close()
                 val retry = request.newBuilder()
-                    .removeHeader("Authorization")
-                    .header(HEADER_INFAITH_ALREADY_REFRESHED, "true")
+                    .header("Authorization", "Bearer $latestAccess")
+                    .removeHeader(HEADER_INFAITH_ALREADY_REFRESHED)
                     .build()
                 return chain.proceed(retry)
             }
@@ -77,18 +80,29 @@ class TokenRefreshInterceptor @Inject constructor(
 
             val refreshHttp = try {
                 tokenRefreshApi.refreshToken(TokenRefreshRequest(refreshToken = refreshBody)).execute()
-            } catch (_: Exception) {
-                null
+            } catch (e : Exception) {
+                // Network/IO error during the refresh call itself (e.g. device came back from
+                // sleep with no connectivity, server timeout, etc.).  The existing tokens on disk
+                // are still valid — do NOT clear the session, just propagate the original 401 so
+                // the caller can surface a generic network error message.
+                writeLog("TokenRefreshInterceptor: refresh call failed $e")
+                return response
             }
 
-            if (refreshHttp == null || !refreshHttp.isSuccessful || refreshHttp.body() == null) {
-                // For non-2xx responses Retrofit does not consume the body, so close the error
-                // body (NOT raw()) to release the connection back to the pool.
-                refreshHttp?.errorBody()?.close()
-                runBlocking(Dispatchers.IO) {
-                    sessionRepository.clearAuthAfterRefreshFailure()
+            if (!refreshHttp.isSuccessful || refreshHttp.body() == null) {
+                // Only clear the session when the server explicitly rejects the refresh token
+                // (401 / 403).  Any other non-2xx (5xx, 429 …) is a transient server issue and
+                // should not cause a logout.
+                val httpCode = refreshHttp.code()
+                // For non-2xx responses Retrofit does not consume the body — close the error body
+                // (NOT raw()) to release the connection back to the pool.
+                refreshHttp.errorBody()?.close()
+                if (httpCode == 401 || httpCode == 403) {
+                    runBlocking(Dispatchers.IO) {
+                        sessionRepository.clearAuthAfterRefreshFailure()
+                    }
+                    sessionEventBus.notifySessionExpired()
                 }
-                sessionEventBus.notifySessionExpired()
                 return response
             }
 
@@ -118,9 +132,13 @@ class TokenRefreshInterceptor @Inject constructor(
             authTokenStore.setSession(newAccess, refreshForStore)
 
             response.close()
+            // AuthInterceptor runs BEFORE TokenRefreshInterceptor in the chain, so chain.proceed()
+            // here goes directly to the logging interceptor + network — it does NOT re-run
+            // AuthInterceptor.  We must therefore attach the new token manually so the retried
+            // request reaches the server with valid credentials.
             val retry = request.newBuilder()
-                .removeHeader("Authorization")
-                .header(HEADER_INFAITH_ALREADY_REFRESHED, "true")
+                .header("Authorization", "Bearer $newAccess")
+                .removeHeader(HEADER_INFAITH_ALREADY_REFRESHED)
                 .build()
             return chain.proceed(retry)
         }

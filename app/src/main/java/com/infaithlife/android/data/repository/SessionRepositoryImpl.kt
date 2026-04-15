@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.infaithlife.android.data.auth.AuthTokenStore
+import com.infaithlife.android.data.remote.api.TokenRefreshApi
+import com.infaithlife.android.data.remote.dto.TokenRefreshRequest
 import com.infaithlife.android.domain.model.AppStartDestination
 import com.infaithlife.android.domain.model.GoogleProfileSnapshot
 import com.infaithlife.android.domain.repository.SessionRepository
@@ -22,6 +24,7 @@ import javax.inject.Singleton
 class SessionRepositoryImpl @Inject constructor(
     private val dataStore: DataStore<Preferences>,
     private val authTokenStore: AuthTokenStore,
+    private val tokenRefreshApi: TokenRefreshApi,
 ) : SessionRepository {
 
     override suspend fun hydrateAuthFromDisk() {
@@ -33,6 +36,50 @@ class SessionRepositoryImpl @Inject constructor(
         } else {
             authTokenStore.clearSession()
         }
+    }
+
+    override suspend fun proactiveRefresh(): Boolean {
+        val prefs = dataStore.data.first()
+        val storedRefresh = prefs[KEY_REFRESH].orEmpty()
+        // Guests have no refresh token — nothing to do.
+        if (storedRefresh.isBlank()) return false
+
+        val result = try {
+            tokenRefreshApi.refreshToken(TokenRefreshRequest(refreshToken = storedRefresh)).execute()
+        } catch (_: Exception) {
+            // Network unavailable at launch — keep the old token; the reactive interceptor will
+            // handle the first 401 once connectivity is restored.
+            return false
+        }
+
+        if (!result.isSuccessful || result.body() == null) {
+            // Server explicitly rejected the refresh token — the session is dead.
+            if (result.code() == 401 || result.code() == 403) {
+                clearAuthAfterRefreshFailure()
+            }
+            result.errorBody()?.close()
+            return false
+        }
+
+        val body = result.body()!!
+        val newAccess  = body.accessToken?.trim().orEmpty()
+        val newRefresh = body.refreshToken?.trim().orEmpty()
+
+        if (newAccess.isBlank()) {
+            clearAuthAfterRefreshFailure()
+            return false
+        }
+
+        val resolvedRefresh = newRefresh.ifBlank { storedRefresh }
+        applyRefreshedTokens(
+            accessToken      = newAccess,
+            refreshToken     = resolvedRefresh,
+            expiresInSeconds = body.expiresIn?.toLong(),
+        )
+        // applyRefreshedTokens already calls authTokenStore.setSession, but set it
+        // again explicitly to guarantee the in-memory store is always up to date.
+        authTokenStore.setSession(newAccess, resolvedRefresh)
+        return true
     }
 
     override suspend fun resolveStartDestination(): AppStartDestination {

@@ -11,6 +11,16 @@ interface SessionRepository {
 
     suspend fun hydrateAuthFromDisk()
 
+    /**
+     * Called once at launch while the splash screen is still visible.
+     * If a refresh token is stored on disk, exchanges it for a fresh access token so that the
+     * very first API call after startup never hits a 401.
+     * Returns true on success, false when there is nothing to refresh or a network error occurs
+     * (in which case the reactive refresh in [TokenRefreshInterceptor] acts as a fallback).
+     * Clears the session and returns false when the server explicitly rejects the refresh token.
+     */
+    suspend fun proactiveRefresh(): Boolean
+
     suspend fun resolveStartDestination(): AppStartDestination
 
     /**
