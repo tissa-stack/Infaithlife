@@ -1,5 +1,11 @@
 package com.infaithlife.android.presentation.calendar
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -22,17 +28,18 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
@@ -42,6 +49,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.infaithlife.android.R
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
@@ -51,50 +60,54 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
-private const val DemoYear = 2026
-private val DemoMonth = Calendar.FEBRUARY
-private val DemoEventDayCandidates = setOf(8, 11, 15, 18, 20, 22, 25, 29)
+@Composable
+fun CalendarScreen(
+    viewModel: CalendarViewModel = hiltViewModel(),
+    modifier: Modifier = Modifier,
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-/** Title and description string resources for each demo event day (February). */
-private val DemoEventResources: Map<Int, Pair<Int, Int>> = mapOf(
-    8 to (R.string.calendar_event_feb_8_title to R.string.calendar_event_feb_8_description),
-    11 to (R.string.calendar_event_feb_11_title to R.string.calendar_event_feb_11_description),
-    15 to (R.string.calendar_event_feb_15_title to R.string.calendar_event_feb_15_description),
-    18 to (R.string.calendar_event_feb_18_title to R.string.calendar_event_feb_18_description),
-    20 to (R.string.calendar_event_feb_20_title to R.string.calendar_event_feb_20_description),
-    22 to (R.string.calendar_event_feb_22_title to R.string.calendar_event_feb_22_description),
-    25 to (R.string.calendar_event_feb_25_title to R.string.calendar_event_feb_25_description)
-)
+    if (uiState.selectedDate != null && uiState.selectedDayItems.isNotEmpty()) {
+        CalendarDateDetailsBottomSheet(
+            visible = true,
+            items = uiState.selectedDayItems,
+            dateStr = uiState.selectedDate!!,
+            onDismiss = viewModel::onDismissBottomSheet,
+        )
+    }
+
+    CalendarContent(
+        uiState = uiState,
+        onPreviousMonth = viewModel::onPreviousMonth,
+        onNextMonth = viewModel::onNextMonth,
+        onDaySelected = viewModel::onDaySelected,
+        onRetry = viewModel::retryLoad,
+        modifier = modifier,
+    )
+}
 
 @Composable
-fun CalendarScreen(modifier: Modifier = Modifier) {
+private fun CalendarContent(
+    uiState: CalendarUiState,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onDaySelected: (Int) -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val primary = MaterialTheme.colorScheme.primary
     val onBackground = MaterialTheme.colorScheme.onBackground
     val isDark = isSystemInDarkTheme()
 
-    var selectedEventDay by remember { mutableStateOf<Int?>(null) }
-
-    val (weekRows, daysInMonth) = rememberMonthGrid(DemoYear, DemoMonth)
-    val eventDays = DemoEventDayCandidates.filter { it <= daysInMonth }.toSet()
-    val monthLabel = rememberMonthYearLabel(DemoYear, DemoMonth)
+    val (weekRows, daysInMonth) = rememberMonthGrid(uiState.displayYear, uiState.displayMonth)
+    val eventDates = remember(uiState.monthItems) {
+        uiState.monthItems.mapNotNull { it.date }.toSet()
+    }
+    val monthLabel = rememberMonthYearLabel(uiState.displayYear, uiState.displayMonth)
     val weekdayLabels = rememberWeekdayLabels()
 
     val cardShape = RoundedCornerShape(18.dp)
     val dashAlpha = if (isDark) 0.7f else 0.45f
-
-    selectedEventDay?.let { day ->
-        DemoEventResources[day]?.let { (titleRes, descRes) ->
-            CalendarDateDetailsBottomSheet(
-                visible = true,
-                year = DemoYear,
-                month = DemoMonth,
-                dayOfMonth = day,
-                titleRes = titleRes,
-                descriptionRes = descRes,
-                onDismiss = { selectedEventDay = null }
-            )
-        }
-    }
 
     Column(
         modifier = modifier
@@ -105,67 +118,62 @@ fun CalendarScreen(modifier: Modifier = Modifier) {
             text = stringResource(R.string.calendar_title),
             style = MaterialTheme.typography.titleLarge.copy(
                 fontFamily = OnboardingPlayfairDisplay,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
             ),
             color = onBackground,
-            fontSize = 20.sp
+            fontSize = 20.sp,
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = stringResource(R.string.calendar_subtitle),
             style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
             color = onBackground.copy(alpha = if (isDark) 0.75f else 0.55f),
-            fontSize = 13.sp
+            fontSize = 13.sp,
         )
         Spacer(modifier = Modifier.height(24.dp))
 
         Surface(
             shape = cardShape,
-            color = if (isDark) {
-                MaterialTheme.colorScheme.surfaceVariant
-            } else {
-                MaterialTheme.colorScheme.surface
-            },
+            color = if (isDark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min=380.dp)
+                .heightIn(min = 380.dp)
                 .drawWithContent {
                     drawContent()
-                    val strokeWidth = 1.dp.toPx()
                     drawRoundRect(
                         color = primary.copy(alpha = dashAlpha),
                         cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
                         style = Stroke(
-                            width = strokeWidth,
+                            width = 1.dp.toPx(),
                             cap = StrokeCap.Round,
                             pathEffect = PathEffect.dashPathEffect(
-                                floatArrayOf(6.dp.toPx(), 6.dp.toPx()),
-                                0f
-                            )
-                        )
+                                floatArrayOf(6.dp.toPx(), 6.dp.toPx()), 0f
+                            ),
+                        ),
                     )
-                }
+                },
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 16.dp)
+                    .padding(horizontal = 12.dp, vertical = 16.dp),
             ) {
+                // Month navigation header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(
-                        onClick = { /* single month for now */ },
-                        modifier = Modifier.size(40.dp)
+                        onClick = onPreviousMonth,
+                        modifier = Modifier.size(40.dp),
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_back_arrow),
                             contentDescription = stringResource(R.string.calendar_previous_month),
-                            tint = primary
+                            tint = primary,
                         )
                     }
-                    Spacer(modifier=Modifier.width(30.dp))
+                    Spacer(modifier = Modifier.width(30.dp))
                     Text(
                         text = monthLabel,
                         style = MaterialTheme.typography.titleMedium.copy(fontFamily = OnboardingInter),
@@ -173,24 +181,26 @@ fun CalendarScreen(modifier: Modifier = Modifier) {
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 20.sp,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(modifier=Modifier.width(30.dp))
+                    Spacer(modifier = Modifier.width(30.dp))
                     IconButton(
-                        onClick = { /* single month for now */ },
-                        modifier = Modifier.size(40.dp)
+                        onClick = onNextMonth,
+                        modifier = Modifier.size(40.dp),
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_arrow_right),
                             contentDescription = stringResource(R.string.calendar_next_month),
-                            tint = primary
+                            tint = primary,
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(20.dp))
+
+                // Weekday header row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     weekdayLabels.forEach { label ->
                         Text(
@@ -199,58 +209,104 @@ fun CalendarScreen(modifier: Modifier = Modifier) {
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = OnboardingInter),
                             color = onBackground.copy(alpha = if (isDark) 0.85f else 0.55f),
                             fontSize = 14.sp,
-                            textAlign = TextAlign.Center
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(24.dp))
-                weekRows.forEach { week ->
-                    Row(
+
+                // Day grid — shimmer while loading, real grid otherwise
+                if (uiState.isLoadingMonth) {
+                    CalendarGridShimmer(weekRows = weekRows, isDark = isDark)
+                } else if (uiState.monthError != null) {
+                    CalendarErrorState(
+                        error = uiState.monthError,
+                        onRetry = onRetry,
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        week.forEach { day ->
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .aspectRatio(1f)
-                                    .padding(2.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (day != null) {
-                                    val hasEvent = day in eventDays
-                                    if (hasEvent) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(primary)
-                                                .clickable { selectedEventDay = day },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = day.toString(),
-                                                style = MaterialTheme.typography.bodyMedium.copy(
-                                                    fontFamily = OnboardingInter
-                                                ),
-                                                color = MaterialTheme.colorScheme.onPrimary,
-                                                fontWeight = FontWeight.Medium,
-                                                fontSize = 14.sp
-                                            )
-                                        }
-                                    } else {
-                                        Text(
-                                            text = day.toString(),
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontFamily = OnboardingInter
-                                            ),
-                                            color = onBackground,
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 14.sp,
-                                            textAlign = TextAlign.Center
-                                        )
-                                    }
+                    )
+                } else {
+                    CalendarDayGrid(
+                        weekRows = weekRows,
+                        daysInMonth = daysInMonth,
+                        eventDates = eventDates,
+                        displayYear = uiState.displayYear,
+                        displayMonth = uiState.displayMonth,
+                        selectedDate = uiState.selectedDate,
+                        onDaySelected = onDaySelected,
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Day grid
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun CalendarDayGrid(
+    weekRows: List<List<Int?>>,
+    daysInMonth: Int,
+    eventDates: Set<String>,
+    displayYear: Int,
+    displayMonth: Int,
+    selectedDate: String?,
+    onDaySelected: (Int) -> Unit,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val onBackground = MaterialTheme.colorScheme.onBackground
+
+    weekRows.forEach { week ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            week.forEach { day ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .aspectRatio(1f)
+                        .padding(2.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (day != null && day <= daysInMonth) {
+                        val isoDate = CalendarViewModel.buildIsoDate(displayYear, displayMonth, day)
+                        val hasEvent = isoDate in eventDates
+                        val isSelected = isoDate == selectedDate
+
+                        when {
+                            hasEvent || isSelected -> {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (isSelected) primary.copy(alpha = 0.85f) else primary)
+                                        .clickable { onDaySelected(day) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = day.toString(),
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFamily = OnboardingInter,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 14.sp,
+                                    )
                                 }
+                            }
+                            else -> {
+                                Text(
+                                    text = day.toString(),
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontFamily = OnboardingInter,
+                                    ),
+                                    color = onBackground,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 14.sp,
+                                    textAlign = TextAlign.Center,
+                                )
                             }
                         }
                     }
@@ -260,32 +316,119 @@ fun CalendarScreen(modifier: Modifier = Modifier) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Shimmer grid
+// ---------------------------------------------------------------------------
+
 @Composable
-private fun rememberMonthGrid(year: Int, month: Int): Pair<List<List<Int?>>, Int> {
-    return remember(year, month) {
-        buildMonthGrid(year, month)
+private fun CalendarGridShimmer(weekRows: List<List<Int?>>, isDark: Boolean) {
+    val infiniteTransition = rememberInfiniteTransition(label = "calendarShimmer")
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.55f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "shimmerAlpha",
+    )
+    val shimmerColor = if (isDark) Color.White.copy(alpha = alpha) else Color.Black.copy(alpha = alpha * 0.5f)
+
+    weekRows.forEach { week ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            week.forEach { day ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .aspectRatio(1f)
+                        .padding(4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (day != null) {
+                        ShimmerBox(
+                            color = shimmerColor,
+                            shape = RoundedCornerShape(6.dp),
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun rememberMonthYearLabel(year: Int, month: Int): String {
-    return remember(year, month) {
+private fun ShimmerBox(
+    color: Color,
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(6.dp),
+) {
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(color),
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Error state
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun CalendarErrorState(
+    error: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.padding(vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = error,
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
+            color = MaterialTheme.colorScheme.error,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        TextButton(onClick = onRetry) {
+            Text(
+                text = "Retry",
+                fontFamily = OnboardingInter,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun rememberMonthGrid(year: Int, month: Int): Pair<List<List<Int?>>, Int> =
+    remember(year, month) { buildMonthGrid(year, month) }
+
+@Composable
+private fun rememberMonthYearLabel(year: Int, month: Int): String =
+    remember(year, month) {
         val cal = Calendar.getInstance().apply {
             set(year, month, 1, 0, 0, 0)
             set(Calendar.MILLISECOND, 0)
         }
         SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(cal.time)
     }
-}
 
 @Composable
-private fun rememberWeekdayLabels(): List<String> {
-    return remember {
+private fun rememberWeekdayLabels(): List<String> =
+    remember {
         val symbols = DateFormatSymbols.getInstance(Locale.getDefault())
         val short = symbols.shortWeekdays
         (Calendar.SUNDAY..Calendar.SATURDAY).map { short[it] }
     }
-}
 
 private fun buildMonthGrid(year: Int, month: Int): Pair<List<List<Int?>>, Int> {
     val cal = Calendar.getInstance().apply {
@@ -297,31 +440,47 @@ private fun buildMonthGrid(year: Int, month: Int): Pair<List<List<Int?>>, Int> {
     val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
     val cells = mutableListOf<Int?>()
     repeat(startOffset) { cells.add(null) }
-    for (d in 1..daysInMonth) {
-        cells.add(d)
-    }
-    while (cells.size % 7 != 0) {
-        cells.add(null)
-    }
+    for (d in 1..daysInMonth) cells.add(d)
+    while (cells.size % 7 != 0) cells.add(null)
     return cells.chunked(7) to daysInMonth
 }
 
+// ---------------------------------------------------------------------------
+// Previews
+// ---------------------------------------------------------------------------
+
 @Preview(showBackground = true)
 @Composable
-private fun CalendarScreenLightPreview() {
+private fun CalendarContentLightPreview() {
     InFaithTheme(darkTheme = false) {
         Surface(color = MaterialTheme.colorScheme.background) {
-            CalendarScreen()
+            CalendarContent(
+                uiState = CalendarUiState(displayYear = 2026, displayMonth = 1),
+                onPreviousMonth = {},
+                onNextMonth = {},
+                onDaySelected = {},
+                onRetry = {},
+            )
         }
     }
 }
 
 @Preview(showBackground = true)
 @Composable
-private fun CalendarScreenDarkPreview() {
+private fun CalendarContentShimmerPreview() {
     InFaithTheme(darkTheme = true) {
         Surface(color = MaterialTheme.colorScheme.background) {
-            CalendarScreen()
+            CalendarContent(
+                uiState = CalendarUiState(
+                    displayYear = 2026,
+                    displayMonth = 1,
+                    isLoadingMonth = true,
+                ),
+                onPreviousMonth = {},
+                onNextMonth = {},
+                onDaySelected = {},
+                onRetry = {},
+            )
         }
     }
 }

@@ -2,11 +2,15 @@ package com.infaithlife.android.presentation.navigation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.infaithlife.android.data.auth.SessionEventBus
 import com.infaithlife.android.domain.model.AppStartDestination
 import com.infaithlife.android.domain.repository.SessionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -14,6 +18,7 @@ import javax.inject.Inject
 @HiltViewModel
 class RootNavViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
+    private val sessionEventBus: SessionEventBus,
 ) : ViewModel() {
 
     private val _isReady = MutableStateFlow(false)
@@ -21,6 +26,19 @@ class RootNavViewModel @Inject constructor(
 
     private val _startDestination = MutableStateFlow(AppStartDestination.Onboarding)
     val startDestination: StateFlow<AppStartDestination> = _startDestination.asStateFlow()
+
+    private val _forceLogout = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Emits when the session expired and the user must be sent back to the login screen. */
+    val forceLogout: SharedFlow<Unit> = _forceLogout.asSharedFlow()
+
+    init {
+        viewModelScope.launch {
+            sessionEventBus.sessionExpired.collect {
+                _forceLogout.emit(Unit)
+            }
+        }
+    }
 
     fun hydrate() {
         viewModelScope.launch {

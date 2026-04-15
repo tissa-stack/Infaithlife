@@ -2,6 +2,7 @@ package com.infaithlife.android.di
 
 import com.infaithlife.android.BuildConfig
 import com.infaithlife.android.data.remote.api.BibleApiService
+import com.infaithlife.android.data.remote.api.CalendarApiService
 import com.infaithlife.android.data.remote.api.InFaithApiService
 import com.infaithlife.android.data.remote.api.TokenRefreshApi
 import com.infaithlife.android.data.remote.interceptor.AuthInterceptor
@@ -108,4 +109,9 @@ object NetworkModule {
     @Singleton
     fun provideBibleApiService(retrofit: Retrofit): BibleApiService =
         retrofit.create(BibleApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideCalendarApiService(retrofit: Retrofit): CalendarApiService =
+        retrofit.create(CalendarApiService::class.java)
 }

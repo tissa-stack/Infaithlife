@@ -10,12 +10,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.infaithlife.android.domain.model.AppStartDestination
-import com.infaithlife.android.presentation.onboarding.OnBoardingScreen
-import com.infaithlife.android.presentation.onboarding.SelectInterestScreen
-import com.infaithlife.android.presentation.onboarding.SelectInterestsViewModel
 import com.infaithlife.android.presentation.bible.screens.BibleBooksViewModel
 import com.infaithlife.android.presentation.bible.screens.SelectBibleViewModel
 import com.infaithlife.android.presentation.home.HomeViewModel
+import com.infaithlife.android.presentation.onboarding.OnBoardingScreen
+import com.infaithlife.android.presentation.onboarding.SelectInterestScreen
+import com.infaithlife.android.presentation.onboarding.SelectInterestsViewModel
 import com.infaithlife.android.presentation.onboarding.SignInRoute
 import com.infaithlife.android.presentation.profile.ProfileEvent
 import com.infaithlife.android.presentation.profile.ProfileViewModel
@@ -41,6 +41,13 @@ fun InFaithNavHost(
     startDestination: AppStartDestination,
     modifier: Modifier = Modifier,
 ) {
+    val rootVm: RootNavViewModel = hiltViewModel()
+    LaunchedEffect(rootVm, navController) {
+        rootVm.forceLogout.collect {
+            navController.navigateToOnboardingRoot()
+        }
+    }
+
     val startRoute = startDestination.toRoute()
     NavHost(
         navController = navController,

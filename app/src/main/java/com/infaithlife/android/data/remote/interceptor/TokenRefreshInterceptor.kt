@@ -2,6 +2,7 @@ package com.infaithlife.android.data.remote.interceptor
 
 import com.infaithlife.android.BuildConfig
 import com.infaithlife.android.data.auth.AuthTokenStore
+import com.infaithlife.android.data.auth.SessionEventBus
 import com.infaithlife.android.data.remote.api.TokenRefreshApi
 import com.infaithlife.android.data.remote.dto.TokenRefreshRequest
 import com.infaithlife.android.domain.repository.SessionRepository
@@ -12,18 +13,17 @@ import okhttp3.Response
 import javax.inject.Inject
 
 /**
- * On **401** or **403** with an auth-style JSON body, optionally exchanges refresh token (OAuth) or
+ * On **401** or **403** with an auth-style JSON body, exchanges the refresh token (OAuth) or
  * current access token (guest) for new tokens, persists them, and retries once.
  *
- * - [BuildConfig.ENABLE_TOKEN_REFRESH]: when `false` (debug by default), no refresh is attempted;
- *   the original response is returned (login token only until it expires on the server).
- * - When refresh is enabled but fails, the session is **not** cleared (soft fail); the original
- *   error response is returned so the user can retry or sign in again without a silent full logout.
+ * When refresh fails (expired or invalid refresh token), the local session is cleared and a
+ * [SessionEventBus.sessionExpired] event is emitted so the UI can redirect to the login screen.
  */
 class TokenRefreshInterceptor @Inject constructor(
     private val authTokenStore: AuthTokenStore,
     private val tokenRefreshApi: TokenRefreshApi,
     private val sessionRepository: SessionRepository,
+    private val sessionEventBus: SessionEventBus,
 ) : Interceptor {
 
     private val refreshLock = Any()
@@ -68,6 +68,10 @@ class TokenRefreshInterceptor @Inject constructor(
 
             val refreshBody = refreshCredential(effectiveSentBearer)
             if (refreshBody.isBlank()) {
+                runBlocking(Dispatchers.IO) {
+                    sessionRepository.clearAuthAfterRefreshFailure()
+                }
+                sessionEventBus.notifySessionExpired()
                 return response
             }
 
@@ -79,6 +83,10 @@ class TokenRefreshInterceptor @Inject constructor(
 
             if (refreshHttp == null || !refreshHttp.isSuccessful || refreshHttp.body() == null) {
                 refreshHttp?.raw()?.close()
+                runBlocking(Dispatchers.IO) {
+                    sessionRepository.clearAuthAfterRefreshFailure()
+                }
+                sessionEventBus.notifySessionExpired()
                 return response
             }
 
@@ -90,6 +98,10 @@ class TokenRefreshInterceptor @Inject constructor(
 
             val newAccess = body.accessToken?.trim().orEmpty()
             if (newAccess.isEmpty()) {
+                runBlocking(Dispatchers.IO) {
+                    sessionRepository.clearAuthAfterRefreshFailure()
+                }
+                sessionEventBus.notifySessionExpired()
                 return response
             }
             runBlocking(Dispatchers.IO) {
