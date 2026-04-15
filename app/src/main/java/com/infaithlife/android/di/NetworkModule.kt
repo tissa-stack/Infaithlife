@@ -85,6 +85,24 @@ object NetworkModule {
             .writeTimeout(30, TimeUnit.SECONDS)
             .build()
 
+    /** Same auth stack as the main client, but with long reads for large audio downloads. */
+    @Provides
+    @Singleton
+    @Named("long_read")
+    fun provideLongReadOkHttpClient(
+        tokenRefreshInterceptor: TokenRefreshInterceptor,
+        authInterceptor: AuthInterceptor,
+        loggingInterceptor: HttpLoggingInterceptor,
+    ): OkHttpClient =
+        OkHttpClient.Builder()
+            .addInterceptor(authInterceptor)
+            .addInterceptor(tokenRefreshInterceptor)
+            .addInterceptor(loggingInterceptor)
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.MINUTES)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .build()
+
     @Provides
     @Singleton
     fun provideGson(): Gson =

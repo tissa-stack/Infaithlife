@@ -5,6 +5,7 @@ import com.infaithlife.android.data.remote.dto.BibleChapterAudioDto
 import com.infaithlife.android.data.remote.dto.BibleChapterDetailDto
 import com.infaithlife.android.data.remote.dto.BibleChapterDto
 import com.infaithlife.android.data.remote.dto.BibleLanguageDto
+import com.infaithlife.android.data.remote.dto.BibleOfflineDownloadDto
 import com.infaithlife.android.data.remote.dto.BibleVersionDto
 import com.infaithlife.android.data.remote.dto.BibleVerseAudioDto
 import com.infaithlife.android.data.remote.dto.BibleCollectionResponseDto
@@ -30,6 +31,12 @@ interface BibleApiService {
 
     @GET("api/v1/bible/versions")
     suspend fun listVersions(): List<BibleVersionDto>
+
+    /** Full offline JSON bundle for one translation ([code] is the version short code, e.g. `KJV`). */
+    @GET("api/v1/bible/versions/{code}/download")
+    suspend fun downloadOfflineBible(
+        @Path("code") code: String,
+    ): BibleOfflineDownloadDto
 
     @GET("api/v1/bible/languages")
     suspend fun listLanguages(): List<BibleLanguageDto>

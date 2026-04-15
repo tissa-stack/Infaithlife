@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.data.auth.SessionEventBus
 import com.infaithlife.android.domain.model.AppStartDestination
+import com.infaithlife.android.domain.repository.BibleRepository
 import com.infaithlife.android.domain.repository.SessionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -19,6 +20,7 @@ import javax.inject.Inject
 class RootNavViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val sessionEventBus: SessionEventBus,
+    private val bibleRepository: BibleRepository,
 ) : ViewModel() {
 
     private val _isReady = MutableStateFlow(false)
@@ -42,16 +44,18 @@ class RootNavViewModel @Inject constructor(
 
     fun hydrate() {
         viewModelScope.launch {
-            // 1. Load whatever is persisted on disk into the in-memory token store so that the
-            //    refresh call below has access to the stored refresh token.
+            // 1. Load whatever is persisted on disk into the in-memory token store.
             sessionRepository.hydrateAuthFromDisk()
             // 2. Exchange the refresh token for a brand-new access token while the splash screen
-            //    is still visible.  This guarantees that every API call fired after the app
-            //    navigates to its first screen starts with a valid token — no startup 401s.
+            //    is still visible — no startup 401s.
             sessionRepository.proactiveRefresh()
             // 3. Determine where to send the user and reveal the UI.
             _startDestination.value = sessionRepository.resolveStartDestination()
             _isReady.value = true
+
+            // 4. Fire-and-forget background prefetch: warm up the Bible cache so the Bible screen
+            //    has instant book data the very first time it is opened.
+            launch { bibleRepository.prefetchDefaultBible() }
         }
     }
 }

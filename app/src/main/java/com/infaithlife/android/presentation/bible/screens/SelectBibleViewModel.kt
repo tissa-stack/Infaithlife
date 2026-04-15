@@ -7,15 +7,18 @@ import com.infaithlife.android.R
 import com.infaithlife.android.data.models.Bible
 import com.infaithlife.android.data.models.BibleLanguage
 import com.infaithlife.android.data.models.DownloadStatus
+import com.infaithlife.android.data.repository.OfflineBibleRepository
 import com.infaithlife.android.domain.repository.BibleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import javax.inject.Inject
 
@@ -31,6 +34,8 @@ data class SelectBibleUiState(
     val catalogBibles: List<Bible> = emptyList(),
     val downloadedBibles: List<Bible> = emptyList(),
     val downloadStatusById: Map<String, DownloadStatus> = emptyMap(),
+    val downloadProgressById: Map<String, Float> = emptyMap(),
+    val isOperationInProgress: Boolean = false,
 ) {
     val availableBibles: List<Bible>
         get() = catalogBibles
@@ -41,6 +46,7 @@ data class SelectBibleUiState(
 @HiltViewModel
 class SelectBibleViewModel @Inject constructor(
     private val bibleRepository: BibleRepository,
+    private val offlineBibleRepository: OfflineBibleRepository,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -48,6 +54,13 @@ class SelectBibleViewModel @Inject constructor(
     val uiState: StateFlow<SelectBibleUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            offlineBibleRepository.observeInstalledBibles().collect { installed ->
+                _uiState.update {
+                    it.copy(downloadedBibles = installed.sortedBy { b -> b.sortOrder })
+                }
+            }
+        }
         refresh()
     }
 
@@ -82,6 +95,8 @@ class SelectBibleViewModel @Inject constructor(
                             catalogBibles = list,
                             downloadedBibles = it.downloadedBibles,
                             downloadStatusById = it.downloadStatusById,
+                            downloadProgressById = it.downloadProgressById,
+                            isOperationInProgress = it.isOperationInProgress,
                         )
                     }
                 },
@@ -146,30 +161,61 @@ class SelectBibleViewModel @Inject constructor(
         }
     }
 
-    fun advanceDownload(bibleId: String) {
-        _uiState.update { state ->
-            val current = state.downloadStatusById[bibleId] ?: DownloadStatus.NOT_DOWNLOADED
-            when (current) {
-                DownloadStatus.NOT_DOWNLOADED -> {
-                    state.copy(
-                        downloadStatusById = state.downloadStatusById + (bibleId to DownloadStatus.DOWNLOADING),
-                    )
-                }
-                DownloadStatus.DOWNLOADING -> {
-                    val bible = state.availableBibles.find { it.id == bibleId } ?: return@update state
-                    state.copy(
-                        downloadedBibles = state.downloadedBibles + bible,
-                        downloadStatusById = state.downloadStatusById - bibleId,
-                    )
-                }
-                DownloadStatus.DOWNLOADED -> state
-            }
-        }
+    fun requestOfflineDownload(bibleId: String) {
+        val bible = _uiState.value.availableBibles.find { it.id == bibleId } ?: return
+        enqueueOfflineDownload(bible)
     }
 
     fun runPendingAutoDownload(bibleId: String) {
-        advanceDownload(bibleId)
-        advanceDownload(bibleId)
+        viewModelScope.launch {
+            val bible = _uiState.value.catalogBibles.find { it.id == bibleId } ?: return@launch
+            if (offlineBibleRepository.hasFullOffline(bible.shortName)) return@launch
+            if (_uiState.value.downloadedBibles.any { it.id == bibleId }) return@launch
+            if (_uiState.value.availableBibles.none { it.id == bibleId }) return@launch
+            enqueueOfflineDownload(bible)
+        }
+    }
+
+    fun removeDownloadedBible(bibleId: String) {
+        viewModelScope.launch {
+            val bible = _uiState.value.downloadedBibles.find { it.id == bibleId } ?: return@launch
+            _uiState.update { it.copy(isOperationInProgress = true) }
+            runCatching { offlineBibleRepository.purgeVersion(bible.shortName) }
+            _uiState.update { it.copy(isOperationInProgress = false) }
+        }
+    }
+
+    private fun enqueueOfflineDownload(bible: Bible) {
+        if (_uiState.value.downloadStatusById[bible.id] == DownloadStatus.DOWNLOADING) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    downloadStatusById = it.downloadStatusById + (bible.id to DownloadStatus.DOWNLOADING),
+                    downloadProgressById = it.downloadProgressById + (bible.id to 0.02f),
+                )
+            }
+            val result = offlineBibleRepository.downloadFullBible(bible) { p ->
+                withContext(Dispatchers.Main.immediate) {
+                    _uiState.update { s ->
+                        s.copy(downloadProgressById = s.downloadProgressById + (bible.id to p))
+                    }
+                }
+            }
+            _uiState.update { s ->
+                val clearedProgress = s.downloadProgressById - bible.id
+                if (result.isSuccess) {
+                    s.copy(
+                        downloadStatusById = s.downloadStatusById - bible.id,
+                        downloadProgressById = clearedProgress,
+                    )
+                } else {
+                    s.copy(
+                        downloadStatusById = s.downloadStatusById + (bible.id to DownloadStatus.NOT_DOWNLOADED),
+                        downloadProgressById = clearedProgress,
+                    )
+                }
+            }
+        }
     }
 
     private fun displayLanguageName(code: String): String {

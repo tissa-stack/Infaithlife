@@ -46,6 +46,9 @@
     <string name="interest_save_error">Couldn\'t save your interests. Try again.</string>
     <string name="interest_retry">Retry</string>
     <string name="interest_saving">Saving…</string>
+    <string name="network_connectivity_warning_title">Network connectivity issue</string>
+    <string name="network_connectivity_warning_body">Please check your internet connection and try again.</string>
+    <string name="network_connectivity_retry">Retry</string>
     <string name="bottom_tab_home">Home</string>
     <string name="bottom_tab_bible">Bible</string>
     <string name="bottom_tab_alarm">Alarm</string>
@@ -282,11 +285,15 @@
     <string name="bible_verses_load_error">Couldn\'t load this chapter. Check your connection and try again.</string>
     <string name="bible_verses_empty">No verses for this chapter.</string>
     <string name="bible_audio_load_error">Couldn\'t load audio. Check your connection and try again.</string>
+    <string name="bible_audio_network_required">Internet connection is required to play audio.</string>
     <string name="bible_back_content_description">Back</string>
     <string name="bible_search_content_description">Search languages</string>
     <string name="bible_search_hint">Search languages</string>
     <string name="bible_download_content_description">Download</string>
     <string name="bible_downloaded_content_description">Downloaded</string>
+    <string name="bible_remove_download_title">Remove Download</string>
+    <string name="bible_remove_download_message">Remove %1$s from downloads? Bible text and offline audio will be deleted from this device.</string>
+    <string name="bible_remove_download_confirm">Remove</string>
     <string name="bible_language_audio_content_description">Audio available</string>
     <string name="bible_home_title">THE HOLY BIBLE</string>
     <string name="bible_home_subtitle">Read, listen and discover</string>

@@ -11,20 +11,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,6 +37,7 @@ import com.infaithlife.android.presentation.bible.components.BibleLanguagePicker
 import com.infaithlife.android.presentation.bible.components.BibleLanguageSummaryCard
 import com.infaithlife.android.presentation.bible.components.BibleUiTokens
 import com.infaithlife.android.presentation.bible.components.BibleVersionsTopBar
+import com.infaithlife.android.presentation.common.NetworkErrorState
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.ui.theme.InFaithTheme
 
@@ -53,6 +54,7 @@ fun SelectBibleScreen(
     onConsumedPendingAutoDownload: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var removeCandidate by remember { mutableStateOf<Bible?>(null) }
     SelectBibleScreenContent(
         state = state,
         onBack = onBack,
@@ -64,9 +66,10 @@ fun SelectBibleScreen(
         onLanguageSearchQueryChange = viewModel::setLanguageSearchQuery,
         onLanguageSelected = viewModel::onLanguageSelected,
         onDownloadClick = { id ->
-            if (isGuest) onGuestDownloadBlocked(id) else viewModel.advanceDownload(id)
+            if (isGuest) onGuestDownloadBlocked(id) else viewModel.requestOfflineDownload(id)
         },
         onReadOnline = onReadOnline,
+        onDownloadedLongPress = { removeCandidate = it },
         modifier = modifier,
     )
 
@@ -75,6 +78,30 @@ fun SelectBibleScreen(
         if (isGuest) return@LaunchedEffect
         viewModel.runPendingAutoDownload(id)
         onConsumedPendingAutoDownload()
+    }
+
+    if (removeCandidate != null) {
+        val bible = removeCandidate!!
+        AlertDialog(
+            onDismissRequest = { removeCandidate = null },
+            title = { Text(text = stringResource(R.string.bible_remove_download_title)) },
+            text = { Text(text = stringResource(R.string.bible_remove_download_message, bible.shortName)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.removeDownloadedBible(bible.id)
+                        removeCandidate = null
+                    },
+                ) {
+                    Text(text = stringResource(R.string.bible_remove_download_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { removeCandidate = null }) {
+                    Text(text = stringResource(R.string.bible_collection_cancel))
+                }
+            },
+        )
     }
 }
 
@@ -91,10 +118,10 @@ private fun SelectBibleScreenContent(
     onLanguageSelected: (BibleLanguage) -> Unit,
     onDownloadClick: (String) -> Unit,
     onReadOnline: (Bible) -> Unit,
+    onDownloadedLongPress: (Bible) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
-    val primary = MaterialTheme.colorScheme.primary
 
     fun handleBack() {
         if (state.isLanguagePickerVisible) onCloseLanguagePicker() else onBack()
@@ -133,38 +160,13 @@ private fun SelectBibleScreenContent(
                             SelectBibleScreenShimmer(modifier = Modifier.fillMaxSize())
                         }
 
-                        state.loadError != null -> {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = state.loadError,
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFamily = OnboardingInter,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Button(
-                                    onClick = onRetry,
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                                    ),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.bible_versions_retry),
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontFamily = OnboardingInter,
-                                            fontWeight = FontWeight.Bold,
-                                        ),
-                                    )
-                                }
-                            }
+                        state.loadError != null -> NetworkErrorState(
+                            onRetry = onRetry,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+
+                        state.isOperationInProgress -> {
+                            SelectBibleScreenShimmer(modifier = Modifier.fillMaxSize())
                         }
 
                         else -> {
@@ -184,7 +186,8 @@ private fun SelectBibleScreenContent(
                                 item {
                                     BibleDownloadedSection(
                                         bibles = state.downloadedBibles,
-                                        onBibleClick = onBibleSelected
+                                        onBibleClick = onBibleSelected,
+                                        onBibleLongPress = onDownloadedLongPress,
                                     )
                                 }
                                 item { Spacer(modifier = Modifier.height(20.dp)) }
@@ -192,6 +195,7 @@ private fun SelectBibleScreenContent(
                                     BibleAvailableSection(
                                         bibles = state.availableBibles,
                                         downloadStatusById = state.downloadStatusById,
+                                        downloadProgressById = state.downloadProgressById,
                                         onDownloadClick = onDownloadClick,
                                         onReadOnlineClick = onReadOnline,
                                     )
@@ -229,6 +233,7 @@ private fun SelectBibleScreenPreview() {
             onLanguageSelected = {},
             onDownloadClick = {},
             onReadOnline = {},
+            onDownloadedLongPress = {},
         )
     }
 }

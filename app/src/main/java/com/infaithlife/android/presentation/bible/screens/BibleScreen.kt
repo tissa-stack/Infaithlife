@@ -1,6 +1,10 @@
 package com.infaithlife.android.presentation.bible.screens
 
+import android.content.Context.CONNECTIVITY_SERVICE
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -65,6 +69,7 @@ import com.infaithlife.android.presentation.bible.modal.BibleListenPlayerBottomS
 import com.infaithlife.android.presentation.bible.modal.BibleSaveToCollectionBottomSheet
 import com.infaithlife.android.presentation.bible.modal.BibleTimerOption
 import com.infaithlife.android.presentation.bible.modal.BibleVerseActionsBottomSheet
+import com.infaithlife.android.presentation.common.NetworkErrorState
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
 
@@ -463,39 +468,12 @@ fun BibleScreen(
                             )
                         }
 
-                        booksState.loadError != null -> {
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth(),
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = booksState.loadError.orEmpty(),
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Button(
-                                    onClick = { bibleBooksViewModel.retry(selectedBibleShortName) },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                                    ),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.bible_versions_retry),
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontFamily = OnboardingInter,
-                                            fontWeight = FontWeight.Bold,
-                                        ),
-                                    )
-                                }
-                            }
-                        }
+                        booksState.loadError != null -> NetworkErrorState(
+                            onRetry = { bibleBooksViewModel.retry(selectedBibleShortName) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                        )
 
                         else -> {
                             LazyColumn(
@@ -532,42 +510,15 @@ fun BibleScreen(
                             BibleChaptersListShimmer(modifier = Modifier.fillMaxSize())
                         }
 
-                        aligned && booksState.chaptersError != null -> {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(
-                                    text = booksState.chaptersError.orEmpty(),
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
+                        aligned && booksState.chaptersError != null -> NetworkErrorState(
+                            onRetry = {
+                                bibleBooksViewModel.retryChapters(
+                                    selectedBibleShortName,
+                                    bookNum,
                                 )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Button(
-                                    onClick = {
-                                        bibleBooksViewModel.retryChapters(
-                                            selectedBibleShortName,
-                                            bookNum,
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                                    ),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.bible_versions_retry),
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontFamily = OnboardingInter,
-                                            fontWeight = FontWeight.Bold,
-                                        ),
-                                    )
-                                }
-                            }
-                        }
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
 
                         chaptersForUi.isEmpty() -> {
                             Column(
@@ -641,6 +592,14 @@ fun BibleScreen(
                                 showVerseActions = true
                             },
                             onListenClick = {
+                                if (!isNetworkAvailable(context)) {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.bible_audio_network_required),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                    return@VerseOverviewBody
+                                }
                                 showVerseActions = false
                                 listenMode = true
                                 showListenPlayer = true
@@ -954,5 +913,13 @@ private fun mapPlayerPositionToApiTimeline(
         (positionMs.toDouble() * apiTimelineEndMs.toDouble() / actualFileDurationMs.toDouble())
             .roundToLong()
     return scaled.coerceIn(0L, apiTimelineEndMs)
+}
+
+private fun isNetworkAvailable(context: android.content.Context): Boolean {
+    val connectivityManager = context.getSystemService(CONNECTIVITY_SERVICE) as? ConnectivityManager
+        ?: return false
+    val network = connectivityManager.activeNetwork ?: return false
+    val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }
 

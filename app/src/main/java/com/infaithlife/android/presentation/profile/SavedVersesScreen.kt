@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.infaithlife.android.R
 import com.infaithlife.android.presentation.bible.modal.BibleCollectionItem
 import com.infaithlife.android.presentation.bible.modal.BibleCollectionListRow
+import com.infaithlife.android.presentation.common.NetworkErrorState
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.ui.theme.InFaithTheme
 import com.infaithlife.android.util.writeLog
@@ -82,6 +83,7 @@ fun SavedVersesScreen(
     onEnsureVerseAudio: (String) -> Unit = {},
     onToggleVersePlayback: (String) -> Unit = {},
     onBack: () -> Unit = {},
+    onRetryLoad: () -> Unit = {},
     onViewAllVerses: () -> Unit = {},
     onUnsaveVerse: (String) -> Unit = {},
     onCollectionClick: (BibleCollectionItem) -> Unit = {},
@@ -183,10 +185,9 @@ fun SavedVersesScreen(
                 SavedVerseCardShimmer()
             }
             !loadError.isNullOrBlank() -> {
-                Text(
-                    text = loadError,
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
-                    color = MaterialTheme.colorScheme.error,
+                NetworkErrorState(
+                    onRetry = onRetryLoad,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             latestVerse != null -> {

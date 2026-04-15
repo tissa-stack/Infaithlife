@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.infaithlife.android.R
+import com.infaithlife.android.presentation.common.NetworkErrorState
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
 
@@ -463,39 +464,10 @@ fun VerseOverviewBody(
                 }
 
                 contentError != null -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            text = contentError,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
-                            color = onSurface,
-                            textAlign = TextAlign.Center,
-                        )
-                        if (onRetryContent != null) {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Button(
-                                onClick = onRetryContent,
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.bible_versions_retry),
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontFamily = OnboardingInter,
-                                        fontWeight = FontWeight.Bold,
-                                    ),
-                                )
-                            }
-                        }
-                    }
+                    NetworkErrorState(
+                        onRetry = { onRetryContent?.invoke() },
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
 
                 verses.isEmpty() -> {

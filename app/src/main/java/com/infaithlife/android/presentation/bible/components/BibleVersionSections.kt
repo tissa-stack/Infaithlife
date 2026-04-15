@@ -18,6 +18,7 @@ import com.infaithlife.android.presentation.onboarding.OnboardingInter
 fun BibleDownloadedSection(
     bibles: List<Bible>,
     onBibleClick: (Bible) -> Unit,
+    onBibleLongPress: (Bible) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
@@ -29,6 +30,7 @@ fun BibleDownloadedSection(
                 downloadStatus = DownloadStatus.DOWNLOADED,
                 onDownloadAction = null,
                 onCardClick = { onBibleClick(bible) },
+                onCardLongClick = { onBibleLongPress(bible) },
                 modifier = Modifier.padding(top = BibleUiTokens.CardVerticalSpacing)
             )
         }
@@ -39,6 +41,7 @@ fun BibleDownloadedSection(
 fun BibleAvailableSection(
     bibles: List<Bible>,
     downloadStatusById: Map<String, DownloadStatus>,
+    downloadProgressById: Map<String, Float>,
     onDownloadClick: (String) -> Unit,
     onReadOnlineClick: (Bible) -> Unit,
     modifier: Modifier = Modifier
@@ -53,6 +56,7 @@ fun BibleAvailableSection(
                 bible = bible,
                 kind = BibleVersionCardKind.Available,
                 downloadStatus = status,
+                downloadProgress = downloadProgressById[bible.id],
                 onDownloadAction = { onDownloadClick(bible.id) },
                 onCardClick = null,
                 onReadOnlineClick = { onReadOnlineClick(bible) },

@@ -6,6 +6,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -121,10 +122,21 @@ fun AppBottomNavScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val alarmModels by blessedMomentsViewModel.alarms.collectAsStateWithLifecycle()
     val blessedAlarms = remember(alarmModels) { alarmModels.map { it.toBlessedMomentAlarm() } }
+    val selectBibleUi by selectBibleViewModel.uiState.collectAsStateWithLifecycle()
     var selectedTab by remember { mutableStateOf(BottomTab.Home) }
     var showNotifications by remember { mutableStateOf(false) }
     var selectedBibleVersion by rememberSaveable { mutableStateOf<String?>(null) }
-    var showSelectBibleScreen by rememberSaveable { mutableStateOf(true) }
+    // Default false: Bible tab goes directly to the reader, not the picker.
+    // showSelectBibleScreen is only set to true by the top-right version button in BibleScreen.
+    var showSelectBibleScreen by rememberSaveable { mutableStateOf(false) }
+
+    // Auto-select the first (default) Bible version when none has been chosen yet.
+    // Versions are cached in Room so this fires almost instantly on every launch.
+    LaunchedEffect(selectBibleUi.catalogBibles) {
+        if (selectedBibleVersion == null && selectBibleUi.catalogBibles.isNotEmpty()) {
+            selectedBibleVersion = selectBibleUi.catalogBibles.minByOrNull { it.sortOrder }?.shortName
+        }
+    }
     var showCreateBlessedMoment by rememberSaveable { mutableStateOf(false) }
     var editingBlessedAlarmId by rememberSaveable { mutableStateOf<String?>(null) }
     var showEditProfile by rememberSaveable { mutableStateOf(false) }
@@ -162,7 +174,7 @@ fun AppBottomNavScreen(
             GuestLoginReturn.ProfileTab -> selectedTab = BottomTab.Profile
             is GuestLoginReturn.BibleDownload -> {
                 selectedTab = BottomTab.Bible
-                showSelectBibleScreen = true
+                showSelectBibleScreen = true   // open picker so user can download the blocked bible
                 pendingBibleAutoDownloadId = p.bibleId
             }
         }
@@ -239,17 +251,11 @@ fun AppBottomNavScreen(
                     viewModel = homeViewModel,
                     onOpenNotifications = { showNotifications = true }
                 )
-                selectedTab == BottomTab.Bible && (selectedBibleVersion == null || showSelectBibleScreen) ->
+                // Version picker — opened only when user taps the top-right version button
+                selectedTab == BottomTab.Bible && showSelectBibleScreen ->
                     SelectBibleScreen(
                         viewModel = selectBibleViewModel,
-                        onBack = {
-                            if (selectedBibleVersion == null) {
-                                showNotifications = false
-                                selectedTab = BottomTab.Home
-                            } else {
-                                showSelectBibleScreen = false
-                            }
-                        },
+                        onBack = { showSelectBibleScreen = false },
                         onBibleSelected = { bible ->
                             selectedBibleVersion = bible.shortName
                             showSelectBibleScreen = false
@@ -265,9 +271,15 @@ fun AppBottomNavScreen(
                         pendingAutoDownloadBibleId = pendingBibleAutoDownloadId,
                         onConsumedPendingAutoDownload = { pendingBibleAutoDownloadId = null },
                     )
+                // Versions still loading from cache on very first install — show a brief spinner
+                selectedTab == BottomTab.Bible && selectedBibleVersion == null ->
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    }
+                // Main reader — shown immediately since books are prefetched from Room cache
                 selectedTab == BottomTab.Bible -> BibleScreen(
                     bibleBooksViewModel = bibleBooksViewModel,
-                    selectedBibleShortName = selectedBibleVersion ?: "NIV",
+                    selectedBibleShortName = selectedBibleVersion!!,
                     onBack = {
                         showNotifications = false
                         selectedTab = BottomTab.Home
@@ -384,6 +396,7 @@ fun AppBottomNavScreen(
                         showSavedVerses = false
                         showAllSavedVerses = false
                     },
+                    onRetryLoad = { profileViewModel.refreshSavedVersesPreview() },
                     onViewAllVerses = {
                         profileViewModel.loadAllSavedVerses()
                         showAllSavedVerses = true

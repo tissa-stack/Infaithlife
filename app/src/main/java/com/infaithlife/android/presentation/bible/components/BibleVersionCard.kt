@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,8 +55,11 @@ fun BibleVersionCard(
     bible: Bible,
     kind: BibleVersionCardKind,
     downloadStatus: DownloadStatus,
+    /** When set during [DownloadStatus.DOWNLOADING], drives the ring (0f..1f). */
+    downloadProgress: Float? = null,
     onDownloadAction: (() -> Unit)?,
     onCardClick: (() -> Unit)? = null,
+    onCardLongClick: (() -> Unit)? = null,
     /** For [BibleVersionCardKind.Available]: tap title area to read online (download control stays separate). */
     onReadOnlineClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -70,10 +74,10 @@ fun BibleVersionCard(
     val effectiveStatus =
         if (kind == BibleVersionCardKind.Downloaded) DownloadStatus.DOWNLOADED else downloadStatus
 
-    // Simulated progress until API provides bytes/total. Reaches near-complete, then user tap completes.
     val progress = remember(bible.id) { Animatable(0f) }
+    // Do not key on [downloadProgress]: it changes constantly and would restart this effect every tick.
     LaunchedEffect(effectiveStatus, bible.id) {
-        if (effectiveStatus == DownloadStatus.DOWNLOADING) {
+        if (effectiveStatus == DownloadStatus.DOWNLOADING && downloadProgress == null) {
             val start = progress.value.coerceAtLeast(0.05f)
             progress.snapTo(start)
             progress.animateTo(
@@ -85,6 +89,13 @@ fun BibleVersionCard(
         }
     }
 
+    val ringProgress = when {
+        effectiveStatus == DownloadStatus.DOWNLOADING && downloadProgress != null ->
+            downloadProgress.coerceIn(0f, 1f)
+        effectiveStatus == DownloadStatus.DOWNLOADING -> progress.value
+        else -> 0f
+    }
+
     val showInlineDownload =
         kind == BibleVersionCardKind.Available &&
             (effectiveStatus == DownloadStatus.NOT_DOWNLOADED ||
@@ -94,8 +105,11 @@ fun BibleVersionCard(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (kind != BibleVersionCardKind.Available && onCardClick != null) {
-                    Modifier.clickable(onClick = onCardClick)
+                if (kind != BibleVersionCardKind.Available && (onCardClick != null || onCardLongClick != null)) {
+                    Modifier.combinedClickable(
+                        onClick = { onCardClick?.invoke() },
+                        onLongClick = { onCardLongClick?.invoke() },
+                    )
                 } else {
                     Modifier
                 }
@@ -170,7 +184,7 @@ fun BibleVersionCard(
                             modifier = Modifier.size(44.dp)
                         ) {
                             CircularSwipeIndicator(
-                                progress = progress.value,
+                                progress = ringProgress,
                                 modifier = Modifier.size(20.dp),
                                 color = primary,
                                 trackColor = primary

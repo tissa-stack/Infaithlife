@@ -1,6 +1,7 @@
 package com.infaithlife.android.data.repository
 
 import com.infaithlife.android.data.auth.AuthTokenStore
+import com.infaithlife.android.data.local.db.InFaithDatabase
 import com.infaithlife.android.data.remote.api.InFaithApiService
 import com.infaithlife.android.data.remote.dto.LogoutRequest
 import com.infaithlife.android.data.remote.dto.OauthLoginRequest
@@ -16,6 +17,7 @@ class AuthRepositoryImpl @Inject constructor(
     private val api: InFaithApiService,
     private val authTokenStore: AuthTokenStore,
     private val sessionRepository: SessionRepository,
+    private val database: InFaithDatabase,
 ) : AuthRepository {
 
     override suspend fun signInWithGoogleIdToken(
@@ -61,6 +63,11 @@ class AuthRepositoryImpl @Inject constructor(
         }
         authTokenStore.clearSession()
         sessionRepository.clearAll()
+        // Wipe all Room-cached bible/calendar/daily-verse data so the next user
+        // starts fresh and cannot see a previous user's cached content.
+        // Session-scoped cache only. Offline Bible text uses a separate Room DB + identity
+        // store (`infaith_offline_identity`) so downloads stay per-account and survive logout.
+        runCatching { database.clearAllTables() }
     }
 
     private companion object {

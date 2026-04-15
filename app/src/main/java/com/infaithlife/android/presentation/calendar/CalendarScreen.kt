@@ -28,7 +28,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -52,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.infaithlife.android.R
+import com.infaithlife.android.presentation.common.NetworkErrorState
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
 import com.infaithlife.android.ui.theme.InFaithTheme
@@ -219,8 +219,7 @@ private fun CalendarContent(
                 if (uiState.isLoadingMonth) {
                     CalendarGridShimmer(weekRows = weekRows, isDark = isDark)
                 } else if (uiState.monthError != null) {
-                    CalendarErrorState(
-                        error = uiState.monthError,
+                    NetworkErrorState(
                         onRetry = onRetry,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -371,37 +370,6 @@ private fun ShimmerBox(
             .clip(shape)
             .background(color),
     )
-}
-
-// ---------------------------------------------------------------------------
-// Error state
-// ---------------------------------------------------------------------------
-
-@Composable
-private fun CalendarErrorState(
-    error: String,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.padding(vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = error,
-            style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
-            color = MaterialTheme.colorScheme.error,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        TextButton(onClick = onRetry) {
-            Text(
-                text = "Retry",
-                fontFamily = OnboardingInter,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------

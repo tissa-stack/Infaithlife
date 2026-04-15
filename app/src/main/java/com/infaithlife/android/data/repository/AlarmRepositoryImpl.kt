@@ -12,10 +12,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
 
 @Singleton
 class AlarmRepositoryImpl @Inject constructor(
+    @Named("alarm_store")
     private val dataStore: DataStore<Preferences>,
     private val gson: Gson,
 ) : AlarmRepository {

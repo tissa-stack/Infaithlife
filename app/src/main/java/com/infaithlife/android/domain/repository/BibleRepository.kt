@@ -75,5 +75,13 @@ interface BibleRepository {
     ): Result<Unit>
 
     suspend fun deleteCollection(collectionId: String): Result<Unit>
+
+    /**
+     * Background prefetch for fresh installs:
+     * fetches + caches bible versions and the books of the first (default) version
+     * so the Bible screen has instant data on first open.
+     * Safe to call concurrently; errors are swallowed silently.
+     */
+    suspend fun prefetchDefaultBible()
 }
 

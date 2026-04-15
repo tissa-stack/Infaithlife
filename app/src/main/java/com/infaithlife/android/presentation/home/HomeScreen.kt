@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.infaithlife.android.R
 import com.infaithlife.android.domain.model.DailyVerse
+import com.infaithlife.android.presentation.common.NetworkErrorState
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
 import com.infaithlife.android.ui.theme.InFaithTheme
@@ -69,6 +70,7 @@ fun HomeScreen(
         HomeScreenContent(
             dailyVerse = state.verse,
             loadError = state.loadError,
+            onRetry = viewModel::refresh,
             onOpenNotifications = onOpenNotifications,
             modifier = modifier,
         )
@@ -79,6 +81,7 @@ fun HomeScreen(
 fun HomeScreenContent(
     dailyVerse: DailyVerse?,
     loadError: String?,
+    onRetry: () -> Unit,
     onOpenNotifications: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -111,11 +114,11 @@ fun HomeScreenContent(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             if (loadError != null) {
-                Text(
-                    text = stringResource(R.string.home_daily_verse_load_hint),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.fillMaxWidth(),
+                NetworkErrorState(
+                    onRetry = onRetry,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 4.dp),
                 )
             }
             DailyPromiseCard(
@@ -455,6 +458,7 @@ private fun HomeScreenPreviewLight() {
             HomeScreenContent(
                 dailyVerse = null,
                 loadError = null,
+                onRetry = {},
                 onOpenNotifications = {},
             )
         }
@@ -469,6 +473,7 @@ private fun HomeScreenPreviewDark() {
             HomeScreenContent(
                 dailyVerse = null,
                 loadError = null,
+                onRetry = {},
                 onOpenNotifications = {},
             )
         }
