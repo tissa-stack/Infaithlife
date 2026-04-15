@@ -1,10 +1,16 @@
 package com.infaithlife.android.presentation.alarm
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,10 +22,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -39,12 +47,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import com.infaithlife.android.R
+import com.infaithlife.android.data.remote.dto.MusicTrackDto
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 
 enum class BlessedMomentOptionSheetKind {
@@ -66,13 +79,15 @@ fun BlessedMomentOptionBottomSheet(
     onDismiss: () -> Unit,
     messageType: String,
     onMessageTypeSave: (String) -> Unit,
-    selectedRingtone: String,
-    onRingtoneSave: (String) -> Unit,
+    selectedTrackId: String?,
+    selectedTrackName: String,
+    onTrackSave: (trackId: String?, trackName: String, trackFileUrl: String?) -> Unit,
+    alarmSoundViewModel: AlarmSoundViewModel,
     repeatOptions: List<String>,
     selectedRepeat: String,
     onRepeatSave: (String) -> Unit,
     alarmNameDraft: String,
-    onAlarmNameSave: (String) -> Unit
+    onAlarmNameSave: (String) -> Unit,
 ) {
     if (kind == BlessedMomentOptionSheetKind.Hidden) return
 
@@ -80,7 +95,10 @@ fun BlessedMomentOptionBottomSheet(
     val borderColor = if (isDark) primary.copy(alpha = 0.45f) else primary.copy(alpha = 0.55f)
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            alarmSoundViewModel.stopPreview()
+            onDismiss()
+        },
         sheetState = sheetState,
         containerColor = surface,
         dragHandle = {
@@ -103,7 +121,7 @@ fun BlessedMomentOptionBottomSheet(
     ) {
         when (kind) {
             BlessedMomentOptionSheetKind.MessageType -> {
-                val options = stringArrayResource(R.array.blessed_moments_message_type_options).toList()
+                val options = listOf("Infaith", "Bible Verse", "Prayer", "Worship")
                 var picked by remember(kind, messageType) { mutableStateOf(messageType) }
                 SheetHeader(
                     title = stringResource(R.string.blessed_moments_sheet_message_title),
@@ -227,99 +245,257 @@ fun BlessedMomentOptionBottomSheet(
             }
 
             BlessedMomentOptionSheetKind.AlarmSound -> {
-                val allRingtones = stringArrayResource(R.array.blessed_moments_ringtone_names).toList()
-                var query by remember(kind) { mutableStateOf("") }
-                val filtered =
-                    if (query.isBlank()) allRingtones
-                    else allRingtones.filter { it.contains(query.trim(), ignoreCase = true) }
-                fun selectRingtone(name: String) {
-                    onRingtoneSave(name)
-                    onDismiss()
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 24.dp)
-                ) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
-                        placeholder = {
-                            Text(
-                                stringResource(R.string.blessed_moments_search_music),
-                                color = onBackground.copy(alpha = 0.45f),
-                                fontFamily = OnboardingInter
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_search),
-                                contentDescription = null,
-                                tint = primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = primary,
-                            unfocusedBorderColor = borderColor,
-                            focusedTextColor = onBackground,
-                            unfocusedTextColor = onBackground,
-                            cursorColor = primary
-                        ),
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter)
-                    )
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(320.dp)
-                            .padding(horizontal = 12.dp)
-                    ) {
-                        items(filtered, key = { it }) { name ->
-                            val selected = name == selectedRingtone
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { selectRingtone(name) }
-                                    .padding(horizontal = 12.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_play),
-                                        contentDescription = null,
-                                        tint = primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Text(
-                                        text = name,
-                                        color = onBackground,
-                                        fontSize = 16.sp,
-                                        fontFamily = OnboardingInter
-                                    )
-                                }
-                                RadioButton(
-                                    selected = selected,
-                                    onClick = { selectRingtone(name) },
-                                    colors = RadioButtonDefaults.colors(
-                                        selectedColor = primary,
-                                        unselectedColor = primary
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
+                AlarmSoundSheet(
+                    primary = primary,
+                    onBackground = onBackground,
+                    isDark = isDark,
+                    borderColor = borderColor,
+                    viewModel = alarmSoundViewModel,
+                    selectedTrackId = selectedTrackId,
+                    onTrackSave = { trackId, trackName, trackUrl ->
+                        alarmSoundViewModel.stopPreview()
+                        onTrackSave(trackId, trackName, trackUrl)
+                        onDismiss()
+                    },
+                )
             }
 
             BlessedMomentOptionSheetKind.Hidden -> {}
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Alarm Sound sheet — API-driven, paginated, with shimmer and play preview
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun AlarmSoundSheet(
+    primary: Color,
+    onBackground: Color,
+    isDark: Boolean,
+    borderColor: Color,
+    viewModel: AlarmSoundViewModel,
+    selectedTrackId: String?,
+    onTrackSave: (trackId: String?, trackName: String, trackFileUrl: String?) -> Unit,
+) {
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val playingTrackId by viewModel.playingTrackId.collectAsStateWithLifecycle()
+    val tracks: LazyPagingItems<MusicTrackDto> = viewModel.tracks.collectAsLazyPagingItems()
+
+    Text(
+        text = stringResource(R.string.blessed_moments_sheet_sound_title),
+        color = onBackground,
+        fontSize = 18.sp,
+        fontFamily = OnboardingInter,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+    )
+
+    OutlinedTextField(
+        value = searchQuery,
+        onValueChange = { viewModel.onSearch(it) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 4.dp),
+        placeholder = {
+            Text(
+                stringResource(R.string.blessed_moments_search_music),
+                color = onBackground.copy(alpha = 0.45f),
+                fontFamily = OnboardingInter
+            )
+        },
+        leadingIcon = {
+            Icon(
+                painter = painterResource(R.drawable.ic_search),
+                contentDescription = null,
+                tint = primary,
+                modifier = Modifier.size(20.dp)
+            )
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = primary,
+            unfocusedBorderColor = borderColor,
+            focusedTextColor = onBackground,
+            unfocusedTextColor = onBackground,
+            cursorColor = primary
+        ),
+        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter)
+    )
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(360.dp)
+            .padding(horizontal = 12.dp),
+    ) {
+        // Initial load shimmer
+        if (tracks.loadState.refresh is LoadState.Loading) {
+            items(8) { ShimmerTrackRow(isDark = isDark) }
+        }
+
+        // Track rows
+        items(
+            count = tracks.itemCount,
+            key = tracks.itemKey { it.id ?: it.hashCode().toString() },
+        ) { index ->
+            val track = tracks[index]
+            if (track != null) {
+                TrackRow(
+                    track = track,
+                    isSelected = track.id == selectedTrackId,
+                    isPlaying = track.id == playingTrackId,
+                    primary = primary,
+                    onBackground = onBackground,
+                    onPlayToggle = { viewModel.togglePreview(track) },
+                    onSelect = { onTrackSave(track.id, track.title.orEmpty(), track.fileUrl) },
+                )
+            } else {
+                ShimmerTrackRow(isDark = isDark)
+            }
+        }
+
+        // Append load shimmer
+        if (tracks.loadState.append is LoadState.Loading) {
+            items(3) { ShimmerTrackRow(isDark = isDark) }
+        }
+
+        // Error state
+        if (tracks.loadState.refresh is LoadState.Error) {
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = "Failed to load tracks",
+                        color = MaterialTheme.colorScheme.error,
+                        fontFamily = OnboardingInter,
+                        fontSize = 14.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(onClick = { tracks.retry() }) {
+                        Text("Retry", color = primary, fontFamily = OnboardingInter)
+                    }
+                }
+            }
+        }
+    }
+    Spacer(modifier = Modifier.height(16.dp))
+}
+
+@Composable
+private fun TrackRow(
+    track: MusicTrackDto,
+    isSelected: Boolean,
+    isPlaying: Boolean,
+    primary: Color,
+    onBackground: Color,
+    onPlayToggle: () -> Unit,
+    onSelect: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onSelect)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+            IconButton(
+                onClick = onPlayToggle,
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(if (isPlaying) primary else primary.copy(alpha = 0.12f))
+            ) {
+                Icon(
+                    painter = painterResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
+                    contentDescription = if (isPlaying) "Stop preview" else "Play preview",
+                    tint = if (isPlaying) MaterialTheme.colorScheme.onPrimary else primary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = track.title.orEmpty(),
+                    color = if (isSelected) primary else onBackground,
+                    fontSize = 15.sp,
+                    fontFamily = OnboardingInter,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                )
+                if (!track.artist.isNullOrBlank()) {
+                    Text(
+                        text = track.artist,
+                        color = onBackground.copy(alpha = 0.55f),
+                        fontSize = 12.sp,
+                        fontFamily = OnboardingInter,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        RadioButton(
+            selected = isSelected,
+            onClick = onSelect,
+            colors = RadioButtonDefaults.colors(
+                selectedColor = primary,
+                unselectedColor = primary.copy(alpha = 0.5f),
+            )
+        )
+    }
+}
+
+@Composable
+private fun ShimmerTrackRow(isDark: Boolean) {
+    val transition = rememberInfiniteTransition(label = "shimmer")
+    val alpha by transition.animateFloat(
+        initialValue = 0.2f,
+        targetValue = 0.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(850, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "shimmerAlpha",
+    )
+    val color = if (isDark) Color.White.copy(alpha = alpha) else Color.Black.copy(alpha = alpha * 0.4f)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Column {
+            Box(
+                modifier = Modifier
+                    .width(160.dp)
+                    .height(14.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(color)
+            )
+            Spacer(modifier = Modifier.height(5.dp))
+            Box(
+                modifier = Modifier
+                    .width(100.dp)
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(color)
+            )
         }
     }
 }

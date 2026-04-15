@@ -19,11 +19,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,9 +37,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.infaithlife.android.R
 import com.infaithlife.android.navigation.GuestLoginReturn
 import com.infaithlife.android.presentation.guest.GuestLoginPromptOverlay
+import com.infaithlife.android.presentation.alarm.AlarmSoundViewModel
 import com.infaithlife.android.presentation.alarm.BlessedMomentAlarm
+import com.infaithlife.android.presentation.alarm.BlessedMomentsViewModel
 import com.infaithlife.android.presentation.alarm.BlessedMomentsScreen
 import com.infaithlife.android.presentation.alarm.CreateBlessedMomentScreen
+import com.infaithlife.android.presentation.alarm.toBlessedMomentAlarm
+import com.infaithlife.android.presentation.alarm.toAlarmModel
 import com.infaithlife.android.presentation.bible.screens.BibleScreen
 import com.infaithlife.android.presentation.calendar.CalendarScreen
 import com.infaithlife.android.presentation.bible.screens.BibleBooksViewModel
@@ -109,10 +113,14 @@ fun AppBottomNavScreen(
     onNavigateToGoogleSignIn: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val blessedMomentsViewModel: BlessedMomentsViewModel = hiltViewModel()
+    val alarmSoundViewModel: AlarmSoundViewModel = hiltViewModel()
     val profileUi by profileViewModel.uiState.collectAsStateWithLifecycle()
     val savedVersePlayback by profileViewModel.savedVersePlayback.collectAsStateWithLifecycle()
     val isGuest by shellViewModel.isGuest.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val alarmModels by blessedMomentsViewModel.alarms.collectAsStateWithLifecycle()
+    val blessedAlarms = remember(alarmModels) { alarmModels.map { it.toBlessedMomentAlarm() } }
     var selectedTab by remember { mutableStateOf(BottomTab.Home) }
     var showNotifications by remember { mutableStateOf(false) }
     var selectedBibleVersion by rememberSaveable { mutableStateOf<String?>(null) }
@@ -131,7 +139,6 @@ fun AppBottomNavScreen(
             profileViewModel.closeCollectionDetail()
         }
     }
-    val blessedAlarms = remember { mutableStateListOf<BlessedMomentAlarm>() }
     var guestLoginGate by remember { mutableStateOf<GuestLoginReturn?>(null) }
     var guestResumeApply by remember { mutableStateOf<GuestLoginReturn?>(null) }
     var pendingBibleAutoDownloadId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -281,25 +288,21 @@ fun AppBottomNavScreen(
                     key(editingId ?: "new_blessed_moment") {
                         CreateBlessedMomentScreen(
                             initialAlarm = alarmBeingEdited,
+                            alarmSoundViewModel = alarmSoundViewModel,
                             onBack = {
                                 showCreateBlessedMoment = false
                                 editingBlessedAlarmId = null
                             },
                             onSave = { saved ->
-                                if (editingId != null) {
-                                    val i = blessedAlarms.indexOfFirst { it.id == editingId }
-                                    if (i >= 0) {
-                                        blessedAlarms[i] = saved.copy(id = editingId)
-                                    }
-                                    editingBlessedAlarmId = null
-                                } else {
-                                    blessedAlarms.add(0, saved)
-                                }
+                                val model = if (editingId != null) saved.copy(id = editingId).toAlarmModel()
+                                else saved.toAlarmModel()
+                                blessedMomentsViewModel.save(model)
+                                editingBlessedAlarmId = null
                                 showCreateBlessedMoment = false
                             },
                             onDelete = if (editingId != null) {
                                 {
-                                    blessedAlarms.removeAll { it.id == editingId }
+                                    blessedMomentsViewModel.delete(editingId)
                                     editingBlessedAlarmId = null
                                     showCreateBlessedMoment = false
                                 }
@@ -312,10 +315,7 @@ fun AppBottomNavScreen(
                 selectedTab == BottomTab.Alarm -> BlessedMomentsScreen(
                     alarms = blessedAlarms,
                     onAlarmEnabledChange = { id, enabled ->
-                        val i = blessedAlarms.indexOfFirst { it.id == id }
-                        if (i >= 0) {
-                            blessedAlarms[i] = blessedAlarms[i].copy(enabled = enabled)
-                        }
+                        blessedMomentsViewModel.setEnabled(id, enabled)
                     },
                     onAddBlessedMoment = {
                         editingBlessedAlarmId = null

@@ -78,6 +78,7 @@ fun CreateBlessedMomentScreen(
     onBack: () -> Unit,
     onSave: (BlessedMomentAlarm) -> Unit = {},
     onDelete: (() -> Unit)? = null,
+    alarmSoundViewModel: AlarmSoundViewModel? = null,
     modifier: Modifier = Modifier
 ) {
     val isDark = isSystemInDarkTheme()
@@ -177,8 +178,10 @@ fun CreateBlessedMomentScreen(
         mutableStateOf(initialAlarm?.messageType ?: "Infaith")
     }
     var alarmSoundValue by rememberSaveable(saveKey) {
-        mutableStateOf(initialAlarm?.soundName ?: "Cherry Blossom")
+        mutableStateOf(initialAlarm?.soundName ?: "")
     }
+    var selectedTrackId by rememberSaveable(saveKey) { mutableStateOf(initialAlarm?.trackId) }
+    var selectedTrackFileUrl by rememberSaveable(saveKey) { mutableStateOf(initialAlarm?.trackFileUrl) }
     var repeatIntervalValue by rememberSaveable(saveKey) {
         mutableStateOf(initialAlarm?.repeatInterval ?: "5 min")
     }
@@ -252,6 +255,8 @@ fun CreateBlessedMomentScreen(
                                 selectedDaysMask = selectedDaysMask,
                                 messageType = messageTypeValue,
                                 soundName = alarmSoundValue,
+                                trackId = selectedTrackId,
+                                trackFileUrl = selectedTrackFileUrl,
                                 repeatInterval = repeatIntervalValue
                             )
                         )
@@ -587,23 +592,31 @@ fun CreateBlessedMomentScreen(
             }
         }
 
-        BlessedMomentOptionBottomSheet(
-            kind = activeSheetKind,
-            isDark = isDark,
-            primary = primary,
-            onBackground = onBackground,
-            surface = if (isDark) surfaceVariant.copy(alpha = 0.98f) else surface,
-            onDismiss = { dismissSheet() },
-            messageType = messageTypeValue,
-            onMessageTypeSave = { messageTypeValue = it },
-            selectedRingtone = alarmSoundValue,
-            onRingtoneSave = { alarmSoundValue = it },
-            repeatOptions = repeatIntervalOptions,
-            selectedRepeat = repeatIntervalValue,
-            onRepeatSave = { repeatIntervalValue = it },
-            alarmNameDraft = alarmNameValue,
-            onAlarmNameSave = { alarmNameValue = it }
-        )
+        if (alarmSoundViewModel != null) {
+            BlessedMomentOptionBottomSheet(
+                kind = activeSheetKind,
+                isDark = isDark,
+                primary = primary,
+                onBackground = onBackground,
+                surface = if (isDark) surfaceVariant.copy(alpha = 0.98f) else surface,
+                onDismiss = { dismissSheet() },
+                messageType = messageTypeValue,
+                onMessageTypeSave = { messageTypeValue = it },
+                selectedTrackId = selectedTrackId,
+                selectedTrackName = alarmSoundValue,
+                onTrackSave = { trackId, trackName, trackUrl ->
+                    selectedTrackId = trackId
+                    selectedTrackFileUrl = trackUrl
+                    alarmSoundValue = trackName
+                },
+                alarmSoundViewModel = alarmSoundViewModel,
+                repeatOptions = repeatIntervalOptions,
+                selectedRepeat = repeatIntervalValue,
+                onRepeatSave = { repeatIntervalValue = it },
+                alarmNameDraft = alarmNameValue,
+                onAlarmNameSave = { alarmNameValue = it }
+            )
+        }
     }
 }
 

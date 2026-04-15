@@ -247,6 +247,7 @@
     <string name="blessed_moments_sheet_repeat_title">Repeat interval</string>
     <string name="blessed_moments_sheet_alarm_name_title">Alarm name</string>
     <string name="blessed_moments_search_music">Search music</string>
+    <string name="blessed_moments_sheet_sound_title">Select alarm sound</string>
     <string name="blessed_moments_repeat_5">5 min</string>
     <string name="blessed_moments_repeat_10">10 min</string>
     <string name="blessed_moments_repeat_15">15 min</string>

@@ -1,5 +1,6 @@
 package com.infaithlife.android.presentation.alarm
 
+import com.infaithlife.android.domain.model.AlarmModel
 import java.util.UUID
 
 /** Single blessed moment alarm shown on [BlessedMomentsScreen]. */
@@ -13,7 +14,11 @@ data class BlessedMomentAlarm(
     val enabled: Boolean = true,
     val selectedDaysMask: Int = 0b11111,
     val messageType: String = "Infaith",
-    val soundName: String = "Cherry Blossom",
+    val soundName: String = "",
+    /** UUID of the selected music track from the API; null if none selected. */
+    val trackId: String? = null,
+    /** Streaming URL of the selected track used by [AlarmRingService]. */
+    val trackFileUrl: String? = null,
     val repeatInterval: String = "5 min"
 )
 
@@ -38,3 +43,33 @@ fun BlessedMomentAlarm.timePhase(): BlessedAlarmTimePhase = when (hour24()) {
 
 fun BlessedMomentAlarm.displayTime(): String =
     "${"%02d".format(hour12)}:${"%02d".format(minute)} ${if (isAm) "AM" else "PM"}"
+
+fun BlessedMomentAlarm.toAlarmModel(): AlarmModel = AlarmModel(
+    id = id,
+    hour12 = hour12,
+    minute = minute,
+    isAm = isAm,
+    title = title,
+    enabled = enabled,
+    selectedDaysMask = selectedDaysMask,
+    messageType = messageType,
+    soundName = soundName,
+    trackId = trackId,
+    trackFileUrl = trackFileUrl,
+    repeatInterval = repeatInterval,
+)
+
+fun AlarmModel.toBlessedMomentAlarm(): BlessedMomentAlarm = BlessedMomentAlarm(
+    id = id,
+    hour12 = hour12,
+    minute = minute,
+    isAm = isAm,
+    title = title,
+    enabled = enabled,
+    selectedDaysMask = selectedDaysMask,
+    messageType = messageType,
+    soundName = soundName,
+    trackId = trackId,
+    trackFileUrl = trackFileUrl,
+    repeatInterval = repeatInterval,
+)

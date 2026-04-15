@@ -82,7 +82,9 @@ class TokenRefreshInterceptor @Inject constructor(
             }
 
             if (refreshHttp == null || !refreshHttp.isSuccessful || refreshHttp.body() == null) {
-                refreshHttp?.raw()?.close()
+                // For non-2xx responses Retrofit does not consume the body, so close the error
+                // body (NOT raw()) to release the connection back to the pool.
+                refreshHttp?.errorBody()?.close()
                 runBlocking(Dispatchers.IO) {
                     sessionRepository.clearAuthAfterRefreshFailure()
                 }
@@ -90,11 +92,10 @@ class TokenRefreshInterceptor @Inject constructor(
                 return response
             }
 
-            val body = try {
-                refreshHttp.body()!!
-            } finally {
-                refreshHttp.raw().close()
-            }
+            // Retrofit already consumed and closed the raw response body during deserialization.
+            // Reading raw() after this point would throw IllegalStateException, so we access
+            // the already-converted body directly — no manual close needed.
+            val body = refreshHttp.body()!!
 
             val newAccess = body.accessToken?.trim().orEmpty()
             if (newAccess.isEmpty()) {

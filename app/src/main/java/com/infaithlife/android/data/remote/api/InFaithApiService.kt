@@ -1,5 +1,7 @@
 package com.infaithlife.android.data.remote.api
 
+import com.infaithlife.android.data.remote.dto.AlarmEventRequestDto
+import com.infaithlife.android.data.remote.dto.AlarmEventResponseDto
 import com.infaithlife.android.data.remote.dto.DailyVerseDto
 import com.infaithlife.android.data.remote.dto.GuestTokenResponse
 import com.infaithlife.android.data.remote.dto.InterestCatalogEntryDto
@@ -41,6 +43,9 @@ interface InFaithApiService {
 
     @GET("api/v1/daily-verses/today")
     suspend fun getTodayDailyVerse(@Query("lang") lang: String): DailyVerseDto
+
+    @POST("api/v1/alarms/events")
+    suspend fun postAlarmEvent(@Body body: AlarmEventRequestDto): AlarmEventResponseDto
 
     /** Optional connectivity probe. */
     @GET("/")
