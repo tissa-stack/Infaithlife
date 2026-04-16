@@ -1,10 +1,15 @@
 package com.infaithlife.android.presentation.bible.screens
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.data.models.BibleSearchHit
 import com.infaithlife.android.domain.repository.BibleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,8 +27,8 @@ data class BibleSearchUiState(
     val items: List<BibleSearchHit> = emptyList(),
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
-    val errorMessage: String? = null,
-    val validationError: String? = null,
+    /** Only UI for “no network”: connectivity banner; all other failures look like empty results. */
+    val showOfflineHelp: Boolean = false,
     val currentPage: Int = 1,
     val totalPages: Int = 1,
     val hasSearched: Boolean = false,
@@ -34,6 +39,7 @@ data class BibleSearchUiState(
 @HiltViewModel
 class BibleSearchViewModel @Inject constructor(
     private val bibleRepository: BibleRepository,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BibleSearchUiState())
@@ -51,8 +57,7 @@ class BibleSearchViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 queryInput = text,
-                validationError = null,
-                errorMessage = null,
+                showOfflineHelp = false,
             )
         }
         debouncedSearchJob?.cancel()
@@ -67,6 +72,7 @@ class BibleSearchViewModel @Inject constructor(
                             hasSearched = false,
                             loading = false,
                             loadingMore = false,
+                            showOfflineHelp = false,
                             currentPage = 1,
                             totalPages = 1,
                         )
@@ -79,7 +85,7 @@ class BibleSearchViewModel @Inject constructor(
                             hasSearched = false,
                             loading = false,
                             loadingMore = false,
-                            validationError = null,
+                            showOfflineHelp = false,
                             currentPage = 1,
                             totalPages = 1,
                         )
@@ -88,11 +94,13 @@ class BibleSearchViewModel @Inject constructor(
                 q.length > 200 -> {
                     _uiState.update {
                         it.copy(
-                            loading = false,
-                            loadingMore = false,
-                            validationError = "Use 2–200 characters.",
                             items = emptyList(),
                             hasSearched = false,
+                            loading = false,
+                            loadingMore = false,
+                            showOfflineHelp = false,
+                            currentPage = 1,
+                            totalPages = 1,
                         )
                     }
                 }
@@ -121,10 +129,6 @@ class BibleSearchViewModel @Inject constructor(
         }
     }
 
-    fun consumeError() {
-        _uiState.update { it.copy(errorMessage = null) }
-    }
-
     /** Call when opening/closing overlay so stale jobs don’t apply wrong version. */
     fun resetForClose() {
         debouncedSearchJob?.cancel()
@@ -139,15 +143,22 @@ class BibleSearchViewModel @Inject constructor(
                 it.copy(
                     loading = false,
                     loadingMore = false,
-                    errorMessage = "No Bible version selected.",
+                    showOfflineHelp = false,
                 )
             }
             return
         }
         if (append) {
-            _uiState.update { it.copy(loadingMore = true, errorMessage = null) }
+            _uiState.update {
+                it.copy(loadingMore = true, showOfflineHelp = false)
+            }
         } else {
-            _uiState.update { it.copy(loading = true, errorMessage = null, validationError = null) }
+            _uiState.update {
+                it.copy(
+                    loading = true,
+                    showOfflineHelp = false,
+                )
+            }
         }
         bibleRepository.searchVerses(
             q = trimmedQuery,
@@ -164,21 +175,62 @@ class BibleSearchViewModel @Inject constructor(
                         items = if (append) prev.items + result.items else result.items,
                         currentPage = result.page,
                         totalPages = result.totalPages.coerceAtLeast(1),
-                        errorMessage = null,
+                        showOfflineHelp = false,
                     )
                 }
             },
             onFailure = { e ->
+                if (e.shouldIgnoreSearchFailure()) {
+                    _uiState.update { prev ->
+                        prev.copy(loading = false, loadingMore = false)
+                    }
+                    return@fold
+                }
+                val offline = !appContext.isNetworkAvailable()
                 _uiState.update { prev ->
-                    prev.copy(
-                        loading = false,
-                        loadingMore = false,
-                        errorMessage = e.message ?: "Search failed.",
-                        items = if (!append) emptyList() else prev.items,
-                        hasSearched = if (!append) false else prev.hasSearched,
-                    )
+                    if (!append) {
+                        prev.copy(
+                            loading = false,
+                            loadingMore = false,
+                            showOfflineHelp = offline,
+                            hasSearched = !offline,
+                            items = emptyList(),
+                        )
+                    } else {
+                        prev.copy(
+                            loadingMore = false,
+                            showOfflineHelp = offline && prev.items.isEmpty(),
+                        )
+                    }
                 }
             },
         )
     }
+}
+
+private fun Context.isNetworkAvailable(): Boolean {
+    val connectivityManager =
+        getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+    val network = connectivityManager.activeNetwork ?: return false
+    val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+}
+
+private fun Throwable.shouldIgnoreSearchFailure(): Boolean {
+    if (this is CancellationException) return true
+    var c: Throwable? = cause
+    while (c != null) {
+        if (c is CancellationException) return true
+        c = c.cause
+    }
+    val m = message
+    if (m != null && m.contains("cancelled", ignoreCase = true)) {
+        if (m.contains("coroutine", ignoreCase = true) ||
+            m.contains("standalone", ignoreCase = true) ||
+            m.contains("job", ignoreCase = true)
+        ) {
+            return true
+        }
+    }
+    return false
 }

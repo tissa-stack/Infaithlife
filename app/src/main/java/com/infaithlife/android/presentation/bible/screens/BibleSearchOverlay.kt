@@ -139,16 +139,6 @@ fun BibleSearchOverlay(
                 ),
             )
 
-            val validationError = ui.validationError
-            if (validationError != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = validationError,
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-
             Spacer(modifier = Modifier.height(12.dp))
 
             when {
@@ -156,14 +146,14 @@ fun BibleSearchOverlay(
                     BibleVersesShimmer(modifier = Modifier.fillMaxSize())
                 }
 
-                ui.errorMessage != null && ui.items.isEmpty() && !ui.loading -> {
+                ui.showOfflineHelp && ui.items.isEmpty() && !ui.loading -> {
                     NetworkErrorState(
                         onRetry = { viewModel.retry() },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
 
-                ui.hasSearched && ui.items.isEmpty() && !ui.loading && ui.errorMessage == null -> {
+                ui.hasSearched && ui.items.isEmpty() && !ui.loading && !ui.showOfflineHelp -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
