@@ -21,17 +21,19 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -51,6 +53,13 @@ private val VoiceCardShape = RoundedCornerShape(12.dp)
 
 @Composable
 fun ChangeVoiceScreen(
+    loading: Boolean = false,
+    saving: Boolean = false,
+    selectedVoice: String = "female",
+    errorMessage: String? = null,
+    onAppear: () -> Unit = {},
+    onVoiceChanged: (String) -> Unit = {},
+    onDismissError: () -> Unit = {},
     onBack: () -> Unit = {},
     onSave: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -61,14 +70,32 @@ fun ChangeVoiceScreen(
     val subtitleColor = onBackground.copy(alpha = if (isDark) 0.75f else 0.60f)
     val cardColor =
         if (isDark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
-    var selectedVoice by rememberSaveable { mutableStateOf("male") }
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp, vertical = 30.dp)
-    ) {
+    LaunchedEffect(Unit) {
+        onAppear()
+    }
+
+    LaunchedEffect(errorMessage) {
+        val msg = errorMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        onDismissError()
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        if (loading) {
+            ChangeVoiceScreenShimmer(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp, vertical = 30.dp),
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 14.dp, vertical = 30.dp)
+            ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
@@ -105,8 +132,17 @@ fun ChangeVoiceScreen(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                ),
+                enabled = !saving,
             ) {
+                if (saving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
                 Text(
                     text = stringResource(R.string.profile_edit_save),
                     style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
@@ -132,7 +168,7 @@ fun ChangeVoiceScreen(
                     label = stringResource(R.string.profile_change_voice_male),
                     checked = selectedVoice == "male",
                     onCheckedChange = { checked ->
-                        if (checked) selectedVoice = "male"
+                        if (checked) onVoiceChanged("male")
                     },
                     primary = primary,
                     onBackground = onBackground
@@ -141,7 +177,7 @@ fun ChangeVoiceScreen(
                     label = stringResource(R.string.profile_change_voice_female),
                     checked = selectedVoice == "female",
                     onCheckedChange = { checked ->
-                        if (checked) selectedVoice = "female"
+                        if (checked) onVoiceChanged("female")
                     },
                     primary = primary,
                     onBackground = onBackground
@@ -169,6 +205,68 @@ fun ChangeVoiceScreen(
                 textAlign = TextAlign.Center
             )
         }
+            }
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun ChangeVoiceScreenShimmer(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            ShimmerBox(
+                modifier = Modifier.size(24.dp),
+                shape = RoundedCornerShape(999.dp),
+            )
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                ShimmerBox(
+                    modifier = Modifier
+                        .fillMaxWidth(0.55f)
+                        .height(24.dp),
+                    shape = RoundedCornerShape(6.dp),
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                ShimmerBox(
+                    modifier = Modifier
+                        .fillMaxWidth(0.38f)
+                        .height(14.dp),
+                    shape = RoundedCornerShape(4.dp),
+                )
+            }
+            ShimmerBox(
+                modifier = Modifier
+                    .width(72.dp)
+                    .height(36.dp),
+                shape = RoundedCornerShape(8.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+        ShimmerBox(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(130.dp),
+            shape = VoiceCardShape,
+        )
+        Spacer(modifier = Modifier.height(36.dp))
+        ShimmerBox(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(110.dp),
+            shape = VoiceCardShape,
+        )
     }
 }
 

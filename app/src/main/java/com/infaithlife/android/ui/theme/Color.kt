@@ -22,6 +22,10 @@ val LightOnSurfaceVariant = Color(0xFF757575)
 val LightOutline = Color(0xFFFFD4B8)
 val LightOutlineVariant = Color(0xFFFFE0CC)
 
+val LightModalScrim = Color(0xFFF5F5F5)
+
+
+
 // Dark
 val DarkBackground = Black
 val DarkSurface = Color(0xFF1C1C1C)
@@ -34,3 +38,7 @@ val DarkOnSurface = Color(0xFFF5F5F5)
 val DarkOnSurfaceVariant = Color(0xFFFFFFFF)
 val DarkOutline = BrandPrimary
 val DarkOutlineVariant = Color(0xFFCC5500)
+
+val DarkModalScrim = Color(0xFF181818)
+
+

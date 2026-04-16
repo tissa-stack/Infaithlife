@@ -9,6 +9,9 @@ import com.infaithlife.android.data.local.VerseCollectionsLocalStore
 import com.infaithlife.android.domain.repository.AuthRepository
 import com.infaithlife.android.domain.repository.BibleRepository
 import com.infaithlife.android.domain.repository.SessionRepository
+import com.infaithlife.android.domain.repository.UserActivityRepository
+import com.infaithlife.android.domain.repository.UserPreferencesRepository
+import com.infaithlife.android.domain.repository.UserProfileRepository
 import com.infaithlife.android.data.models.BibleCollection
 import com.infaithlife.android.data.models.SavedVerse
 import com.infaithlife.android.presentation.bible.audio.BibleAudioPlayer
@@ -16,6 +19,7 @@ import com.infaithlife.android.presentation.bible.modal.BibleCollectionItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +37,9 @@ class ProfileViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val bibleRepository: BibleRepository,
     private val sessionRepository: SessionRepository,
+    private val userActivityRepository: UserActivityRepository,
+    private val userPreferencesRepository: UserPreferencesRepository,
+    private val userProfileRepository: UserProfileRepository,
     private val verseCollectionsLocalStore: VerseCollectionsLocalStore,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
@@ -49,6 +56,9 @@ class ProfileViewModel @Inject constructor(
     private val _savedVersePlayback = MutableStateFlow(SavedVersePlaybackUi())
     val savedVersePlayback: StateFlow<SavedVersePlaybackUi> = _savedVersePlayback.asStateFlow()
 
+    private var activityStatsJob: Job? = null
+    private var serverProfileJob: Job? = null
+
     init {
         viewModelScope.launch {
             combine(
@@ -63,6 +73,28 @@ class ProfileViewModel @Inject constructor(
                             isGuest = guest,
                             profileLoading = false,
                         )
+                    }
+                    if (guest) {
+                        activityStatsJob?.cancel()
+                        activityStatsJob = null
+                        serverProfileJob?.cancel()
+                        serverProfileJob = null
+                        _uiState.update {
+                            it.copy(
+                                activityStatsLoading = false,
+                                serverProfileLoading = false,
+                                preferencesLoading = false,
+                                preferencesSaving = false,
+                                daysActive = 0,
+                                versesRead = 0,
+                            )
+                        }
+                    } else {
+                        activityStatsJob?.cancel()
+                        activityStatsJob = viewModelScope.launch { loadActivityStats() }
+                        serverProfileJob?.cancel()
+                        serverProfileJob = viewModelScope.launch { refreshServerProfileSnapshot(profile) }
+                        loadPrivacyPreferences()
                     }
                     syncVerseCollectionIdsFromServer()
                 }
@@ -103,6 +135,56 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
+    private suspend fun loadActivityStats() {
+        _uiState.update { it.copy(activityStatsLoading = true) }
+        userActivityRepository.getMyActivityStats()
+            .onSuccess { stats ->
+                _uiState.update {
+                    it.copy(
+                        daysActive = stats.daysActive,
+                        versesRead = stats.totalVersesRead,
+                        activityStatsLoading = false,
+                    )
+                }
+            }
+            .onFailure {
+                // Keep prior values, but stop showing shimmer.
+                _uiState.update { it.copy(activityStatsLoading = false) }
+            }
+    }
+
+    private suspend fun refreshServerProfileSnapshot(existing: GoogleProfileSnapshot) {
+        _uiState.update { it.copy(serverProfileLoading = true) }
+        userProfileRepository.getMyProfile()
+            .onSuccess { p ->
+                val serverAvatar = p.avatarUrl?.trim().orEmpty()
+                val serverFullName = p.fullName?.trim().orEmpty()
+                val serverFirst = p.firstName?.trim().orEmpty()
+                val serverLast = p.lastName?.trim().orEmpty()
+                val serverEmail = p.email?.trim().orEmpty()
+
+                val resolvedPhoto = serverAvatar.ifBlank { existing.photoUrl.orEmpty() }.ifBlank { null }
+                val resolvedDisplayName = serverFullName.ifBlank { existing.displayName }
+                val resolvedGiven = serverFirst.ifBlank { existing.givenName }
+                val resolvedFamily = serverLast.ifBlank { existing.familyName }
+                val resolvedEmail = serverEmail.ifBlank { existing.email }
+
+                sessionRepository.persistGoogleProfile(
+                    GoogleProfileSnapshot(
+                        displayName = resolvedDisplayName,
+                        givenName = resolvedGiven,
+                        familyName = resolvedFamily,
+                        email = resolvedEmail,
+                        photoUrl = resolvedPhoto,
+                    ),
+                )
+            }
+            .onFailure {
+                // If this fails, keep whatever we had (Google snapshot) but stop the shimmer.
+            }
+        _uiState.update { it.copy(serverProfileLoading = false) }
+    }
+
     fun confirmLogout() {
         viewModelScope.launch {
             _uiState.update { it.copy(logoutInProgress = true, logoutError = null) }
@@ -122,6 +204,121 @@ class ProfileViewModel @Inject constructor(
 
     fun consumeLogoutError() {
         _uiState.update { it.copy(logoutError = null) }
+    }
+
+    fun loadPrivacyPreferences(force: Boolean = false) {
+        val s = _uiState.value
+        if (s.preferencesLoading) return
+        if (!force && s.preferencesLoaded) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(preferencesLoading = true, preferencesError = null) }
+            userPreferencesRepository.getMyPreferences()
+                .onSuccess { p ->
+                    _uiState.update {
+                        it.copy(
+                            preferencesLoaded = true,
+                            preferencesLoading = false,
+                            preferencesError = null,
+                            privacyData = p.privacyData ?: true,
+                            privacyLocation = p.privacyLocation ?: true,
+                            privacyMarketing = p.privacyMarketing ?: true,
+                            languageCode = p.languageCode?.ifBlank { null } ?: "en",
+                            voiceGender = p.voiceGender?.ifBlank { null } ?: "female",
+                        )
+                    }
+                }
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(
+                            preferencesLoaded = true,
+                            preferencesLoading = false,
+                            preferencesError = e.localizedMessage?.takeIf { msg -> msg.isNotBlank() }
+                                ?: appContext.getString(R.string.profile_collection_action_failed),
+                        )
+                    }
+                }
+        }
+    }
+
+    private fun updatePrivacyPreferences(
+        privacyData: Boolean = _uiState.value.privacyData,
+        privacyLocation: Boolean = _uiState.value.privacyLocation,
+        privacyMarketing: Boolean = _uiState.value.privacyMarketing,
+    ) {
+        val before = _uiState.value
+        _uiState.update {
+            it.copy(
+                privacyData = privacyData,
+                privacyLocation = privacyLocation,
+                privacyMarketing = privacyMarketing,
+                preferencesSaving = true,
+                preferencesError = null,
+            )
+        }
+        viewModelScope.launch {
+            val request = com.infaithlife.android.data.remote.dto.UpdateMyPreferencesRequestDto(
+                voiceGender = before.voiceGender,
+                privacyData = privacyData,
+                privacyLocation = privacyLocation,
+                privacyMarketing = privacyMarketing,
+                languageCode = before.languageCode,
+            )
+            userPreferencesRepository.updateMyPreferences(request)
+                .onSuccess { p ->
+                    _uiState.update {
+                        it.copy(
+                            preferencesSaving = false,
+                            preferencesError = null,
+                            privacyData = p.privacyData ?: privacyData,
+                            privacyLocation = p.privacyLocation ?: privacyLocation,
+                            privacyMarketing = p.privacyMarketing ?: privacyMarketing,
+                            languageCode = p.languageCode?.ifBlank { null } ?: before.languageCode,
+                            voiceGender = p.voiceGender?.ifBlank { null } ?: before.voiceGender,
+                        )
+                    }
+                }
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(
+                            // revert optimistic state on failure
+                            preferencesSaving = false,
+                            privacyData = before.privacyData,
+                            privacyLocation = before.privacyLocation,
+                            privacyMarketing = before.privacyMarketing,
+                            preferencesError = e.localizedMessage?.takeIf { msg -> msg.isNotBlank() }
+                                ?: appContext.getString(R.string.profile_collection_action_failed),
+                        )
+                    }
+                }
+        }
+    }
+
+    fun setPrivacyData(enabled: Boolean) = updatePrivacyPreferences(privacyData = enabled)
+    fun setPrivacyLocation(enabled: Boolean) = updatePrivacyPreferences(privacyLocation = enabled)
+    fun setPrivacyMarketing(enabled: Boolean) = updatePrivacyPreferences(privacyMarketing = enabled)
+    fun consumePreferencesError() {
+        _uiState.update { it.copy(preferencesError = null) }
+    }
+
+    fun deleteMyAccount() {
+        if (_uiState.value.deleteAccountInProgress) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(deleteAccountInProgress = true, preferencesError = null) }
+            runCatching { authRepository.deleteMyAccount() }
+                .onSuccess {
+                    _events.send(ProfileEvent.SignedOut)
+                }
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(
+                            deleteAccountInProgress = false,
+                            preferencesError = e.localizedMessage?.takeIf { msg -> msg.isNotBlank() }
+                                ?: appContext.getString(R.string.profile_collection_action_failed),
+                        )
+                    }
+                }
+        }
     }
 
     fun refreshSavedVersesPreview() {
@@ -527,6 +724,21 @@ data class ProfileUiState(
     val isGuest: Boolean = false,
     /** True until first user profile + guest flags are read from DataStore. */
     val profileLoading: Boolean = true,
+    val activityStatsLoading: Boolean = false,
+    /** True while GET /users/me is syncing server profile into DataStore. */
+    val serverProfileLoading: Boolean = false,
+    val preferencesLoaded: Boolean = false,
+    val preferencesLoading: Boolean = false,
+    val preferencesSaving: Boolean = false,
+    val deleteAccountInProgress: Boolean = false,
+    val preferencesError: String? = null,
+    val privacyData: Boolean = true,
+    val privacyLocation: Boolean = true,
+    val privacyMarketing: Boolean = true,
+    val languageCode: String = "en",
+    val voiceGender: String = "female",
+    val daysActive: Int = 0,
+    val versesRead: Int = 0,
     val latestSavedVerse: SavedVerseListEntry? = null,
     val allSavedVerses: List<SavedVerseListEntry> = emptyList(),
     val savedVersesPreviewLoading: Boolean = false,

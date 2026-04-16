@@ -52,11 +52,16 @@ import com.infaithlife.android.presentation.bible.screens.SelectBibleScreen
 import com.infaithlife.android.presentation.bible.screens.SelectBibleViewModel
 import com.infaithlife.android.presentation.home.HomeScreen
 import com.infaithlife.android.presentation.home.HomeViewModel
+import com.infaithlife.android.presentation.profile.AboutLegalRoute
 import com.infaithlife.android.presentation.profile.AboutScreen
+import com.infaithlife.android.presentation.profile.LegalDocumentScreen
 import com.infaithlife.android.presentation.profile.AllSavedVersesScreen
+import com.infaithlife.android.presentation.profile.ChangeVoiceEvent
 import com.infaithlife.android.presentation.profile.ChangeVoiceScreen
+import com.infaithlife.android.presentation.profile.ChangeVoiceViewModel
 import com.infaithlife.android.presentation.profile.EditProfileScreen
 import com.infaithlife.android.presentation.profile.HelpSupportScreen
+import com.infaithlife.android.presentation.profile.HelpSupportViewModel
 import com.infaithlife.android.presentation.profile.ProfileMenuOption
 import com.infaithlife.android.presentation.profile.PrivacySettingsScreen
 import com.infaithlife.android.presentation.profile.ProfileScreen
@@ -116,7 +121,11 @@ fun AppBottomNavScreen(
 ) {
     val blessedMomentsViewModel: BlessedMomentsViewModel = hiltViewModel()
     val alarmSoundViewModel: AlarmSoundViewModel = hiltViewModel()
+    val changeVoiceViewModel: ChangeVoiceViewModel = hiltViewModel()
+    val helpSupportViewModel: HelpSupportViewModel = hiltViewModel()
     val profileUi by profileViewModel.uiState.collectAsStateWithLifecycle()
+    val changeVoiceUi by changeVoiceViewModel.uiState.collectAsStateWithLifecycle()
+    val helpSupportUi by helpSupportViewModel.uiState.collectAsStateWithLifecycle()
     val savedVersePlayback by profileViewModel.savedVersePlayback.collectAsStateWithLifecycle()
     val isGuest by shellViewModel.isGuest.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -144,6 +153,7 @@ fun AppBottomNavScreen(
     var showPrivacySettings by rememberSaveable { mutableStateOf(false) }
     var showHelpSupport by rememberSaveable { mutableStateOf(false) }
     var showAbout by rememberSaveable { mutableStateOf(false) }
+    var aboutLegalKey by rememberSaveable { mutableStateOf<String?>(null) }
     var showSavedVerses by rememberSaveable { mutableStateOf(false) }
     var showAllSavedVerses by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(showSavedVerses) {
@@ -180,6 +190,18 @@ fun AppBottomNavScreen(
         }
     }
 
+    LaunchedEffect(changeVoiceViewModel) {
+        changeVoiceViewModel.events.collect { event ->
+            when (event) {
+                ChangeVoiceEvent.Saved -> showChangeVoice = false
+            }
+        }
+    }
+
+    LaunchedEffect(showAbout) {
+        if (!showAbout) aboutLegalKey = null
+    }
+
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
@@ -210,6 +232,7 @@ fun AppBottomNavScreen(
                                 showPrivacySettings = false
                                 showHelpSupport = false
                                 showAbout = false
+                                aboutLegalKey = null
                                 showSavedVerses = false
                                 showAllSavedVerses = false
                             }
@@ -285,7 +308,7 @@ fun AppBottomNavScreen(
                         selectedTab = BottomTab.Home
                     },
                     onOpenSelectBible = { showSelectBibleScreen = true },
-                    bibleCollections = profileUi.verseCollections,
+                    bibleCollections = if (profileUi.collectionsLoading) emptyList() else profileUi.verseCollections,
                     onCreateBibleCollection = { name, cb ->
                         profileViewModel.createVerseCollection(name, cb)
                     },
@@ -406,18 +429,66 @@ fun AppBottomNavScreen(
                     onToggleVersePlayback = { profileViewModel.toggleSavedVersePlayback(it) },
                     onCollectionClick = { profileViewModel.openCollectionDetail(it) },
                 )
+                selectedTab == BottomTab.Profile && showAbout && aboutLegalKey != null -> {
+                    val key = aboutLegalKey!!
+                    val legalTitle = when (key) {
+                        AboutLegalRoute.PRIVACY -> stringResource(R.string.profile_about_privacy_policy)
+                        AboutLegalRoute.TERMS -> stringResource(R.string.profile_about_terms)
+                        AboutLegalRoute.LICENSES -> stringResource(R.string.profile_about_licenses)
+                        else -> ""
+                    }
+                    LegalDocumentScreen(
+                        documentKey = key,
+                        title = legalTitle,
+                        onBack = { aboutLegalKey = null },
+                    )
+                }
                 selectedTab == BottomTab.Profile && showAbout -> AboutScreen(
-                    onBack = { showAbout = false }
+                    onBack = { showAbout = false },
+                    onPrivacyPolicy = { aboutLegalKey = AboutLegalRoute.PRIVACY },
+                    onTerms = { aboutLegalKey = AboutLegalRoute.TERMS },
+                    onLicenses = { aboutLegalKey = AboutLegalRoute.LICENSES },
                 )
                 selectedTab == BottomTab.Profile && showHelpSupport -> HelpSupportScreen(
+                    faqs = helpSupportUi.faqs,
+                    faqsLoading = helpSupportUi.faqsLoading,
+                    faqsError = helpSupportUi.faqsError,
+                    ticketSubmitting = helpSupportUi.ticketSubmitting,
+                    ticketError = helpSupportUi.ticketError,
+                    ticketSuccessNonce = helpSupportUi.ticketSuccessNonce,
+                    onAppear = { helpSupportViewModel.loadFaqs(force = true) },
+                    onRetryFaqs = { helpSupportViewModel.loadFaqs(force = true) },
+                    onSubmitConcern = { helpSupportViewModel.submitBugReport(it) },
+                    onDismissTicketError = { helpSupportViewModel.consumeTicketError() },
+                    onDismissFaqsError = { helpSupportViewModel.consumeFaqsError() },
                     onBack = { showHelpSupport = false }
                 )
                 selectedTab == BottomTab.Profile && showPrivacySettings -> PrivacySettingsScreen(
-                    onBack = { showPrivacySettings = false }
+                    loading = profileUi.preferencesLoading && !profileUi.preferencesLoaded,
+                    saving = profileUi.preferencesSaving,
+                    deleteInProgress = profileUi.deleteAccountInProgress,
+                    privacyData = profileUi.privacyData,
+                    privacyLocation = profileUi.privacyLocation,
+                    privacyMarketing = profileUi.privacyMarketing,
+                    errorMessage = profileUi.preferencesError,
+                    onAppear = { profileViewModel.loadPrivacyPreferences() },
+                    onPrivacyDataChanged = { profileViewModel.setPrivacyData(it) },
+                    onPrivacyLocationChanged = { profileViewModel.setPrivacyLocation(it) },
+                    onPrivacyMarketingChanged = { profileViewModel.setPrivacyMarketing(it) },
+                    onDismissError = { profileViewModel.consumePreferencesError() },
+                    onBack = { showPrivacySettings = false },
+                    onDeleteAccount = { profileViewModel.deleteMyAccount() },
                 )
                 selectedTab == BottomTab.Profile && showChangeVoice -> ChangeVoiceScreen(
+                    loading = changeVoiceUi.loading,
+                    saving = changeVoiceUi.saving,
+                    selectedVoice = changeVoiceUi.selectedVoice,
+                    errorMessage = changeVoiceUi.errorMessage,
+                    onAppear = { changeVoiceViewModel.loadPreferences() },
+                    onVoiceChanged = { changeVoiceViewModel.selectVoice(it) },
+                    onDismissError = { changeVoiceViewModel.consumeError() },
                     onBack = { showChangeVoice = false },
-                    onSave = { showChangeVoice = false }
+                    onSave = { changeVoiceViewModel.saveVoice() }
                 )
                 selectedTab == BottomTab.Profile && showEditProfile -> EditProfileScreen(
                     googleProfile = profileUi.googleProfile,
@@ -429,7 +500,9 @@ fun AppBottomNavScreen(
                 selectedTab == BottomTab.Profile -> ProfileScreen(
                     googleProfile = profileUi.googleProfile,
                     isGuest = profileUi.isGuest,
-                    profileLoading = profileUi.profileLoading,
+                    profileLoading = profileUi.profileLoading || profileUi.activityStatsLoading || profileUi.serverProfileLoading,
+                    daysActive = profileUi.daysActive,
+                    versesRead = profileUi.versesRead,
                     onEditHeader = {
                         showEditProfile = true
                         showChangeVoice = false
@@ -478,6 +551,7 @@ fun AppBottomNavScreen(
                             showAllSavedVerses = false
                         } else if (option == ProfileMenuOption.About) {
                             showAbout = true
+                            aboutLegalKey = null
                             showEditProfile = false
                             showChangeVoice = false
                             showPrivacySettings = false

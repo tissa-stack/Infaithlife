@@ -129,6 +129,8 @@ fun ProfileScreen(
     googleProfile: GoogleProfileSnapshot = GoogleProfileSnapshot.Empty,
     isGuest: Boolean = false,
     profileLoading: Boolean = false,
+    daysActive: Int = 0,
+    versesRead: Int = 0,
     onEditHeader: () -> Unit = {},
     logoutInProgress: Boolean = false,
     logoutError: String? = null,
@@ -259,7 +261,7 @@ fun ProfileScreen(
             ) {
                 ActivityStatCard(
                     iconRes = R.drawable.ic_calendar,
-                    value = stringResource(R.string.profile_days_active_value),
+                    value = daysActive.toString(),
                     label = stringResource(R.string.profile_days_active_label),
                     primary = primary,
                     onBackground = onBackground,
@@ -268,7 +270,7 @@ fun ProfileScreen(
                 )
                 ActivityStatCard(
                     iconRes = R.drawable.ic_book,
-                    value = stringResource(R.string.profile_verses_read_value),
+                    value = versesRead.toString(),
                     label = stringResource(R.string.profile_verses_read_label),
                     primary = primary,
                     onBackground = onBackground,

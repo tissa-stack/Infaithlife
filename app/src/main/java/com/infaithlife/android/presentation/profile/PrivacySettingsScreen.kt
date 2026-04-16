@@ -20,17 +20,20 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +53,18 @@ private val DeleteRed = androidx.compose.ui.graphics.Color(0xFFA00000)
 
 @Composable
 fun PrivacySettingsScreen(
+    loading: Boolean = false,
+    saving: Boolean = false,
+    deleteInProgress: Boolean = false,
+    privacyData: Boolean = true,
+    privacyLocation: Boolean = true,
+    privacyMarketing: Boolean = true,
+    errorMessage: String? = null,
+    onAppear: () -> Unit = {},
+    onPrivacyDataChanged: (Boolean) -> Unit = {},
+    onPrivacyLocationChanged: (Boolean) -> Unit = {},
+    onPrivacyMarketingChanged: (Boolean) -> Unit = {},
+    onDismissError: () -> Unit = {},
     onBack: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -61,13 +76,25 @@ fun PrivacySettingsScreen(
     val cardColor =
         if (isDark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
     val cardBorder = BorderStroke(1.dp, primary.copy(alpha = if (isDark) 0.35f else 0.30f))
-
-    var activityTracking by rememberSaveable { mutableStateOf(true) }
-    var locationAccess by rememberSaveable { mutableStateOf(true) }
-    var marketingEmails by rememberSaveable { mutableStateOf(true) }
+    val snackbarHostState = remember { SnackbarHostState() }
     var showDeleteAccountConfirm by remember { mutableStateOf(false) }
 
+    LaunchedEffect(Unit) { onAppear() }
+
+    LaunchedEffect(errorMessage) {
+        val msg = errorMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        onDismissError()
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
+    if (loading) {
+        PrivacySettingsScreenShimmer(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 30.dp)
+        )
+    } else {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -116,8 +143,9 @@ fun PrivacySettingsScreen(
             PrivacyToggleRow(
                 title = stringResource(R.string.profile_privacy_activity_tracking),
                 subtitle = stringResource(R.string.profile_privacy_activity_tracking_subtitle),
-                checked = activityTracking,
-                onCheckedChange = { activityTracking = it },
+                checked = privacyData,
+                onCheckedChange = onPrivacyDataChanged,
+                enabled = !saving && !deleteInProgress,
                 primary = primary,
                 onBackground = onBackground
             )
@@ -125,8 +153,9 @@ fun PrivacySettingsScreen(
             PrivacyToggleRow(
                 title = stringResource(R.string.profile_privacy_location_access),
                 subtitle = stringResource(R.string.profile_privacy_location_access_subtitle),
-                checked = locationAccess,
-                onCheckedChange = { locationAccess = it },
+                checked = privacyLocation,
+                onCheckedChange = onPrivacyLocationChanged,
+                enabled = !saving && !deleteInProgress,
                 primary = primary,
                 onBackground = onBackground
             )
@@ -143,8 +172,9 @@ fun PrivacySettingsScreen(
                 PrivacyToggleRow(
                     title = stringResource(R.string.profile_privacy_marketing_emails),
                     subtitle = stringResource(R.string.profile_privacy_marketing_emails_subtitle),
-                    checked = marketingEmails,
-                    onCheckedChange = { marketingEmails = it },
+                    checked = privacyMarketing,
+                    onCheckedChange = onPrivacyMarketingChanged,
+                    enabled = !saving && !deleteInProgress,
                     primary = primary,
                     onBackground = onBackground
                 )
@@ -157,6 +187,7 @@ fun PrivacySettingsScreen(
 
         Button(
             onClick = { showDeleteAccountConfirm = true },
+            enabled = !deleteInProgress,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(36.dp),
@@ -166,12 +197,22 @@ fun PrivacySettingsScreen(
                 contentColor = androidx.compose.ui.graphics.Color.White
             )
         ) {
-            Text(
-                text = stringResource(R.string.profile_privacy_delete_account),
-                style = MaterialTheme.typography.titleSmall.copy(fontFamily = OnboardingInter),
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (deleteInProgress) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        color = androidx.compose.ui.graphics.Color.White,
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Text(
+                    text = stringResource(R.string.profile_privacy_delete_account),
+                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = OnboardingInter),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(18.dp))
@@ -185,13 +226,20 @@ fun PrivacySettingsScreen(
         )
     }
 
-    DestructiveConfirmationDialog(
-        visible = showDeleteAccountConfirm,
-        onDismissRequest = { showDeleteAccountConfirm = false },
-        title = stringResource(R.string.profile_delete_account_confirm_title),
-        message = stringResource(R.string.profile_privacy_delete_warning),
-        confirmButtonLabel = stringResource(R.string.profile_dialog_delete),
-        onConfirm = onDeleteAccount
+        DestructiveConfirmationDialog(
+            visible = showDeleteAccountConfirm,
+            onDismissRequest = { if (!deleteInProgress) showDeleteAccountConfirm = false },
+            title = stringResource(R.string.profile_delete_account_confirm_title),
+            message = stringResource(R.string.profile_privacy_delete_warning),
+            confirmButtonLabel = stringResource(R.string.profile_dialog_delete),
+            onConfirm = onDeleteAccount
+        )
+    }
+    SnackbarHost(
+        hostState = snackbarHostState,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
     )
     }
 }
@@ -230,6 +278,7 @@ private fun PrivacyToggleRow(
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
     primary: androidx.compose.ui.graphics.Color,
     onBackground: androidx.compose.ui.graphics.Color
 ) {
@@ -257,6 +306,7 @@ private fun PrivacyToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
+            enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = androidx.compose.ui.graphics.Color.White,
                 checkedTrackColor = primary,
@@ -268,6 +318,62 @@ private fun PrivacyToggleRow(
             modifier = Modifier
                 .width(39.dp)
                 .height(24.dp)
+        )
+    }
+}
+
+@Composable
+private fun PrivacySettingsScreenShimmer(modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+        ) {
+            ShimmerBox(
+                modifier = Modifier
+                    .padding(top = 9.dp)
+                    .size(18.dp),
+                shape = RoundedCornerShape(999.dp),
+            )
+            Spacer(modifier = Modifier.width(18.dp))
+            Column {
+                ShimmerBox(
+                    modifier = Modifier
+                        .width(160.dp)
+                        .height(24.dp),
+                    shape = RoundedCornerShape(6.dp),
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                ShimmerBox(
+                    modifier = Modifier
+                        .width(120.dp)
+                        .height(14.dp),
+                    shape = RoundedCornerShape(4.dp),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+        repeat(2) {
+            ShimmerBox(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(if (it == 0) 180.dp else 140.dp),
+                shape = PrivacyCardShape,
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+        ShimmerBox(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(36.dp),
+            shape = RoundedCornerShape(10.dp),
+        )
+        Spacer(modifier = Modifier.height(18.dp))
+        ShimmerBox(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp),
+            shape = RoundedCornerShape(6.dp),
         )
     }
 }

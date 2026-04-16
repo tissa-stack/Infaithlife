@@ -85,7 +85,7 @@ fun BibleListenPlayerBottomSheet(
                 }
             },
             sheetState = listenSheetState,
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
             dragHandle = { BibleBottomSheetDragHandle() },
             shape = RoundedCornerShape(0.dp)
         ) {

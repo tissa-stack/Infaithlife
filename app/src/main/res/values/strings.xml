@@ -122,6 +122,14 @@
     <string name="profile_help_raise_concern">Raise a concern</string>
     <string name="profile_help_faq_question">How do I find churches near me?</string>
     <string name="profile_help_faq_answer">Go to Profile &gt; Change Home Church and allow location access. The app will show churches near your location.</string>
+    <string name="profile_help_concern_dialog_title">Raise a concern</string>
+    <string name="profile_help_concern_dialog_body">Tell us what went wrong or what we should improve. Please include enough detail for us to reproduce the issue.</string>
+    <string name="profile_help_concern_hint">Describe your concern</string>
+    <string name="profile_help_action_cancel">Cancel</string>
+    <string name="profile_help_action_send">Send</string>
+    <string name="profile_help_faqs_empty">No FAQs are available right now.</string>
+    <string name="profile_help_faqs_retry">Try again</string>
+    <string name="profile_help_ticket_sent">Thanks — we received your message.</string>
     <string name="profile_about_title">About Us</string>
     <string name="profile_about_version_label">Version 1.2.0</string>
     <string name="profile_about_intro">Connecting believers worldwide through digital fellowship, spiritual growth, and community engagement. Join thousands of Christians on their faith journey.</string>

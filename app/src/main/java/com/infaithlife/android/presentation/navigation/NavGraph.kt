@@ -35,6 +35,16 @@ fun NavHostController.navigateToOnboardingRoot() {
     }
 }
 
+/** After refresh failure / session theft — skip marketing onboarding and land on sign-in. */
+fun NavHostController.navigateToSignInRoot() {
+    while (popBackStack()) {
+        // drain back stack
+    }
+    navigate(Routes.ONBOARDING_2) {
+        launchSingleTop = true
+    }
+}
+
 @Composable
 fun InFaithNavHost(
     navController: NavHostController,
@@ -44,7 +54,7 @@ fun InFaithNavHost(
     val rootVm: RootNavViewModel = hiltViewModel()
     LaunchedEffect(rootVm, navController) {
         rootVm.forceLogout.collect {
-            navController.navigateToOnboardingRoot()
+            navController.navigateToSignInRoot()
         }
     }
 

@@ -81,8 +81,10 @@ fun BibleCollectionListRow(
     val showPreview = !previewVerseText.isNullOrBlank()
     val rowBg = when {
         selected -> primary
-        isDark -> scheme.surface
-        else -> scheme.surface
+        isDark -> MaterialTheme.colorScheme.background.copy(
+            0.3f
+        )
+        else -> MaterialTheme.colorScheme.surfaceVariant
     }
     val titleColor = if (selected) scheme.onPrimary else primary
     val showCardOutline = !isDark && !selected
@@ -139,7 +141,7 @@ fun BibleCollectionListRow(
             Spacer(modifier = Modifier.width(8.dp))
             val verseBoxBg = when {
                 selected -> SelectedCollectionVerseInset
-                isDark -> DarkCollectionVerseInset
+                isDark -> MaterialTheme.colorScheme.background
                 else -> scheme.surface
             }
             val verseBoxBorder = !selected
@@ -219,9 +221,9 @@ fun BibleSaveToCollectionBottomSheet(
     if (!visible) return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val sheetBg = if (isSystemInDarkTheme()) {
-        MaterialTheme.colorScheme.background
+        MaterialTheme.colorScheme.surfaceContainer
     } else {
-        MaterialTheme.colorScheme.surface
+        MaterialTheme.colorScheme.surfaceContainer
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -297,7 +299,9 @@ fun BibleSaveToCollectionSheetContent(
                 Spacer(modifier = Modifier.height(22.dp))
                 Button(
                     onClick = { page = SaveCollectionSheetPage.CREATE },
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = primary),
                     shape = RoundedCornerShape(12.dp)
                 ) {
@@ -315,7 +319,9 @@ fun BibleSaveToCollectionSheetContent(
                     right = stringResource(R.string.bible_collection_save),
                     onLeft = onDone,
                     rightEnabled = nameInput.trim().isNotEmpty() && !saving,
-                    rightColor = if (nameInput.trim().isNotEmpty() && !saving) onSurface else onSurface.copy(alpha = 0.42f),
+                    rightColor = if (nameInput.trim()
+                            .isNotEmpty() && !saving
+                    ) onSurface else onSurface.copy(alpha = 0.42f),
                     onRight = {
                         val trimmed = nameInput.trim()
                         if (trimmed.isNotEmpty() && !saving) {
@@ -482,7 +488,16 @@ private fun SavedVerseCard(
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
-                Column {
+                Column(
+                    modifier = Modifier
+                        .background(
+                            color = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.background.copy(
+                                0.3f
+                            ) else MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        .padding(12.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
@@ -505,8 +520,9 @@ private fun SavedVerseCard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .background(color = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(10.dp))
                             .clip(RoundedCornerShape(10.dp))
-                            .border(0.18.dp, primary.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                            .border(0.18.dp, primary, RoundedCornerShape(10.dp))
                             .padding(horizontal = 10.dp, vertical = 10.dp)
                     ) {
                         Text(
@@ -557,7 +573,12 @@ private fun SavedVerseCard(
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
                     Text(
                         text = verseReference,
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = OnboardingPlayfairDisplay),

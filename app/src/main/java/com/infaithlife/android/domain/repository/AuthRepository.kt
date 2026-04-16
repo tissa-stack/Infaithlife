@@ -16,4 +16,7 @@ interface AuthRepository {
 
     /** Calls logout API when a refresh token exists, then clears local session and DataStore. */
     suspend fun logout()
+
+    /** Soft delete account on server, then clear all local user data. */
+    suspend fun deleteMyAccount()
 }

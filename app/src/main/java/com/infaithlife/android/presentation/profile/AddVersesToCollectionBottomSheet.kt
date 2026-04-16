@@ -150,7 +150,7 @@ fun AddVersesToCollectionBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         dragHandle = { BibleBottomSheetDragHandle() },
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     ) {
@@ -439,7 +439,7 @@ fun CreateVerseCollectionNameBottomSheet(
     ModalBottomSheet(
         onDismissRequest = { if (!saving) onDismiss() },
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         dragHandle = { BibleBottomSheetDragHandle() },
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     ) {
