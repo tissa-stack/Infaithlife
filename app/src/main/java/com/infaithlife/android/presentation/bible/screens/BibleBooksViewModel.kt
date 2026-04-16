@@ -120,21 +120,45 @@ class BibleBooksViewModel @Inject constructor(
         }
     }
 
-    fun loadChapters(versionCode: String, bookNumber: Int) {
+    /**
+     * Loads chapter list for a book (verse counts, audio URLs).
+     *
+     * @param preserveChapterContent When true, does not clear [BibleBooksUiState.chapterContentDetail] or
+     *   related fields — use when opening verse view directly (e.g. search) so text load is not wiped.
+     */
+    fun loadChapters(
+        versionCode: String,
+        bookNumber: Int,
+        preserveChapterContent: Boolean = false,
+    ) {
         viewModelScope.launch {
             val targetBook = bookNumber
+            val before = _uiState.value
+            if (preserveChapterContent &&
+                before.chaptersBookNumber == targetBook &&
+                before.chapters.isNotEmpty() &&
+                !before.chaptersLoading
+            ) {
+                return@launch
+            }
             _uiState.update { s ->
-                s.copy(
+                val cleared = s.copy(
                     chaptersBookNumber = targetBook,
                     chaptersLoading = true,
                     chaptersError = null,
                     chapters = emptyList(),
-                    chapterContentBookNumber = null,
-                    chapterContentChapterNumber = null,
-                    chapterContentLoading = false,
-                    chapterContentError = null,
-                    chapterContentDetail = null,
                 )
+                if (preserveChapterContent) {
+                    cleared
+                } else {
+                    cleared.copy(
+                        chapterContentBookNumber = null,
+                        chapterContentChapterNumber = null,
+                        chapterContentLoading = false,
+                        chapterContentError = null,
+                        chapterContentDetail = null,
+                    )
+                }
             }
             bibleRepository.listChapters(bookNumber = targetBook, versionCode = versionCode).fold(
                 onSuccess = { list ->

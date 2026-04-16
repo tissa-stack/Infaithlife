@@ -8,6 +8,7 @@ import com.infaithlife.android.data.models.BibleChapterDetail
 import com.infaithlife.android.data.models.BibleLanguage
 import com.infaithlife.android.data.models.BibleVerseAudio
 import com.infaithlife.android.data.models.BibleCollection
+import com.infaithlife.android.data.models.BibleSearchPage
 import com.infaithlife.android.data.models.SavedVersesPage
 
 interface BibleRepository {
@@ -27,6 +28,14 @@ interface BibleRepository {
         chapterNumber: Int,
         versionCode: String,
     ): Result<BibleChapterDetail>
+
+    /** Full-text verse search; [q] must be 2–200 chars per API. */
+    suspend fun searchVerses(
+        q: String,
+        versionCode: String,
+        page: Int = 1,
+        perPage: Int = 20,
+    ): Result<BibleSearchPage>
 
     suspend fun getChapterAudio(
         bookNumber: Int,

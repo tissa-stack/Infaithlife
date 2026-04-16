@@ -306,6 +306,9 @@
     <string name="bible_home_title">THE HOLY BIBLE</string>
     <string name="bible_home_subtitle">Read, listen and discover</string>
     <string name="bible_home_search_hint">Search Book, Chapter, Verse</string>
+    <string name="bible_verse_search_title">Search the Bible</string>
+    <string name="bible_verse_search_field_hint">Type at least 2 characters…</string>
+    <string name="bible_verse_search_empty">No verses matched your search.</string>
     <string name="bible_old_testament">Old Testament</string>
     <string name="bible_new_testament">New Testament</string>
     <string name="bible_book_label">Book-%1$d</string>

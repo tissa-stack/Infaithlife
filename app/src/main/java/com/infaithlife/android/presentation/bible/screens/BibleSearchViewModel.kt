@@ -1,0 +1,184 @@
+package com.infaithlife.android.presentation.bible.screens
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.infaithlife.android.data.models.BibleSearchHit
+import com.infaithlife.android.domain.repository.BibleRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+private const val SEARCH_DEBOUNCE_MS = 300L
+private const val PER_PAGE = 20
+
+data class BibleSearchUiState(
+    val queryInput: String = "",
+    val items: List<BibleSearchHit> = emptyList(),
+    val loading: Boolean = false,
+    val loadingMore: Boolean = false,
+    val errorMessage: String? = null,
+    val validationError: String? = null,
+    val currentPage: Int = 1,
+    val totalPages: Int = 1,
+    val hasSearched: Boolean = false,
+) {
+    val canLoadMore: Boolean get() = !loading && !loadingMore && currentPage < totalPages && items.isNotEmpty()
+}
+
+@HiltViewModel
+class BibleSearchViewModel @Inject constructor(
+    private val bibleRepository: BibleRepository,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(BibleSearchUiState())
+    val uiState: StateFlow<BibleSearchUiState> = _uiState.asStateFlow()
+
+    private var versionCode: String = ""
+    private var debouncedSearchJob: Job? = null
+    private var loadMoreJob: Job? = null
+
+    fun setVersionCode(code: String) {
+        versionCode = code.trim()
+    }
+
+    fun onQueryChange(text: String) {
+        _uiState.update {
+            it.copy(
+                queryInput = text,
+                validationError = null,
+                errorMessage = null,
+            )
+        }
+        debouncedSearchJob?.cancel()
+        debouncedSearchJob = viewModelScope.launch {
+            delay(SEARCH_DEBOUNCE_MS)
+            val q = text.trim()
+            when {
+                q.isEmpty() -> {
+                    _uiState.update {
+                        it.copy(
+                            items = emptyList(),
+                            hasSearched = false,
+                            loading = false,
+                            loadingMore = false,
+                            currentPage = 1,
+                            totalPages = 1,
+                        )
+                    }
+                }
+                q.length < 2 -> {
+                    _uiState.update {
+                        it.copy(
+                            items = emptyList(),
+                            hasSearched = false,
+                            loading = false,
+                            loadingMore = false,
+                            validationError = null,
+                            currentPage = 1,
+                            totalPages = 1,
+                        )
+                    }
+                }
+                q.length > 200 -> {
+                    _uiState.update {
+                        it.copy(
+                            loading = false,
+                            loadingMore = false,
+                            validationError = "Use 2–200 characters.",
+                            items = emptyList(),
+                            hasSearched = false,
+                        )
+                    }
+                }
+                else -> runSearch(trimmedQuery = q, page = 1, append = false)
+            }
+        }
+    }
+
+    fun loadMore() {
+        val snap = _uiState.value
+        if (snap.loading || snap.loadingMore) return
+        if (snap.currentPage >= snap.totalPages) return
+        val q = snap.queryInput.trim()
+        if (q.length !in 2..200) return
+        loadMoreJob?.cancel()
+        loadMoreJob = viewModelScope.launch {
+            runSearch(trimmedQuery = q, page = snap.currentPage + 1, append = true)
+        }
+    }
+
+    fun retry() {
+        val q = _uiState.value.queryInput.trim()
+        if (q.length !in 2..200) return
+        viewModelScope.launch {
+            runSearch(trimmedQuery = q, page = 1, append = false)
+        }
+    }
+
+    fun consumeError() {
+        _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    /** Call when opening/closing overlay so stale jobs don’t apply wrong version. */
+    fun resetForClose() {
+        debouncedSearchJob?.cancel()
+        loadMoreJob?.cancel()
+        _uiState.value = BibleSearchUiState()
+    }
+
+    private suspend fun runSearch(trimmedQuery: String, page: Int, append: Boolean) {
+        val v = versionCode
+        if (v.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    loading = false,
+                    loadingMore = false,
+                    errorMessage = "No Bible version selected.",
+                )
+            }
+            return
+        }
+        if (append) {
+            _uiState.update { it.copy(loadingMore = true, errorMessage = null) }
+        } else {
+            _uiState.update { it.copy(loading = true, errorMessage = null, validationError = null) }
+        }
+        bibleRepository.searchVerses(
+            q = trimmedQuery,
+            versionCode = v,
+            page = page,
+            perPage = PER_PAGE,
+        ).fold(
+            onSuccess = { result ->
+                _uiState.update { prev ->
+                    prev.copy(
+                        loading = false,
+                        loadingMore = false,
+                        hasSearched = true,
+                        items = if (append) prev.items + result.items else result.items,
+                        currentPage = result.page,
+                        totalPages = result.totalPages.coerceAtLeast(1),
+                        errorMessage = null,
+                    )
+                }
+            },
+            onFailure = { e ->
+                _uiState.update { prev ->
+                    prev.copy(
+                        loading = false,
+                        loadingMore = false,
+                        errorMessage = e.message ?: "Search failed.",
+                        items = if (!append) emptyList() else prev.items,
+                        hasSearched = if (!append) false else prev.hasSearched,
+                    )
+                }
+            },
+        )
+    }
+}

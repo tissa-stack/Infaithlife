@@ -18,6 +18,8 @@ import com.infaithlife.android.data.models.BibleChapterAudio
 import com.infaithlife.android.data.models.BibleChapterDetail
 import com.infaithlife.android.data.models.BibleCollection
 import com.infaithlife.android.data.models.BibleLanguage
+import com.infaithlife.android.data.models.BibleSearchHit
+import com.infaithlife.android.data.models.BibleSearchPage
 import com.infaithlife.android.data.models.BibleVerseLine
 import com.infaithlife.android.data.models.BibleVerseTiming
 import com.infaithlife.android.data.models.BibleVerseAudio
@@ -32,6 +34,7 @@ import com.infaithlife.android.data.remote.dto.BibleCollectionResponseDto
 import com.infaithlife.android.data.remote.dto.BibleCollectionsListParser
 import com.infaithlife.android.data.remote.dto.AddCollectionVerseRequest
 import com.infaithlife.android.data.remote.dto.BibleVerseAudioDto
+import com.infaithlife.android.data.remote.dto.BibleSearchHitDto
 import com.infaithlife.android.data.remote.dto.BibleVerseDto
 import com.infaithlife.android.data.remote.dto.BibleVerseTimingDto
 import com.infaithlife.android.data.remote.dto.CreateCollectionRequest
@@ -271,6 +274,33 @@ class BibleRepositoryImpl @Inject constructor(
             )
             detail
         }.recoverWith(cached) { it.toDomain() }
+    }
+
+    override suspend fun searchVerses(
+        q: String,
+        versionCode: String,
+        page: Int,
+        perPage: Int,
+    ): Result<BibleSearchPage> = runCatching {
+        val query = q.trim()
+        require(query.length in 2..200) { "Search query must be 2–200 characters." }
+        val version = versionCode.trim()
+        require(version.isNotEmpty()) { "version code required" }
+        require(page >= 1) { "page must be positive" }
+        require(perPage in 1..100) { "per_page must be between 1 and 100" }
+        val response = bibleApi.searchVerses(q = query, version = version, page = page, perPage = perPage)
+        if (response.success == false) {
+            error(response.message?.takeIf { it.isNotBlank() } ?: "Search failed")
+        }
+        val items = response.data.orEmpty().map { it.toBibleSearchHit() }
+        val meta = response.meta
+        BibleSearchPage(
+            items = items,
+            page = meta?.page ?: page,
+            perPage = meta?.perPage ?: perPage,
+            total = meta?.total ?: items.size,
+            totalPages = meta?.totalPages?.coerceAtLeast(1) ?: 1,
+        )
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -580,6 +610,17 @@ private fun SavedVerseItemDto.toDomain(): SavedVerse {
         languageName = detail.languageName.orEmpty(),
     )
 }
+
+private fun BibleSearchHitDto.toBibleSearchHit(): BibleSearchHit =
+    BibleSearchHit(
+        verseId = verseId.trim(),
+        bookName = bookName.trim(),
+        bookNumber = bookNumber,
+        chapterNumber = chapterNumber,
+        verseNumber = verseNumber,
+        text = text.trim(),
+        versionCode = versionCode.trim(),
+    )
 
 private fun BibleBookDto.toBibleBook(): BibleBook {
     val old = testament.toBooleanOldTestamentStrict() ?: (bookNumber in 1..39)

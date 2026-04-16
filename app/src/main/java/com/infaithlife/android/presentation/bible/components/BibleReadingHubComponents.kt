@@ -100,13 +100,18 @@ fun BibleVersionChip(
 }
 
 @Composable
-fun SearchCard(showBorder: Boolean) {
+fun SearchCard(
+    showBorder: Boolean,
+    onClick: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
     val shape = RoundedCornerShape(10.dp)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .then(
                 if (showBorder) Modifier.border(
                     1.dp,
@@ -339,6 +344,11 @@ fun VerseOverviewBody(
      * When false, within-verse fill is estimated from line character counts (no timings fallback).
      */
     listenBarTracksApiTimings: Boolean = false,
+    /**
+     * Increment when opening the chapter from search (or similar) so the list scrolls to
+     * [selectedVerse] once without re-scrolling on every verse tap.
+     */
+    scrollToVerseToken: Long = 0L,
 ) {
     val isDark = isSystemInDarkTheme()
     val onSurface = MaterialTheme.colorScheme.onSurface
@@ -487,6 +497,16 @@ fun VerseOverviewBody(
 
                 else -> {
                     val verseListState = rememberLazyListState()
+                    LaunchedEffect(scrollToVerseToken, selectedVerse, verses, contentLoading, listenMode) {
+                        if (scrollToVerseToken == 0L) return@LaunchedEffect
+                        if (listenMode) return@LaunchedEffect
+                        if (contentLoading || verses.isEmpty()) return@LaunchedEffect
+                        val target = selectedVerse ?: return@LaunchedEffect
+                        val index = verses.indexOfFirst { it.number == target }
+                        if (index >= 0) {
+                            verseListState.animateScrollToItem(index)
+                        }
+                    }
                     LaunchedEffect(listenMode, safeListenIndex, verses.size, sheetHeightPx) {
                         if (listenMode && verses.isNotEmpty()) {
                             val visible = verseListState.layoutInfo.visibleItemsInfo

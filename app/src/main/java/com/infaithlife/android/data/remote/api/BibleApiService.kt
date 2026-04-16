@@ -9,6 +9,7 @@ import com.infaithlife.android.data.remote.dto.BibleOfflineDownloadDto
 import com.infaithlife.android.data.remote.dto.BibleVersionDto
 import com.infaithlife.android.data.remote.dto.BibleVerseAudioDto
 import com.infaithlife.android.data.remote.dto.BibleCollectionResponseDto
+import com.infaithlife.android.data.remote.dto.BibleSearchResponseDto
 import okhttp3.ResponseBody
 import retrofit2.Response
 import com.infaithlife.android.data.remote.dto.CreateCollectionRequest
@@ -61,6 +62,14 @@ interface BibleApiService {
         @Path("chapter_number") chapterNumber: Int,
         @Query("version") version: String,
     ): BibleChapterDetailDto
+
+    @GET("api/v1/bible/search")
+    suspend fun searchVerses(
+        @Query("q") q: String,
+        @Query("version") version: String,
+        @Query("page") page: Int,
+        @Query("per_page") perPage: Int,
+    ): BibleSearchResponseDto
 
     @GET("api/v1/bible/books/{book_number}/chapters/{chapter_number}/audio")
     suspend fun getChapterAudio(

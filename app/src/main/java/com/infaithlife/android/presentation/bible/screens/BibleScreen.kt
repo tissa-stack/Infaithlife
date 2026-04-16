@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,7 +51,9 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.infaithlife.android.data.models.BibleSearchHit
 import com.infaithlife.android.data.models.BibleVerseTiming
 import com.infaithlife.android.R
 import com.infaithlife.android.presentation.bible.components.BibleBookUi
@@ -84,6 +87,7 @@ fun BibleScreen(
     onSaveVerseToCollection: (verseId: String, collectionId: String, (Result<Unit>) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val bibleSearchViewModel: BibleSearchViewModel = hiltViewModel()
     val booksState by bibleBooksViewModel.uiState.collectAsStateWithLifecycle()
 
     // Real playback state from ExoPlayer
@@ -115,6 +119,8 @@ fun BibleScreen(
     var showCarMode by rememberSaveable { mutableStateOf(false) }
     var showSavePanel by rememberSaveable { mutableStateOf(false) }
     var saveVerseNumber by rememberSaveable { mutableStateOf<Int?>(null) }
+    var showSearchOverlay by rememberSaveable { mutableStateOf(false) }
+    var verseScrollToken by remember { mutableLongStateOf(0L) }
 
     // Reset everything when the Bible version changes
     LaunchedEffect(selectedBibleShortName) {
@@ -131,12 +137,25 @@ fun BibleScreen(
         showTimerSheet = false
         showSavePanel = false
         showCarMode = false
+        showSearchOverlay = false
+        bibleSearchViewModel.resetForClose()
     }
 
     // Load chapters when entering CHAPTERS mode
     LaunchedEffect(uiMode, selectedBook, selectedBibleShortName) {
         if (uiMode == BibleUiMode.CHAPTERS && selectedBook != null) {
             bibleBooksViewModel.loadChapters(selectedBibleShortName, selectedBook!!.index)
+        }
+    }
+
+    // Chapter metadata (incl. audioUrl for Listen) may be missing if user jumped here via search; fetch without wiping text.
+    LaunchedEffect(uiMode, selectedBook, selectedBibleShortName) {
+        if (uiMode == BibleUiMode.VERSE_OVERVIEW && selectedBook != null) {
+            bibleBooksViewModel.loadChapters(
+                selectedBibleShortName,
+                selectedBook!!.index,
+                preserveChapterContent = true,
+            )
         }
     }
 
@@ -346,6 +365,11 @@ fun BibleScreen(
     // ---- Back handling --------------------------------------------------------------
 
     fun onBackPressed() {
+        if (showSearchOverlay) {
+            showSearchOverlay = false
+            bibleSearchViewModel.resetForClose()
+            return
+        }
         if (showCarMode) {
             showCarMode = false
             showListenPlayer = true
@@ -445,7 +469,10 @@ fun BibleScreen(
 
             if (uiMode == BibleUiMode.BOOKS) {
                 Spacer(modifier = Modifier.height(16.dp))
-                SearchCard(showBorder = !isDark)
+                SearchCard(
+                    showBorder = !isDark,
+                    onClick = { showSearchOverlay = true },
+                )
                 Spacer(modifier = Modifier.height(20.dp))
                 TestamentToggle(
                     oldTestamentSelected,
@@ -645,6 +672,7 @@ fun BibleScreen(
                             } else {
                                 null
                             },
+                            scrollToVerseToken = verseScrollToken,
                         )
                     }
                 }
@@ -828,6 +856,50 @@ fun BibleScreen(
                     )
                 }
             }
+        }
+
+        if (showSearchOverlay) {
+            BibleSearchOverlay(
+                versionCode = selectedBibleShortName,
+                viewModel = bibleSearchViewModel,
+                onClose = {
+                    showSearchOverlay = false
+                    bibleSearchViewModel.resetForClose()
+                },
+                onResultClick = { hit: BibleSearchHit ->
+                    bibleBooksViewModel.stopAudio()
+                    listenMode = false
+                    showListenPlayer = false
+                    showSpeedSheet = false
+                    showTimerSheet = false
+                    showSavePanel = false
+                    showCarMode = false
+                    showVerseActions = false
+                    val bookMeta = booksState.books.firstOrNull { it.sortOrder == hit.bookNumber }
+                    if (bookMeta != null) {
+                        oldTestamentSelected = bookMeta.isOldTestament
+                        selectedBook = BibleBookUi(
+                            index = bookMeta.sortOrder,
+                            title = bookMeta.name,
+                            id = bookMeta.id,
+                            chapterCount = bookMeta.chapterCount,
+                        )
+                    } else {
+                        selectedBook = BibleBookUi(
+                            index = hit.bookNumber,
+                            title = hit.bookName,
+                            id = "",
+                            chapterCount = 1,
+                        )
+                    }
+                    selectedChapter = hit.chapterNumber
+                    selectedVerse = hit.verseNumber
+                    verseScrollToken = verseScrollToken + 1
+                    uiMode = BibleUiMode.VERSE_OVERVIEW
+                    showSearchOverlay = false
+                    bibleSearchViewModel.resetForClose()
+                },
+            )
         }
     }
 }
