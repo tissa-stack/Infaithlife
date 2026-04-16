@@ -657,7 +657,7 @@ private fun TopRow(
                 style = MaterialTheme.typography.titleLarge.copy(fontFamily = OnboardingInter),
                 color = onBackground,
                 fontWeight = FontWeight.Bold,
-                fontSize = 30.sp
+                fontSize = 20.sp
             )
             Spacer(modifier = Modifier.height(3.dp))
             Text(

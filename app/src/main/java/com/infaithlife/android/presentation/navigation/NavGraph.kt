@@ -104,7 +104,7 @@ fun InFaithNavHost(
             LaunchedEffect(profileVm, navController) {
                 profileVm.events.collect { event ->
                     when (event) {
-                        ProfileEvent.SignedOut -> navController.navigateToOnboardingRoot()
+                        ProfileEvent.SignedOut -> navController.navigateToSignInRoot()
                     }
                 }
             }
