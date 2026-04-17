@@ -332,6 +332,8 @@ fun VerseOverviewBody(
     onListenClick: () -> Unit,
     onChapterPrev: () -> Unit,
     onChapterNext: () -> Unit,
+    chapterPrevEnabled: Boolean = true,
+    chapterNextEnabled: Boolean = true,
     contentLoading: Boolean = false,
     contentError: String? = null,
     onRetryContent: (() -> Unit)? = null,
@@ -376,24 +378,26 @@ fun VerseOverviewBody(
             ) {
                 IconButton(
                     onClick = onChapterPrev,
+                    enabled = chapterPrevEnabled,
                     modifier = Modifier.size(28.dp)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_back_arrow),
                         contentDescription = stringResource(R.string.bible_listen_chapter_prev_content_description),
-                        tint = primary,
+                        tint = if (chapterPrevEnabled) primary else primary.copy(alpha = 0.38f),
                         modifier = Modifier.size(11.dp)
                     )
                 }
                 Spacer(modifier = Modifier.width(4.dp))
                 IconButton(
                     onClick = onChapterNext,
+                    enabled = chapterNextEnabled,
                     modifier = Modifier.size(28.dp)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_arrow_right),
                         contentDescription = stringResource(R.string.bible_listen_chapter_next_content_description),
-                        tint = primary,
+                        tint = if (chapterNextEnabled) primary else primary.copy(alpha = 0.38f),
                         modifier = Modifier.size(11.dp)
                     )
                 }

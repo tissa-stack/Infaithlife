@@ -24,5 +24,7 @@ class MainShellViewModel @Inject constructor(
         guestLoginReturnCoordinator.setPending(target)
     }
 
+    fun peekGuestLoginReturn(): GuestLoginReturn? = guestLoginReturnCoordinator.peekPending()
+
     fun consumeGuestLoginReturn(): GuestLoginReturn? = guestLoginReturnCoordinator.consumePending()
 }

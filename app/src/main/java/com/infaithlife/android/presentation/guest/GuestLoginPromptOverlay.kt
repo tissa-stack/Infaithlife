@@ -1,8 +1,12 @@
 package com.infaithlife.android.presentation.guest
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -53,15 +57,23 @@ fun GuestLoginPromptOverlay(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = 28.dp),
-            shape = DialogCorner,
-            color = dialogSurface,
-            tonalElevation = if (isDark) 0.dp else 1.dp,
-            shadowElevation = if (isDark) 0.dp else 2.dp,
-        ) {
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.72f))
+                    .clickable(onClick = onDismiss),
+            )
+            Surface(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 28.dp)
+                    .align(Alignment.Center),
+                shape = DialogCorner,
+                color = dialogSurface,
+                tonalElevation = if (isDark) 0.dp else 1.dp,
+                shadowElevation = if (isDark) 0.dp else 2.dp,
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -102,6 +114,7 @@ fun GuestLoginPromptOverlay(
                     lineHeight = 22.sp,
                     fontSize = 14.sp,
                 )
+            }
             }
         }
     }

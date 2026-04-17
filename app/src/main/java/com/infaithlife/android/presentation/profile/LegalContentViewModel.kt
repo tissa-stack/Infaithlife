@@ -1,9 +1,12 @@
 package com.infaithlife.android.presentation.profile
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.domain.repository.LegalContentRepository
+import com.infaithlife.android.util.userMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +23,7 @@ data class LegalContentUiState(
 @HiltViewModel
 class LegalContentViewModel @Inject constructor(
     private val legalContentRepository: LegalContentRepository,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LegalContentUiState())
@@ -54,7 +58,7 @@ class LegalContentViewModel @Inject constructor(
                         LegalContentUiState(
                             loading = false,
                             payload = null,
-                            errorMessage = e.localizedMessage ?: "Couldn't load this page.",
+                            errorMessage = e.userMessage(appContext),
                         )
                     }
                 },

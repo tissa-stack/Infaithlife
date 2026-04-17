@@ -48,6 +48,8 @@ class AlarmSoundViewModel @Inject constructor(
         _searchQuery.value = query
     }
 
+    suspend fun fetchFirstAlarmTrack(): MusicTrackDto? = musicRepository.getFirstAlarmTrack()
+
     fun togglePreview(track: MusicTrackDto) {
         val trackId = track.id ?: return
         val url = track.fileUrl

@@ -16,6 +16,7 @@ import com.infaithlife.android.data.models.BibleCollection
 import com.infaithlife.android.data.models.SavedVerse
 import com.infaithlife.android.presentation.bible.audio.BibleAudioPlayer
 import com.infaithlife.android.presentation.bible.modal.BibleCollectionItem
+import com.infaithlife.android.util.userMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.Channel
@@ -192,7 +193,7 @@ class ProfileViewModel @Inject constructor(
                 .onFailure { e ->
                     _uiState.update {
                         it.copy(
-                            logoutError = e.localizedMessage?.takeIf { m -> m.isNotBlank() }
+                            logoutError = e.userMessage(appContext)
                                 ?: appContext.getString(R.string.profile_logout_failed),
                         )
                     }
@@ -233,8 +234,7 @@ class ProfileViewModel @Inject constructor(
                         it.copy(
                             preferencesLoaded = true,
                             preferencesLoading = false,
-                            preferencesError = e.localizedMessage?.takeIf { msg -> msg.isNotBlank() }
-                                ?: appContext.getString(R.string.profile_collection_action_failed),
+                            preferencesError = e.userMessage(appContext),
                         )
                     }
                 }
@@ -286,8 +286,7 @@ class ProfileViewModel @Inject constructor(
                             privacyData = before.privacyData,
                             privacyLocation = before.privacyLocation,
                             privacyMarketing = before.privacyMarketing,
-                            preferencesError = e.localizedMessage?.takeIf { msg -> msg.isNotBlank() }
-                                ?: appContext.getString(R.string.profile_collection_action_failed),
+                            preferencesError = e.userMessage(appContext),
                         )
                     }
                 }
@@ -313,8 +312,7 @@ class ProfileViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             deleteAccountInProgress = false,
-                            preferencesError = e.localizedMessage?.takeIf { msg -> msg.isNotBlank() }
-                                ?: appContext.getString(R.string.profile_collection_action_failed),
+                            preferencesError = e.userMessage(appContext),
                         )
                     }
                 }
@@ -339,8 +337,7 @@ class ProfileViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             savedVersesPreviewLoading = false,
-                            savedVersesError = e.localizedMessage?.takeIf { msg -> msg.isNotBlank() }
-                                ?: appContext.getString(R.string.bible_verses_load_error),
+                            savedVersesError = e.userMessage(appContext),
                         )
                     }
                 }
@@ -455,6 +452,9 @@ class ProfileViewModel @Inject constructor(
                 note = note,
             )
             _uiState.update { it.copy(collectionsMutating = false) }
+            if (r.isSuccess) {
+                refreshVerseCollectionsFromIds(verseCollectionsLocalStore.collectionIds.first())
+            }
             onResult(r)
         }
     }
@@ -489,8 +489,7 @@ class ProfileViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             collectionDetailLoading = false,
-                            collectionDetailError = e.localizedMessage?.takeIf { m -> m.isNotBlank() }
-                                ?: appContext.getString(R.string.bible_verses_load_error),
+                            collectionDetailError = e.userMessage(appContext),
                         )
                     }
                 },
@@ -529,8 +528,7 @@ class ProfileViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             collectionDetailMutating = false,
-                            collectionDetailError = e.localizedMessage?.takeIf { m -> m.isNotBlank() }
-                                ?: appContext.getString(R.string.profile_collection_action_failed),
+                            collectionDetailError = e.userMessage(appContext),
                         )
                     }
                 },
@@ -552,6 +550,7 @@ class ProfileViewModel @Inject constructor(
                             collectionDetailVerses = emptyList(),
                             collectionDetailMutating = false,
                             collectionDetailError = null,
+                            verseCollections = it.verseCollections.filterNot { c -> c.id == id },
                         )
                     }
                 },
@@ -559,8 +558,7 @@ class ProfileViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             collectionDetailMutating = false,
-                            collectionDetailError = e.localizedMessage?.takeIf { m -> m.isNotBlank() }
-                                ?: appContext.getString(R.string.profile_collection_action_failed),
+                            collectionDetailError = e.userMessage(appContext),
                         )
                     }
                 },
@@ -589,6 +587,7 @@ class ProfileViewModel @Inject constructor(
                 }
             }
             _uiState.update { it.copy(collectionsMutating = false) }
+            refreshVerseCollectionsFromIds(verseCollectionsLocalStore.collectionIds.first())
             onResult(Result.success(Unit))
         }
     }
@@ -657,7 +656,7 @@ class ProfileViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         savedVersesMutating = false,
-                        savedVersesError = result.exceptionOrNull()?.localizedMessage?.takeIf { msg -> msg.isNotBlank() }
+                        savedVersesError = result.exceptionOrNull()?.userMessage(appContext)
                             ?: appContext.getString(R.string.profile_logout_failed),
                     )
                 }
@@ -690,7 +689,7 @@ class ProfileViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             allSavedVersesLoading = false,
-                            savedVersesError = result.exceptionOrNull()?.localizedMessage?.takeIf { msg -> msg.isNotBlank() }
+                            savedVersesError = result.exceptionOrNull()?.userMessage(appContext)
                                 ?: appContext.getString(R.string.bible_verses_load_error),
                         )
                     }

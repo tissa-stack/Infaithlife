@@ -1,11 +1,14 @@
 package com.infaithlife.android.presentation.profile
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.data.remote.dto.SupportTicketCreateRequestDto
 import com.infaithlife.android.domain.repository.SupportRepository
 import com.infaithlife.android.domain.repository.UserProfileRepository
+import com.infaithlife.android.util.userMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +35,7 @@ data class HelpSupportUiState(
 class HelpSupportViewModel @Inject constructor(
     private val supportRepository: SupportRepository,
     private val userProfileRepository: UserProfileRepository,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(HelpSupportUiState())
     val uiState: StateFlow<HelpSupportUiState> = _uiState.asStateFlow()
@@ -72,7 +76,7 @@ class HelpSupportViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             faqsLoading = false,
-                            faqsError = e.localizedMessage ?: "Couldn't load FAQs.",
+                            faqsError = e.userMessage(appContext),
                         )
                     }
                 }
@@ -114,7 +118,7 @@ class HelpSupportViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             ticketSubmitting = false,
-                            ticketError = e.localizedMessage ?: "Couldn't send your concern.",
+                            ticketError = e.userMessage(appContext),
                         )
                     }
                 }

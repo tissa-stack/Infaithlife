@@ -230,7 +230,7 @@ fun SavedVersesScreen(
         Spacer(modifier = Modifier.height(10.dp))
 
         when {
-            collectionsLoading && collections.isEmpty() -> {
+            collectionsLoading -> {
                 writeLog("Collections - Loading: $collections")
                 Text(
                     text = stringResource(R.string.profile_saved_collections_loading),
@@ -239,7 +239,7 @@ fun SavedVersesScreen(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    repeat(3) {
+                    repeat(4) {
                         ShimmerBox(
                             modifier = Modifier
                                 .fillMaxWidth()

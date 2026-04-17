@@ -11,6 +11,7 @@ import com.infaithlife.android.data.models.BibleVerseTiming
 import com.infaithlife.android.domain.repository.BibleRepository
 import com.infaithlife.android.presentation.bible.audio.BibleAudioPlayer
 import com.infaithlife.android.presentation.bible.modal.BibleTimerOption
+import com.infaithlife.android.util.userMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
@@ -86,8 +87,29 @@ class BibleBooksViewModel @Inject constructor(
 
     private var timerJob: Job? = null
 
+    /** Last version [loadBooks] / [ensureBooksForVersion] successfully targeted (for de-duping tab re-entry). */
+    private var booksCacheVersion: String? = null
+
+    /**
+     * Loads books for [versionCode] only if not already cached for that version (avoids empty-list blink when
+     * returning to the Bible tab). Use [loadBooks] for a forced refresh (e.g. retry).
+     */
+    fun ensureBooksForVersion(versionCode: String) {
+        viewModelScope.launch {
+            val v = versionCode.trim()
+            if (v.isEmpty()) return@launch
+            val snap = _uiState.value
+            if (booksCacheVersion == v && snap.books.isNotEmpty() && snap.loadError == null) {
+                return@launch
+            }
+            loadBooks(v)
+        }
+    }
+
     fun loadBooks(versionCode: String) {
         viewModelScope.launch {
+            val v = versionCode.trim()
+            booksCacheVersion = v
             _uiState.update {
                 BibleBooksUiState(
                     isLoading = true,
@@ -95,7 +117,7 @@ class BibleBooksViewModel @Inject constructor(
                     books = emptyList(),
                 )
             }
-            bibleRepository.listBooks(versionCode).fold(
+            bibleRepository.listBooks(v).fold(
                 onSuccess = { books ->
                     _uiState.update {
                         BibleBooksUiState(
@@ -106,12 +128,10 @@ class BibleBooksViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    val message = e.localizedMessage?.takeIf { it.isNotBlank() }
                     _uiState.update {
                         BibleBooksUiState(
                             isLoading = false,
-                            loadError = message
-                                ?: appContext.getString(R.string.bible_books_load_error),
+                            loadError = e.userMessage(appContext),
                             books = emptyList(),
                         )
                     }
@@ -172,13 +192,11 @@ class BibleBooksViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    val message = e.localizedMessage?.takeIf { it.isNotBlank() }
                     _uiState.update { s ->
                         if (s.chaptersBookNumber != targetBook) return@update s
                         s.copy(
                             chaptersLoading = false,
-                            chaptersError = message
-                                ?: appContext.getString(R.string.bible_chapters_load_error),
+                            chaptersError = e.userMessage(appContext),
                             chapters = emptyList(),
                         )
                     }
@@ -220,7 +238,6 @@ class BibleBooksViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    val message = e.localizedMessage?.takeIf { it.isNotBlank() }
                     _uiState.update { s ->
                         if (s.chapterContentBookNumber != targetBook ||
                             s.chapterContentChapterNumber != targetChapter
@@ -229,8 +246,7 @@ class BibleBooksViewModel @Inject constructor(
                         }
                         s.copy(
                             chapterContentLoading = false,
-                            chapterContentError = message
-                                ?: appContext.getString(R.string.bible_verses_load_error),
+                            chapterContentError = e.userMessage(appContext),
                             chapterContentDetail = null,
                         )
                     }
@@ -274,15 +290,13 @@ class BibleBooksViewModel @Inject constructor(
                     audioPlayer.prepare(audio.audioUrl, audio.audioDurationMs)
                 },
                 onFailure = { e ->
-                    val message = e.localizedMessage?.takeIf { it.isNotBlank() }
                     _uiState.update { s ->
                         if (s.audioBookNumber != targetBook || s.audioChapterNumber != targetChapter) {
                             return@update s
                         }
                         s.copy(
                             audioLoading = false,
-                            audioError = message
-                                ?: appContext.getString(R.string.bible_audio_load_error),
+                            audioError = e.userMessage(appContext),
                             audioDurationMs = 0L,
                         )
                     }
@@ -348,7 +362,10 @@ class BibleBooksViewModel @Inject constructor(
 
     // ---- Retries / misc --------------------------------------------------------------
 
-    fun retry(versionCode: String) = loadBooks(versionCode)
+    fun retry(versionCode: String) {
+        booksCacheVersion = null
+        loadBooks(versionCode)
+    }
 
     fun retryChapters(versionCode: String, bookNumber: Int) = loadChapters(versionCode, bookNumber)
 

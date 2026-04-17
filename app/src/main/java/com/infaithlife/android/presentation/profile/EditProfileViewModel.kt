@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.infaithlife.android.util.userMessage
 import javax.inject.Inject
 
 data class EditProfileUiState(
@@ -62,7 +63,7 @@ class EditProfileViewModel @Inject constructor(
                     _uiState.update { it.copy(loading = false, profile = profile, isVerified = profile.isVerified) }
                 }
                 .onFailure { e ->
-                    _uiState.update { it.copy(loading = false, errorMessage = e.localizedMessage ?: "Couldn't load profile.") }
+                    _uiState.update { it.copy(loading = false, errorMessage = e.userMessage(appContext)) }
                 }
         }
     }
@@ -94,7 +95,7 @@ class EditProfileViewModel @Inject constructor(
                     _events.send(EditProfileEvent.Saved(profile))
                 }
                 .onFailure { e ->
-                    _uiState.update { it.copy(saving = false, errorMessage = e.localizedMessage ?: "Couldn't update profile.") }
+                    _uiState.update { it.copy(saving = false, errorMessage = e.userMessage(appContext)) }
                 }
         }
     }
@@ -165,7 +166,7 @@ class EditProfileViewModel @Inject constructor(
                     _events.send(EditProfileEvent.Saved(profile))
                 }
                 .onFailure { e ->
-                    _uiState.update { it.copy(saving = false, errorMessage = e.localizedMessage ?: "Couldn't update profile.") }
+                    _uiState.update { it.copy(saving = false, errorMessage = e.userMessage(appContext)) }
                 }
         }
     }

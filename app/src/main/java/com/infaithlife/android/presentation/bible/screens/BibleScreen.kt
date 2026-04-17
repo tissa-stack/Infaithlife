@@ -85,6 +85,8 @@ fun BibleScreen(
     bibleCollections: List<BibleCollectionItem>,
     onCreateBibleCollection: (String, (Result<String>) -> Unit) -> Unit,
     onSaveVerseToCollection: (verseId: String, collectionId: String, (Result<Unit>) -> Unit) -> Unit,
+    isGuest: Boolean = false,
+    onGuestRequireLogin: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val bibleSearchViewModel: BibleSearchViewModel = hiltViewModel()
@@ -122,23 +124,45 @@ fun BibleScreen(
     var showSearchOverlay by rememberSaveable { mutableStateOf(false) }
     var verseScrollToken by remember { mutableLongStateOf(0L) }
 
-    // Reset everything when the Bible version changes
+    var previousBibleVersion by rememberSaveable { mutableStateOf<String?>(null) }
+
     LaunchedEffect(selectedBibleShortName) {
-        bibleBooksViewModel.loadBooks(selectedBibleShortName)
-        bibleBooksViewModel.stopAudio()
-        uiMode = BibleUiMode.BOOKS
-        selectedBook = null
-        selectedChapter = null
-        selectedVerse = null
-        showVerseActions = false
-        listenMode = false
-        showListenPlayer = false
-        showSpeedSheet = false
-        showTimerSheet = false
-        showSavePanel = false
-        showCarMode = false
-        showSearchOverlay = false
-        bibleSearchViewModel.resetForClose()
+        val v = selectedBibleShortName
+        val p = previousBibleVersion
+        if (p != null && p != v) {
+            bibleBooksViewModel.stopAudio()
+            uiMode = BibleUiMode.BOOKS
+            selectedBook = null
+            selectedChapter = null
+            selectedVerse = null
+            showVerseActions = false
+            listenMode = false
+            showListenPlayer = false
+            showSpeedSheet = false
+            showTimerSheet = false
+            showSavePanel = false
+            showCarMode = false
+            showSearchOverlay = false
+            bibleSearchViewModel.resetForClose()
+        }
+        previousBibleVersion = v
+    }
+
+    LaunchedEffect(selectedBibleShortName) {
+        bibleBooksViewModel.ensureBooksForVersion(selectedBibleShortName)
+    }
+
+    LaunchedEffect(isGuest) {
+        if (isGuest) {
+            bibleBooksViewModel.stopAudio()
+            listenMode = false
+            showListenPlayer = false
+            showSpeedSheet = false
+            showTimerSheet = false
+            showSavePanel = false
+            showCarMode = false
+            showVerseActions = false
+        }
     }
 
     // Load chapters when entering CHAPTERS mode
@@ -357,6 +381,10 @@ fun BibleScreen(
 
     fun saveVerseAndOpenBottomSheet(verse: VerseUi?) {
         if (verse == null) return
+        if (isGuest) {
+            onGuestRequireLogin()
+            return
+        }
         saveVerseNumber = verse.number
         bibleBooksViewModel.saveVerse(verseId = verse.id)
         showSavePanel = true
@@ -612,13 +640,23 @@ fun BibleScreen(
                             showBorder = !isDark,
                             borderColor = outline,
                             selectedVerse = selectedVerse,
-                            audioAvailable = chapterAudioAvailable,
+                            audioAvailable = chapterAudioAvailable && !isGuest,
+                            chapterPrevEnabled = cn > 1,
+                            chapterNextEnabled = cn < maxChapterForNav,
                             onVerseClick = { verse ->
                                 if (listenMode) return@VerseOverviewBody
+                                if (isGuest) {
+                                    onGuestRequireLogin()
+                                    return@VerseOverviewBody
+                                }
                                 selectedVerse = verse.number
                                 showVerseActions = true
                             },
                             onListenClick = {
+                                if (isGuest) {
+                                    onGuestRequireLogin()
+                                    return@VerseOverviewBody
+                                }
                                 if (!isNetworkAvailable(context)) {
                                     Toast.makeText(
                                         context,

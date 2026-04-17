@@ -48,6 +48,18 @@
     <string name="interest_saving">Saving…</string>
     <string name="network_connectivity_warning_title">Network connectivity issue</string>
     <string name="network_connectivity_warning_body">Please check your internet connection and try again.</string>
+
+    <!-- API / HTTP errors: prefer server JSON error.message when present; these fill gaps -->
+    <string name="api_error_generic">Something went wrong. Please try again.</string>
+    <string name="api_error_auth">Please sign in again to continue.</string>
+    <string name="api_error_forbidden">You don\'t have permission to do that.</string>
+    <string name="api_error_not_found">That couldn\'t be found.</string>
+    <string name="api_error_timeout">The request took too long. Try again.</string>
+    <string name="api_error_rate_limited">Too many requests. Please wait a moment.</string>
+    <string name="api_error_server">Something went wrong on our side. Try again later.</string>
+    <string name="api_error_already_exists">This already exists.</string>
+    <string name="api_error_validation">Please check your input and try again.</string>
+    <string name="api_error_conflict">This action conflicts with existing data. Try again.</string>
     <string name="network_connectivity_retry">Retry</string>
     <string name="bottom_tab_home">Home</string>
     <string name="bottom_tab_bible">Bible</string>

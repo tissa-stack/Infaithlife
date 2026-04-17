@@ -1,5 +1,6 @@
 package com.infaithlife.android.presentation.home
 
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -31,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -187,6 +189,7 @@ private fun DailyPromiseCard(
     onPrimary: Color,
     isDark: Boolean
 ) {
+    val context = LocalContext.current
     val surface = MaterialTheme.colorScheme.surface
     val onSurface = MaterialTheme.colorScheme.onSurface
 
@@ -334,7 +337,30 @@ private fun DailyPromiseCard(
                         )
                     }
                     OutlinedButton(
-                        onClick = { /* TODO: share verse */ },
+                        onClick = {
+                            val explanationLabel =
+                                context.getString(R.string.home_daily_promise_explanation_label)
+                            val shareText = buildString {
+                                appendLine(titleText)
+                                appendLine(referenceText)
+                                appendLine()
+                                appendLine(verseBody)
+                                appendLine()
+                                append(explanationLabel)
+                                append(' ')
+                                append(explanationBody)
+                                if (!verse?.versionName.isNullOrBlank()) {
+                                    appendLine()
+                                    appendLine()
+                                    append(verse!!.versionName)
+                                }
+                            }
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, shareText.trim())
+                            }
+                            context.startActivity(Intent.createChooser(send, null))
+                        },
                         modifier = Modifier
                             .height(41.dp)
                             .width(41.dp),

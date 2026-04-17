@@ -9,6 +9,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.R
+import com.infaithlife.android.util.userMessage
 import com.infaithlife.android.data.auth.GoogleCredentialProvider
 import com.infaithlife.android.domain.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -103,7 +104,7 @@ class SignInViewModel @Inject constructor(
     private fun Throwable.toUserMessage(context: Context): String = when (this) {
         is GetCredentialCancellationException -> context.getString(R.string.sign_in_cancelled)
         is NoCredentialException -> context.getString(R.string.sign_in_no_google_account)
-        is HttpException -> context.getString(R.string.sign_in_api_error, code())
+        is HttpException -> userMessage(context)
         else -> {
             if (indicatesOAuthConsoleMisconfiguration()) {
                 context.getString(R.string.sign_in_oauth_misconfigured)

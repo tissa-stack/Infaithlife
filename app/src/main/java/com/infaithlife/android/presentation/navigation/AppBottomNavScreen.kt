@@ -132,7 +132,16 @@ fun AppBottomNavScreen(
     val alarmModels by blessedMomentsViewModel.alarms.collectAsStateWithLifecycle()
     val blessedAlarms = remember(alarmModels) { alarmModels.map { it.toBlessedMomentAlarm() } }
     val selectBibleUi by selectBibleViewModel.uiState.collectAsStateWithLifecycle()
-    var selectedTab by remember { mutableStateOf(BottomTab.Home) }
+    val initialBottomTab = remember {
+        when (shellViewModel.peekGuestLoginReturn()) {
+            GuestLoginReturn.AlarmTab -> BottomTab.Alarm
+            GuestLoginReturn.ProfileTab -> BottomTab.Profile
+            GuestLoginReturn.BibleTab -> BottomTab.Bible
+            is GuestLoginReturn.BibleDownload -> BottomTab.Bible
+            null -> BottomTab.Home
+        }
+    }
+    var selectedTab by remember { mutableStateOf(initialBottomTab) }
     var showNotifications by remember { mutableStateOf(false) }
     var selectedBibleVersion by rememberSaveable { mutableStateOf<String?>(null) }
     // Default false: Bible tab goes directly to the reader, not the picker.
@@ -182,6 +191,10 @@ fun AppBottomNavScreen(
         when (p) {
             GuestLoginReturn.AlarmTab -> selectedTab = BottomTab.Alarm
             GuestLoginReturn.ProfileTab -> selectedTab = BottomTab.Profile
+            GuestLoginReturn.BibleTab -> {
+                selectedTab = BottomTab.Bible
+                showSelectBibleScreen = false
+            }
             is GuestLoginReturn.BibleDownload -> {
                 selectedTab = BottomTab.Bible
                 showSelectBibleScreen = true   // open picker so user can download the blocked bible
@@ -308,13 +321,15 @@ fun AppBottomNavScreen(
                         selectedTab = BottomTab.Home
                     },
                     onOpenSelectBible = { showSelectBibleScreen = true },
-                    bibleCollections = if (profileUi.collectionsLoading) emptyList() else profileUi.verseCollections,
+                    bibleCollections = profileUi.verseCollections,
                     onCreateBibleCollection = { name, cb ->
                         profileViewModel.createVerseCollection(name, cb)
                     },
                     onSaveVerseToCollection = { verseId, collectionId, cb ->
                         profileViewModel.addVerseToCollection(collectionId, verseId, "", cb)
                     },
+                    isGuest = isGuest,
+                    onGuestRequireLogin = { guestLoginGate = GuestLoginReturn.BibleTab },
                 )
                 selectedTab == BottomTab.Alarm && showCreateBlessedMoment -> {
                     val editingId = editingBlessedAlarmId

@@ -9,6 +9,7 @@ import com.infaithlife.android.data.models.BibleLanguage
 import com.infaithlife.android.data.models.DownloadStatus
 import com.infaithlife.android.data.repository.OfflineBibleRepository
 import com.infaithlife.android.domain.repository.BibleRepository
+import com.infaithlife.android.util.userMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,12 +102,10 @@ class SelectBibleViewModel @Inject constructor(
                     }
                 },
                 onFailure = {
-                    val message = it.localizedMessage?.takeIf { m -> m.isNotBlank() }
                     _uiState.update { s ->
                         s.copy(
                             isLoading = false,
-                            loadError = message
-                                ?: appContext.getString(R.string.bible_versions_load_error),
+                            loadError = it.userMessage(appContext),
                         )
                     }
                 },

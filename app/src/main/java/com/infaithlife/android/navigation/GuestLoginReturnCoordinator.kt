@@ -9,6 +9,8 @@ import javax.inject.Singleton
 sealed class GuestLoginReturn {
     data object AlarmTab : GuestLoginReturn()
     data object ProfileTab : GuestLoginReturn()
+    /** Return to the Bible reader after signing in from a guest-only Bible action. */
+    data object BibleTab : GuestLoginReturn()
     data class BibleDownload(val bibleId: String) : GuestLoginReturn()
 }
 
@@ -19,6 +21,8 @@ class GuestLoginReturnCoordinator @Inject constructor() {
     fun setPending(target: GuestLoginReturn) {
         pending = target
     }
+
+    fun peekPending(): GuestLoginReturn? = pending
 
     fun consumePending(): GuestLoginReturn? {
         val p = pending

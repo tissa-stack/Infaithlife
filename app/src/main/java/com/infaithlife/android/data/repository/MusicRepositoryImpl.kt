@@ -24,4 +24,13 @@ class MusicRepositoryImpl @Inject constructor(
             ),
             pagingSourceFactory = { MusicTrackPagingSource(api, search) },
         ).flow
+
+    override suspend fun getFirstAlarmTrack(): MusicTrackDto? = runCatching {
+        api.listTracks(
+            allowInAlarms = true,
+            search = null,
+            page = 1,
+            perPage = 1,
+        ).data?.firstOrNull()
+    }.getOrNull()
 }

@@ -52,6 +52,7 @@ import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
 import com.infaithlife.android.ui.theme.DarkCollectionVerseInset
 import com.infaithlife.android.ui.theme.InFaithTheme
 import com.infaithlife.android.ui.theme.SelectedCollectionVerseInset
+import com.infaithlife.android.util.userMessage
 
 data class BibleCollectionItem(
     val id: String,
@@ -256,11 +257,13 @@ fun BibleSaveToCollectionSheetContent(
     val context = LocalContext.current
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
-    var page by rememberSaveable(collections.size) {
+    // Do not key saved state on [collections.size]: when a new collection is created, the list
+    // updates while the sheet is still on CREATE — a keyed reset briefly showed the EMPTY page.
+    var page by remember {
         mutableStateOf(if (collections.isEmpty()) SaveCollectionSheetPage.EMPTY else SaveCollectionSheetPage.LIST)
     }
     var nameInput by rememberSaveable { mutableStateOf("") }
-    var selectedCollectionId by rememberSaveable(collections.size) { mutableStateOf<String?>(null) }
+    var selectedCollectionId by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
 
     Column(
@@ -336,8 +339,7 @@ fun BibleSaveToCollectionSheetContent(
                                                 onFailure = { e ->
                                                     Toast.makeText(
                                                         context,
-                                                        e.localizedMessage?.takeIf { it.isNotBlank() }
-                                                            ?: context.getString(R.string.profile_collection_action_failed),
+                                                        e.userMessage(context),
                                                         Toast.LENGTH_SHORT,
                                                     ).show()
                                                 },
@@ -348,8 +350,7 @@ fun BibleSaveToCollectionSheetContent(
                                         saving = false
                                         Toast.makeText(
                                             context,
-                                            e.localizedMessage?.takeIf { it.isNotBlank() }
-                                                ?: context.getString(R.string.profile_collection_action_failed),
+                                            e.userMessage(context),
                                             Toast.LENGTH_SHORT,
                                         ).show()
                                     },
@@ -393,8 +394,7 @@ fun BibleSaveToCollectionSheetContent(
                                         onFailure = { e ->
                                             Toast.makeText(
                                                 context,
-                                                e.localizedMessage?.takeIf { it.isNotBlank() }
-                                                    ?: context.getString(R.string.profile_collection_action_failed),
+                                                e.userMessage(context),
                                                 Toast.LENGTH_SHORT,
                                             ).show()
                                         },

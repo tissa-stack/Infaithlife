@@ -7,6 +7,7 @@ import com.infaithlife.android.R
 import com.infaithlife.android.domain.model.InterestTopic
 import com.infaithlife.android.domain.repository.InterestsRepository
 import com.infaithlife.android.domain.repository.SessionRepository
+import com.infaithlife.android.util.userMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,11 +65,12 @@ class SelectInterestsViewModel @Inject constructor(
             _uiState.update { it.copy(isSaving = true, saveError = null) }
             val result = interestsRepository.setMyInterests(snapshot.selectedSlugs.toList())
             if (result.isFailure) {
-                val msg = result.exceptionOrNull()?.localizedMessage?.takeIf { it.isNotBlank() }
+                val ex = result.exceptionOrNull()
                 _uiState.update {
                     it.copy(
                         isSaving = false,
-                        saveError = msg ?: appContext.getString(R.string.interest_save_error),
+                        saveError = ex?.userMessage(appContext)
+                            ?: appContext.getString(R.string.interest_save_error),
                     )
                 }
                 return@launch

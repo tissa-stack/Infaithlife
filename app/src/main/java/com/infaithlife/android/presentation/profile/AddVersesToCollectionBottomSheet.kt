@@ -49,6 +49,7 @@ import com.infaithlife.android.presentation.bible.modal.BibleBottomSheetDragHand
 import com.infaithlife.android.presentation.bible.modal.BibleCollectionItem
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
+import com.infaithlife.android.util.userMessage
 
 private enum class AddVersesSheetPage { LIST, CREATE }
 
@@ -255,8 +256,7 @@ fun AddVersesToCollectionSheetContent(
                                             onFailure = { e ->
                                                 Toast.makeText(
                                                     context,
-                                                    e.localizedMessage?.takeIf { it.isNotBlank() }
-                                                        ?: context.getString(R.string.profile_collection_action_failed),
+                                                    e.userMessage(context),
                                                     Toast.LENGTH_SHORT,
                                                 ).show()
                                             },
@@ -323,8 +323,7 @@ fun AddVersesToCollectionSheetContent(
                                             onFailure = { e ->
                                                 Toast.makeText(
                                                     context,
-                                                    e.localizedMessage?.takeIf { it.isNotBlank() }
-                                                        ?: context.getString(R.string.profile_collection_action_failed),
+                                                    e.userMessage(context),
                                                     Toast.LENGTH_SHORT,
                                                 ).show()
                                             },
@@ -501,8 +500,7 @@ fun CreateVerseCollectionNameBottomSheet(
                                         onFailure = { e ->
                                             Toast.makeText(
                                                 context,
-                                                e.localizedMessage?.takeIf { it.isNotBlank() }
-                                                    ?: context.getString(R.string.profile_collection_action_failed),
+                                                e.userMessage(context),
                                                 Toast.LENGTH_SHORT,
                                             ).show()
                                         },

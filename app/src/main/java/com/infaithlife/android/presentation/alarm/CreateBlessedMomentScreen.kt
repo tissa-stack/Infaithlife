@@ -57,6 +57,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import java.util.Calendar
 import java.util.UUID
 import com.infaithlife.android.R
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
@@ -65,6 +66,34 @@ import com.infaithlife.android.ui.theme.InFaithTheme
 
 private fun Int.toggleDayBit(dayIndex: Int): Int = xor(1 shl dayIndex)
 private fun Int.isDayBitSelected(dayIndex: Int): Boolean = (this shr dayIndex) and 1 != 0
+
+/** Hour wheel index (0–11), minute (0–59), and AM flag for a brand-new alarm. */
+private fun defaultLocalTimeIndicesForNewAlarm(): Triple<Int, Int, Boolean> {
+    val cal = Calendar.getInstance()
+    val h24 = cal.get(Calendar.HOUR_OF_DAY)
+    val minute = cal.get(Calendar.MINUTE)
+    val isAm = h24 < 12
+    val hour12 = when (val h = h24 % 12) {
+        0 -> 12
+        else -> h
+    }
+    return Triple((hour12 - 1).coerceIn(0, 11), minute.coerceIn(0, 59), isAm)
+}
+
+/** Bit 0 = Monday … bit 6 = Sunday — only today's weekday selected. */
+private fun todayOnlyDaysMask(): Int {
+    val bit = when (Calendar.getInstance().get(Calendar.DAY_OF_WEEK)) {
+        Calendar.MONDAY -> 0
+        Calendar.TUESDAY -> 1
+        Calendar.WEDNESDAY -> 2
+        Calendar.THURSDAY -> 3
+        Calendar.FRIDAY -> 4
+        Calendar.SATURDAY -> 5
+        Calendar.SUNDAY -> 6
+        else -> 0
+    }
+    return 1 shl bit
+}
 
 private const val HOUR_WHEEL_CYCLES = 500
 private const val MINUTE_WHEEL_CYCLES = 300
@@ -92,15 +121,24 @@ fun CreateBlessedMomentScreen(
 
     val hours = remember { (1..12).map { "%02d".format(it) } }
     val minutes = remember { (0..59).map { "%02d".format(it) } }
+    val newAlarmTimeDefaults = remember(saveKey) {
+        if (initialAlarm == null) defaultLocalTimeIndicesForNewAlarm() else null
+    }
     var selectedHourIndex by rememberSaveable(saveKey) {
         mutableIntStateOf(
-            initialAlarm?.let { (it.hour12 - 1).coerceIn(0, 11) } ?: 2
+            initialAlarm?.let { (it.hour12 - 1).coerceIn(0, 11) }
+                ?: (newAlarmTimeDefaults?.first ?: 2),
         )
     }
     var selectedMinuteIndex by rememberSaveable(saveKey) {
-        mutableIntStateOf(initialAlarm?.minute?.coerceIn(0, 59) ?: 58)
+        mutableIntStateOf(
+            initialAlarm?.minute?.coerceIn(0, 59)
+                ?: (newAlarmTimeDefaults?.second ?: 58),
+        )
     }
-    var isAm by rememberSaveable(saveKey) { mutableStateOf(initialAlarm?.isAm ?: true) }
+    var isAm by rememberSaveable(saveKey) {
+        mutableStateOf(initialAlarm?.isAm ?: (newAlarmTimeDefaults?.third ?: true))
+    }
     val alarmTimeValue = "${hours[selectedHourIndex]}:${minutes[selectedMinuteIndex]} ${if (isAm) "AM" else "PM"}"
 
     val hourListState = rememberLazyListState()
@@ -166,7 +204,7 @@ fun CreateBlessedMomentScreen(
     val meridiemCenterFlatIndex by remember { derivedStateOf { meridiemListState.centerItemIndex() } }
 
     var selectedDaysMask by rememberSaveable(saveKey) {
-        mutableIntStateOf(initialAlarm?.selectedDaysMask ?: 0b11111)
+        mutableIntStateOf(initialAlarm?.selectedDaysMask ?: todayOnlyDaysMask())
     }
     var sheetKindOrdinal by rememberSaveable(saveKey) {
         mutableIntStateOf(BlessedMomentOptionSheetKind.Hidden.ordinal)
@@ -187,6 +225,18 @@ fun CreateBlessedMomentScreen(
     }
     var alarmNameValue by rememberSaveable(saveKey) {
         mutableStateOf(initialAlarm?.title ?: "Healthy sleep")
+    }
+
+    LaunchedEffect(initialAlarm?.id, alarmSoundViewModel) {
+        if (initialAlarm != null) return@LaunchedEffect
+        val vm = alarmSoundViewModel ?: return@LaunchedEffect
+        val track = vm.fetchFirstAlarmTrack() ?: return@LaunchedEffect
+        val id = track.id ?: return@LaunchedEffect
+        if (selectedTrackId == null && alarmSoundValue.isBlank()) {
+            selectedTrackId = id
+            selectedTrackFileUrl = track.fileUrl
+            alarmSoundValue = track.title.orEmpty()
+        }
     }
 
     val repeatIntervalOptions = listOf(

@@ -1,5 +1,6 @@
 package com.infaithlife.android.presentation.profile
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.data.remote.dto.UpdateMyPreferencesRequestDto
@@ -13,6 +14,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.infaithlife.android.util.userMessage
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
 data class ChangeVoiceUiState(
@@ -30,6 +33,7 @@ sealed interface ChangeVoiceEvent {
 @HiltViewModel
 class ChangeVoiceViewModel @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ChangeVoiceUiState())
     val uiState: StateFlow<ChangeVoiceUiState> = _uiState.asStateFlow()
@@ -57,7 +61,7 @@ class ChangeVoiceViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             loading = false,
-                            errorMessage = e.localizedMessage ?: "Couldn't load voice settings.",
+                            errorMessage = e.userMessage(appContext),
                         )
                     }
                 }
@@ -97,7 +101,7 @@ class ChangeVoiceViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             saving = false,
-                            errorMessage = e.localizedMessage ?: "Couldn't save voice settings.",
+                            errorMessage = e.userMessage(appContext),
                         )
                     }
                 }
