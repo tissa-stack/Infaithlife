@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -71,19 +72,18 @@ fun BibleCollectionListRow(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    bookmarkIconRes: Int = R.drawable.ic_saved
+    bookmarkIconRes: Int = R.drawable.ic_saved,
+    darkBg: Color
 ) {
     val scheme = MaterialTheme.colorScheme
     val primary = scheme.primary
     val isDark = isSystemInDarkTheme()
     val rowShape = RoundedCornerShape(16.dp)
-    val insetShape = RoundedCornerShape(10.dp)
+    val insetShape = RoundedCornerShape(3.dp)
     val showPreview = !previewVerseText.isNullOrBlank()
     val rowBg = when {
         selected -> primary
-        isDark -> MaterialTheme.colorScheme.background.copy(
-            0.3f
-        )
+        isDark -> darkBg
         else -> MaterialTheme.colorScheme.surfaceVariant
     }
     val titleColor = if (selected) scheme.onPrimary else primary
@@ -432,7 +432,10 @@ fun BibleSaveToCollectionSheetContent(
                             onClick = {
                                 selectedCollectionId =
                                     if (selectedCollectionId == collection.id) null else collection.id
-                            }
+                            },
+                            darkBg = MaterialTheme.colorScheme.background.copy(
+                                0.4f
+                            )
                         )
                     }
                 }

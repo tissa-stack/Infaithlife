@@ -285,7 +285,8 @@ fun SavedVersesScreen(
                             previewVerseReference = item.previewVerseReference,
                             selected = false,
                             onClick = { onCollectionClick(item) },
-                            bookmarkIconRes = R.drawable.ic_saved
+                            bookmarkIconRes = R.drawable.ic_saved,
+                            darkBg = MaterialTheme.colorScheme.surfaceVariant
                         )
                     }
                 }
