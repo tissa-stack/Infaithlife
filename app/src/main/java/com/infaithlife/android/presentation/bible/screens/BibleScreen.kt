@@ -95,7 +95,9 @@ fun BibleScreen(
     // Real playback state from ExoPlayer
     val audioPositionMs by bibleBooksViewModel.audioPositionMs.collectAsStateWithLifecycle()
     val audioIsPlaying by bibleBooksViewModel.audioIsPlaying.collectAsStateWithLifecycle()
+    val audioIsLoading by bibleBooksViewModel.audioIsLoading.collectAsStateWithLifecycle()
     val audioPlayerReportedDurationMs by bibleBooksViewModel.audioPlayerReportedDurationMs.collectAsStateWithLifecycle()
+    val audioPlayerError by bibleBooksViewModel.audioPlayerError.collectAsStateWithLifecycle()
 
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
@@ -272,6 +274,11 @@ fun BibleScreen(
         }
     }
 
+    val timerEndOfChapterCountMax = remember(selectedChapter, maxChapterForNav) {
+        val sc = selectedChapter ?: 1
+        minOf(5, maxChapterForNav - sc + 1).coerceAtLeast(1)
+    }
+
     val chapterContentLoading = chapterContentAligned && booksState.chapterContentLoading
     val chapterContentError = if (chapterContentAligned) booksState.chapterContentError else null
 
@@ -298,18 +305,17 @@ fun BibleScreen(
     /** API `audio_duration_ms` (may not match decoded file length). */
     val apiAudioDurationMs = if (audioAligned) booksState.audioDurationMs else 0L
     /**
-     * Duration shown on the seek bar / clocks and used for seek math: prefer ExoPlayer’s decoded
-     * length so the scrubber reaches 100% when playback actually ends.
+     * Duration for the seek bar / clocks: only ExoPlayer’s decoded length so the UI never mimics
+     * progress from API hints before the stream is ready.
      */
-    val listenUiDurationMs = if (audioAligned) {
-        when {
-            audioPlayerReportedDurationMs > 0L -> audioPlayerReportedDurationMs
-            apiAudioDurationMs > 0L -> apiAudioDurationMs
-            else -> 0L
-        }
-    } else {
-        0L
-    }
+    val listenUiDurationMs =
+        if (audioAligned) audioPlayerReportedDurationMs else 0L
+
+    val listenMainPlayerShimmer =
+        audioAligned &&
+            booksState.audioError.isNullOrBlank() &&
+            audioPlayerError.isNullOrBlank() &&
+            (booksState.audioLoading || audioIsLoading || audioPlayerReportedDurationMs <= 0L)
     /** When true, side bar height follows `start_ms`/`end_ms` linearly (no character re-weighting). */
     val listenBarTracksApiTimings =
         audioAligned && booksState.verseTimings.isNotEmpty()
@@ -372,6 +378,15 @@ fun BibleScreen(
 
     val bibleTimerOption =
         BibleTimerOption.entries.find { it.name == bibleTimerOptionName } ?: BibleTimerOption.MIN_45
+
+    LaunchedEffect(maxChapterForNav, selectedChapter, bibleTimerOptionName) {
+        if (bibleTimerOptionName != BibleTimerOption.END_OF_CHAPTERS.name) return@LaunchedEffect
+        val sc = selectedChapter ?: return@LaunchedEffect
+        val cap = minOf(5, maxChapterForNav - sc + 1).coerceAtLeast(1)
+        if (bibleTimerChapterCount > cap) {
+            bibleTimerChapterCount = cap
+        }
+    }
     val activeListenVerse = verses.getOrNull(listenIndexClamped)
     val saveTargetVerse = verses.firstOrNull { it.number == saveVerseNumber } ?: activeListenVerse
     val saveTargetText = saveTargetVerse?.text.orEmpty()
@@ -808,9 +823,44 @@ fun BibleScreen(
             timerEndOfChapterCount = bibleTimerChapterCount,
             onTimerEndOfChapterCountChange = { bibleTimerChapterCount = it },
             onTimerStart = {
-                bibleBooksViewModel.startTimer(bibleTimerOption, bibleTimerChapterCount)
+                when (bibleTimerOption) {
+                    BibleTimerOption.OFF, BibleTimerOption.ON -> {
+                        bibleBooksViewModel.startTimer(BibleTimerOption.OFF)
+                    }
+                    BibleTimerOption.END_OF_CHAPTERS -> {
+                        val bn = selectedBookNumber
+                        val sc = selectedChapter
+                        if (bn != null && sc != null) {
+                            val remainingInBook = (maxChapterForNav - sc + 1).coerceAtLeast(1)
+                            val n = minOf(bibleTimerChapterCount, 5, remainingInBook)
+                            bibleBooksViewModel.startTimer(
+                                BibleTimerOption.END_OF_CHAPTERS,
+                                n,
+                            ) {
+                                val c = selectedChapter
+                                if (c != null && c < maxChapterForNav) {
+                                    val next = c + 1
+                                    selectedChapter = next
+                                    selectedVerse = null
+                                    bibleBooksViewModel.loadChapterAudio(
+                                        selectedBibleShortName,
+                                        bn,
+                                        next,
+                                    )
+                                } else {
+                                    bibleBooksViewModel.startTimer(BibleTimerOption.OFF)
+                                }
+                            }
+                        }
+                    }
+                    else -> {
+                        bibleBooksViewModel.startTimer(bibleTimerOption)
+                    }
+                }
                 showTimerSheet = false
             },
+            showMainPlayerShimmer = listenMainPlayerShimmer,
+            timerEndOfChapterCountMax = timerEndOfChapterCountMax,
             saveVerseText = saveTargetText,
             saveVerseReference = saveTargetReference,
             collections = bibleCollections,

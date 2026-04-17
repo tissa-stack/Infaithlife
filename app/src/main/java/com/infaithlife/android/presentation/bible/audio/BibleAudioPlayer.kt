@@ -47,6 +47,9 @@ class BibleAudioPlayer(
 
     private var pollJob: Job? = null
 
+    /** Invoked on [Player.STATE_ENDED] (one shot per ended playback). */
+    var onPlaybackEnded: (() -> Unit)? = null
+
     init {
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
@@ -55,16 +58,24 @@ class BibleAudioPlayer(
             }
 
             override fun onPlaybackStateChanged(state: Int) {
-                _isLoading.value = state == Player.STATE_BUFFERING
+                _isLoading.value = when (state) {
+                    Player.STATE_READY, Player.STATE_ENDED -> false
+                    Player.STATE_BUFFERING -> true
+                    else -> _isLoading.value
+                }
                 if (state == Player.STATE_READY) {
                     val dur = player.duration.takeIf { it > 0L } ?: 0L
                     _durationMs.value = dur
                     _error.value = null
+                    if (player.playWhenReady && !player.isPlaying) {
+                        player.play()
+                    }
                 }
                 if (state == Player.STATE_ENDED) {
                     _isPlaying.value = false
                     stopPolling()
                     _positionMs.value = _durationMs.value
+                    onPlaybackEnded?.invoke()
                 }
             }
 
@@ -78,18 +89,19 @@ class BibleAudioPlayer(
     }
 
     /**
-     * Load a new audio URL and immediately begin playback.
-     * Resets position/duration before preparing so the UI doesn't show stale values.
+     * Load a new audio URL; playback starts only once the stream is [Player.STATE_READY]
+     * (avoids showing incorrect duration/progress from hints alone).
      */
+    @Suppress("UNUSED_PARAMETER")
     fun prepare(url: String, durationHintMs: Long = 0L) {
         _error.value = null
         _positionMs.value = 0L
-        _durationMs.value = durationHintMs.coerceAtLeast(0L)
+        _durationMs.value = 0L
         _isLoading.value = true
         player.stop()
         player.setMediaItem(MediaItem.fromUri(url))
-        player.prepare()
         player.playWhenReady = true
+        player.prepare()
     }
 
     fun play() {
@@ -129,6 +141,8 @@ class BibleAudioPlayer(
         _isPlaying.value = false
         _positionMs.value = 0L
         _durationMs.value = 0L
+        _isLoading.value = false
+        _error.value = null
         stopPolling()
     }
 

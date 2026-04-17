@@ -85,7 +85,43 @@ class BibleBooksViewModel @Inject constructor(
     val audioPlayerReportedDurationMs: StateFlow<Long> = audioPlayer.durationMs
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
+    val audioPlayerError: StateFlow<String?> = audioPlayer.error
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     private var timerJob: Job? = null
+
+    /** Sleep timer: pause after N chapter boundaries (each [Player.STATE_ENDED]). */
+    private var endOfChaptersTimerActive = false
+    private var endOfChaptersRemaining = 0
+    private var endOfChaptersAdvance: (() -> Unit)? = null
+
+    init {
+        audioPlayer.onPlaybackEnded = {
+            onEndOfChaptersTimerPlaybackEnded()
+        }
+    }
+
+    private fun clearEndOfChaptersChain() {
+        endOfChaptersTimerActive = false
+        endOfChaptersRemaining = 0
+        endOfChaptersAdvance = null
+    }
+
+    private fun onEndOfChaptersTimerPlaybackEnded() {
+        if (!endOfChaptersTimerActive) return
+        endOfChaptersRemaining--
+        if (endOfChaptersRemaining <= 0) {
+            clearEndOfChaptersChain()
+            audioPlayer.pause()
+            return
+        }
+        val adv = endOfChaptersAdvance
+        if (adv != null) {
+            adv.invoke()
+        } else {
+            clearEndOfChaptersChain()
+        }
+    }
 
     /** Last version [loadBooks] / [ensureBooksForVersion] successfully targeted (for de-duping tab re-entry). */
     private var booksCacheVersion: String? = null
@@ -325,6 +361,7 @@ class BibleBooksViewModel @Inject constructor(
     fun stopAudio() {
         timerJob?.cancel()
         timerJob = null
+        clearEndOfChaptersChain()
         audioPlayer.stop()
     }
 
@@ -333,23 +370,38 @@ class BibleBooksViewModel @Inject constructor(
     /**
      * Start (or restart) the sleep timer.
      * - Fixed-duration options pause playback after the given ms have elapsed.
-     * - [BibleTimerOption.END_OF_CHAPTERS] stops after [chapters] full chapters have finished.
+     * - [BibleTimerOption.END_OF_CHAPTERS] pauses after [chaptersCount] chapter boundaries
+     *   (current chapter counts as the first); uses [advanceChapterForEndTimer] to load the next chapter.
      * - [BibleTimerOption.OFF] cancels any running timer.
      */
-    fun startTimer(option: BibleTimerOption, chaptersCount: Int = 1) {
+    fun startTimer(
+        option: BibleTimerOption,
+        chaptersCount: Int = 1,
+        advanceChapterForEndTimer: (() -> Unit)? = null,
+    ) {
         timerJob?.cancel()
         timerJob = null
+        clearEndOfChaptersChain()
+
+        when (option) {
+            BibleTimerOption.OFF -> return
+            BibleTimerOption.ON -> return
+            BibleTimerOption.END_OF_CHAPTERS -> {
+                val n = chaptersCount.coerceAtLeast(1)
+                endOfChaptersRemaining = n
+                endOfChaptersTimerActive = true
+                endOfChaptersAdvance = advanceChapterForEndTimer
+                return
+            }
+            else -> Unit
+        }
 
         val pauseAfterMs: Long? = when (option) {
             BibleTimerOption.MIN_15 -> 15 * 60_000L
             BibleTimerOption.MIN_20 -> 20 * 60_000L
             BibleTimerOption.MIN_45 -> 45 * 60_000L
             BibleTimerOption.HOUR_1 -> 60 * 60_000L
-            BibleTimerOption.END_OF_CHAPTERS -> {
-                val dur = _uiState.value.audioDurationMs
-                if (dur > 0L) dur * chaptersCount else null
-            }
-            BibleTimerOption.OFF, BibleTimerOption.ON, BibleTimerOption.CUSTOM -> null
+            else -> null
         }
 
         if (pauseAfterMs != null) {
@@ -382,6 +434,7 @@ class BibleBooksViewModel @Inject constructor(
     override fun onCleared() {
         super.onCleared()
         timerJob?.cancel()
+        clearEndOfChaptersChain()
         audioPlayer.release()
     }
 }

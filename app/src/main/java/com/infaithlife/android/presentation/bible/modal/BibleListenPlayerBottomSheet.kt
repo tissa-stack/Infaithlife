@@ -52,6 +52,10 @@ fun BibleListenPlayerBottomSheet(
     onCreateCollection: (String, (Result<String>) -> Unit) -> Unit,
     onSaveToCollection: (String, (Result<Unit>) -> Unit) -> Unit,
     onSeek: (Float) -> Unit = {},
+    /** When true (main player only), show loading placeholders instead of progress/controls. */
+    showMainPlayerShimmer: Boolean = false,
+    /** Max chapters for end-of-chapters timer (e.g. min(5, chapters left in book)). */
+    timerEndOfChapterCountMax: Int = 5,
 ) {
     if (visible) {
         // ModalBottomSheet animates to Hidden before onDismissRequest; without blocking that transition,
@@ -99,6 +103,7 @@ fun BibleListenPlayerBottomSheet(
                     selectedOption = timerSelectedOption,
                     onOptionSelected = onTimerOptionSelected,
                     endOfChapterCount = timerEndOfChapterCount,
+                    endOfChapterCountMax = timerEndOfChapterCountMax,
                     onEndOfChapterCountChange = onTimerEndOfChapterCountChange,
                     onStart = onTimerStart
                 )
@@ -110,22 +115,26 @@ fun BibleListenPlayerBottomSheet(
                     onCreateCollection = onCreateCollection,
                     onSaveToCollection = onSaveToCollection
                 )
-                else -> BibleListenPlayerContent(
-                    isDark = isDark,
-                    playbackSpeed = playbackSpeed,
-                    progress = progress,
-                    positionMs = positionMs,
-                    durationMs = durationMs,
-                    isPlaying = isPlaying,
-                    onPlayPause = onPlayPause,
-                    onSkipBack = onSkipBack,
-                    onSkipForward = onSkipForward,
-                    onSpeedClick = onSpeedClick,
-                    onCarModeClick = onCarModeClick,
-                    onTimerClick = onTimerClick,
-                    onSaveClick = onSaveClick,
-                    onSeek = onSeek,
-                )
+                else -> if (showMainPlayerShimmer) {
+                    BibleListenPlayerShimmer()
+                } else {
+                    BibleListenPlayerContent(
+                        isDark = isDark,
+                        playbackSpeed = playbackSpeed,
+                        progress = progress,
+                        positionMs = positionMs,
+                        durationMs = durationMs,
+                        isPlaying = isPlaying,
+                        onPlayPause = onPlayPause,
+                        onSkipBack = onSkipBack,
+                        onSkipForward = onSkipForward,
+                        onSpeedClick = onSpeedClick,
+                        onCarModeClick = onCarModeClick,
+                        onTimerClick = onTimerClick,
+                        onSaveClick = onSaveClick,
+                        onSeek = onSeek,
+                    )
+                }
             }
         }
     }

@@ -56,6 +56,8 @@ fun BibleListenTimerSheetContent(
     onOptionSelected: (BibleTimerOption) -> Unit,
     /** Used when [selectedOption] is [BibleTimerOption.END_OF_CHAPTERS]; 1 = "End of chapter", 2+ = "End of N chapters". */
     endOfChapterCount: Int,
+    /** Upper bound (e.g. 5, or fewer chapters left in the current book). */
+    endOfChapterCountMax: Int = 5,
     onEndOfChapterCountChange: (Int) -> Unit,
     onStart: () -> Unit,
     modifier: Modifier = Modifier
@@ -155,6 +157,7 @@ fun BibleListenTimerSheetContent(
         EndOfChaptersRow(
             selected = selectedOption == BibleTimerOption.END_OF_CHAPTERS,
             chapterCount = endOfChapterCount,
+            chapterCountMax = endOfChapterCountMax.coerceAtLeast(1),
             primary = primary,
             onSurface = onSurface,
             surface = surface,
@@ -172,7 +175,9 @@ fun BibleListenTimerSheetContent(
                     onOptionSelected(BibleTimerOption.END_OF_CHAPTERS)
                     onEndOfChapterCountChange(1)
                 } else {
-                    onEndOfChapterCountChange((endOfChapterCount + 1).coerceAtMost(99))
+                    onEndOfChapterCountChange(
+                        (endOfChapterCount + 1).coerceAtMost(endOfChapterCountMax.coerceAtLeast(1))
+                    )
                 }
             }
         )
@@ -299,6 +304,7 @@ private fun TimerOutlinedRow(
 private fun EndOfChaptersRow(
     selected: Boolean,
     chapterCount: Int,
+    chapterCountMax: Int,
     primary: Color,
     onSurface: Color,
     surface: Color,
@@ -367,7 +373,7 @@ private fun EndOfChaptersRow(
             )
             TimerStepCircle(
                 isMinus = false,
-                enabled = true,
+                enabled = selected && chapterCount < chapterCountMax,
                 primary = primary,
                 onSurface = onSurface,
                 selectedRow = selected,
