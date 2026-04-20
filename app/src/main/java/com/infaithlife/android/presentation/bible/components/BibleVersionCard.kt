@@ -4,7 +4,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
@@ -24,8 +25,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -48,7 +48,8 @@ enum class BibleVersionCardKind {
 
 /**
  * Version row used in both lists. [onDownloadAction] required for [BibleVersionCardKind.Available].
- * Downloading shows a full-ring swipe (determinate progress + track), not an indeterminate spinner.
+ * While downloading, shows a determinate pie fill from the center (reference: inward swipe), not a
+ * circulating border arc.
  */
 @Composable
 fun BibleVersionCard(
@@ -73,28 +74,6 @@ fun BibleVersionCard(
 
     val effectiveStatus =
         if (kind == BibleVersionCardKind.Downloaded) DownloadStatus.DOWNLOADED else downloadStatus
-
-    val progress = remember(bible.id) { Animatable(0f) }
-    // Do not key on [downloadProgress]: it changes constantly and would restart this effect every tick.
-    LaunchedEffect(effectiveStatus, bible.id) {
-        if (effectiveStatus == DownloadStatus.DOWNLOADING && downloadProgress == null) {
-            val start = progress.value.coerceAtLeast(0.05f)
-            progress.snapTo(start)
-            progress.animateTo(
-                targetValue = 0.96f,
-                animationSpec = tween(durationMillis = 12_000)
-            )
-        } else {
-            progress.snapTo(0f)
-        }
-    }
-
-    val ringProgress = when {
-        effectiveStatus == DownloadStatus.DOWNLOADING && downloadProgress != null ->
-            downloadProgress.coerceIn(0f, 1f)
-        effectiveStatus == DownloadStatus.DOWNLOADING -> progress.value
-        else -> 0f
-    }
 
     val showInlineDownload =
         kind == BibleVersionCardKind.Available &&
@@ -179,17 +158,11 @@ fun BibleVersionCard(
                         )
                     }
                     DownloadStatus.DOWNLOADING -> {
-                        IconButton(
-                            onClick = { onDownloadAction?.invoke() },
-                            modifier = Modifier.size(44.dp)
-                        ) {
-                            CircularSwipeIndicator(
-                                progress = ringProgress,
-                                modifier = Modifier.size(20.dp),
-                                color = primary,
-                                trackColor = primary
-                            )
-                        }
+                        BibleDownloadPieTrailing(
+                            downloadProgress = downloadProgress,
+                            primary = primary,
+                            onDownloadAction = onDownloadAction,
+                        )
                     }
                     DownloadStatus.NOT_DOWNLOADED -> {
                         IconButton(
@@ -210,39 +183,57 @@ fun BibleVersionCard(
     }
 }
 
-/**
- * Ring-style indicator with a “swipe” arc (determinate), like your reference.
- */
 @Composable
-private fun CircularSwipeIndicator(
+private fun BibleDownloadPieTrailing(
+    downloadProgress: Float?,
+    primary: Color,
+    onDownloadAction: (() -> Unit)?,
+) {
+    val rawTarget = (downloadProgress ?: 0f).coerceIn(0f, 1f)
+    val pieProgress by animateFloatAsState(
+        targetValue = rawTarget,
+        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        label = "bible_download_pie",
+    )
+    IconButton(
+        onClick = { onDownloadAction?.invoke() },
+        modifier = Modifier.size(44.dp),
+    ) {
+        PieFillProgressIndicator(
+            progress = pieProgress,
+            modifier = Modifier.size(20.dp),
+            color = primary,
+            trackColor = primary,
+        )
+    }
+}
+
+/** Thin outer ring + solid inward pie wedge (12 o’clock, clockwise), matching download reference. */
+@Composable
+private fun PieFillProgressIndicator(
     progress: Float,
     modifier: Modifier,
     color: Color,
     trackColor: Color,
-    strokeWidth: Dp = 3.dp
+    strokeWidth: Dp = 3.dp,
 ) {
     val clamped = progress.coerceIn(0f, 1f)
 
     Canvas(modifier = modifier) {
-
         val stroke = Stroke(width = strokeWidth.toPx())
-
-        // 1️⃣ Outer ring (full circle border)
         drawArc(
             color = trackColor,
             startAngle = 0f,
             sweepAngle = 360f,
             useCenter = false,
-            style = stroke
+            style = stroke,
         )
-
-        // 2️⃣ Filled progress slice
         drawArc(
             color = color,
             startAngle = -90f,
             sweepAngle = 360f * clamped,
             useCenter = true,
-            style = Fill
+            style = Fill,
         )
     }
 }

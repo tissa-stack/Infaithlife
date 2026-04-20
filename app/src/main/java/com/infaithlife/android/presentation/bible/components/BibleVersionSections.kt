@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.infaithlife.android.R
 import com.infaithlife.android.data.models.Bible
 import com.infaithlife.android.data.models.DownloadStatus
@@ -34,6 +35,12 @@ fun BibleDownloadedSection(
                 modifier = Modifier.padding(top = BibleUiTokens.CardVerticalSpacing)
             )
         }
+        Text(
+            text = "Long press to remove the bible from downloads",
+            color = MaterialTheme.colorScheme.onBackground,
+            fontFamily = OnboardingInter,
+            fontSize = 10.sp
+        )
     }
 }
 

@@ -183,7 +183,8 @@ private fun SelectBibleScreenContent(
                                     )
                                 }
                                 item { Spacer(modifier = Modifier.height(20.dp)) }
-                                item {
+                                if(state.downloadedBibles.isNotEmpty())
+                                   item {
                                     BibleDownloadedSection(
                                         bibles = state.downloadedBibles,
                                         onBibleClick = onBibleSelected,
