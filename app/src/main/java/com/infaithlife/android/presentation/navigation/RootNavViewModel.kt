@@ -6,6 +6,7 @@ import com.infaithlife.android.data.auth.SessionEventBus
 import com.infaithlife.android.domain.model.AppStartDestination
 import com.infaithlife.android.domain.repository.BibleRepository
 import com.infaithlife.android.domain.repository.SessionRepository
+import com.infaithlife.android.util.writeLog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,8 @@ class RootNavViewModel @Inject constructor(
     private val sessionEventBus: SessionEventBus,
     private val bibleRepository: BibleRepository,
 ) : ViewModel() {
+    @Volatile
+    private var hydrated = false
 
     private val _isReady = MutableStateFlow(false)
     val isReady: StateFlow<Boolean> = _isReady.asStateFlow()
@@ -49,6 +52,7 @@ class RootNavViewModel @Inject constructor(
             // 2. Exchange the refresh token for a brand-new access token while the splash screen
             //    is still visible — no startup 401s.
             sessionRepository.proactiveRefresh()
+            hydrated = true
             // 3. Determine where to send the user and reveal the UI.
             _startDestination.value = sessionRepository.resolveStartDestination()
             _isReady.value = true
@@ -56,6 +60,14 @@ class RootNavViewModel @Inject constructor(
             // 4. Fire-and-forget background prefetch: warm up the Bible cache so the Bible screen
             //    has instant book data the very first time it is opened.
             launch { bibleRepository.prefetchDefaultBible() }
+        }
+    }
+
+    fun refreshOnForeground() {
+        if (!hydrated) return
+        viewModelScope.launch {
+            writeLog("RootNavViewModel: app foregrounded, proactive refresh")
+            sessionRepository.proactiveRefresh()
         }
     }
 }

@@ -11,13 +11,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
 import okhttp3.Response
+import okhttp3.internal.notifyAll
+import okhttp3.internal.wait
 import javax.inject.Inject
 
 /**
- * On **401** or **403** with an auth-style JSON body, exchanges the refresh token (OAuth) or
- * current access token (guest) for new tokens, persists them, and retries once.
+ * On **401** or **403** with an auth-style JSON body, exchanges the refresh token for new tokens,
+ * persists them, and retries once.
  *
- * When refresh fails (expired or invalid refresh token), the local session is cleared and a
+ * When refresh fails due to invalid refresh credentials, the local session is cleared and a
  * [SessionEventBus.sessionExpired] event is emitted so the UI can redirect to the login screen.
  */
 class TokenRefreshInterceptor @Inject constructor(
@@ -28,6 +30,10 @@ class TokenRefreshInterceptor @Inject constructor(
 ) : Interceptor {
 
     private val refreshLock = Any()
+    private var refreshInFlight = false
+    private var refreshAttemptId = 0L
+    private var lastCompletedRefreshId = 0L
+    private var lastRefreshSucceeded = false
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
@@ -47,107 +53,142 @@ class TokenRefreshInterceptor @Inject constructor(
             ?.removePrefix("Bearer")
             ?.trim()
             .orEmpty()
-        val currentAccess = authTokenStore.peekToken().orEmpty()
-        val effectiveSentBearer = sentBearer.ifBlank { currentAccess }
-        val canRefresh = effectiveSentBearer.isNotBlank() ||
-            !authTokenStore.peekRefreshToken().isNullOrBlank()
-        if (!canRefresh) {
+
+        val observedAccess = sentBearer.ifBlank { authTokenStore.peekToken().orEmpty() }
+
+        val refreshToken = authTokenStore.peekRefreshToken().orEmpty().trim()
+        if (refreshToken.isBlank()) {
+            writeLog("TokenRefreshInterceptor: no refresh token, expiring session")
+            runBlocking(Dispatchers.IO) {
+                sessionRepository.clearAuthAfterRefreshFailure()
+            }
+            sessionEventBus.notifySessionExpired()
             return response
         }
 
+        var leaderAttemptId = -1L
         synchronized(refreshLock) {
             val latestAccess = authTokenStore.peekToken().orEmpty()
-
-            if (latestAccess.isNotBlank() && effectiveSentBearer.isNotBlank() && latestAccess != effectiveSentBearer) {
+            if (latestAccess.isNotBlank() && observedAccess.isNotBlank() && latestAccess != observedAccess) {
                 // Another concurrent request already refreshed the token while this one was
                 // waiting on the lock — just retry with the already-updated token.
                 response.close()
-                val retry = request.newBuilder()
-                    .header("Authorization", "Bearer $latestAccess")
-                    .removeHeader(HEADER_INFAITH_ALREADY_REFRESHED)
-                    .build()
-                return chain.proceed(retry)
+                return retryWithAccessToken(chain, request, latestAccess)
             }
 
-            val refreshBody = refreshCredential(effectiveSentBearer)
-            if (refreshBody.isBlank()) {
-                runBlocking(Dispatchers.IO) {
-                    sessionRepository.clearAuthAfterRefreshFailure()
-                }
-                sessionEventBus.notifySessionExpired()
-                return response
-            }
-
-            val refreshHttp = try {
-                tokenRefreshApi.refreshToken(TokenRefreshRequest(refreshToken = refreshBody)).execute()
-            } catch (e : Exception) {
-                // Network/IO error during the refresh call itself (e.g. device came back from
-                // sleep with no connectivity, server timeout, etc.).  The existing tokens on disk
-                // are still valid — do NOT clear the session, just propagate the original 401 so
-                // the caller can surface a generic network error message.
-                writeLog("TokenRefreshInterceptor: refresh call failed $e")
-                return response
-            }
-
-            if (!refreshHttp.isSuccessful || refreshHttp.body() == null) {
-                // Only clear the session when the server explicitly rejects the refresh token
-                // (401 / 403).  Any other non-2xx (5xx, 429 …) is a transient server issue and
-                // should not cause a logout.
-                val httpCode = refreshHttp.code()
-                // For non-2xx responses Retrofit does not consume the body — close the error body
-                // (NOT raw()) to release the connection back to the pool.
-                refreshHttp.errorBody()?.close()
-                if (httpCode == 401 || httpCode == 403) {
-                    runBlocking(Dispatchers.IO) {
-                        sessionRepository.clearAuthAfterRefreshFailure()
+            if (refreshInFlight) {
+                val waitingForAttempt = refreshAttemptId
+                writeLog("TokenRefreshInterceptor: waiting for in-flight refresh #$waitingForAttempt")
+                while (refreshInFlight) {
+                    try {
+                        refreshLock.wait()
+                    } catch (interrupted: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        writeLog("TokenRefreshInterceptor: interrupted while waiting for refresh")
+                        return response
                     }
-                    sessionEventBus.notifySessionExpired()
                 }
+                val latestAfterWait = authTokenStore.peekToken().orEmpty()
+                if (
+                    lastCompletedRefreshId >= waitingForAttempt &&
+                    lastRefreshSucceeded &&
+                    latestAfterWait.isNotBlank()
+                ) {
+                    writeLog("TokenRefreshInterceptor: joined successful refresh #$waitingForAttempt, retrying request")
+                    response.close()
+                    return retryWithAccessToken(chain, request, latestAfterWait)
+                }
+                writeLog("TokenRefreshInterceptor: joined refresh did not produce usable token")
                 return response
             }
 
-            // Retrofit already consumed and closed the raw response body during deserialization.
-            // Reading raw() after this point would throw IllegalStateException, so we access
-            // the already-converted body directly — no manual close needed.
-            val body = refreshHttp.body()!!
+            refreshInFlight = true
+            refreshAttemptId += 1
+            leaderAttemptId = refreshAttemptId
+            writeLog("TokenRefreshInterceptor: starting refresh #$leaderAttemptId")
+        }
 
-            val newAccess = body.accessToken?.trim().orEmpty()
-            if (newAccess.isEmpty()) {
+        val refreshResult = performRefresh(refreshToken)
+
+        synchronized(refreshLock) {
+            refreshInFlight = false
+            lastCompletedRefreshId = leaderAttemptId
+            lastRefreshSucceeded = refreshResult is RefreshResult.Success
+            refreshLock.notifyAll()
+        }
+
+        return when (refreshResult) {
+            is RefreshResult.Success -> {
+                writeLog("TokenRefreshInterceptor: refresh #$leaderAttemptId succeeded")
+                runBlocking(Dispatchers.IO) {
+                    sessionRepository.applyRefreshedTokens(
+                        accessToken = refreshResult.newAccessToken,
+                        refreshToken = refreshResult.newRefreshToken,
+                        expiresInSeconds = refreshResult.expiresInSeconds,
+                    )
+                }
+                authTokenStore.setSession(
+                    refreshResult.newAccessToken,
+                    refreshResult.newRefreshToken ?: refreshToken,
+                )
+                response.close()
+                retryWithAccessToken(chain, request, refreshResult.newAccessToken)
+            }
+            is RefreshResult.Unrecoverable -> {
+                writeLog("TokenRefreshInterceptor: refresh #$leaderAttemptId rejected (${refreshResult.reason}), expiring session")
                 runBlocking(Dispatchers.IO) {
                     sessionRepository.clearAuthAfterRefreshFailure()
                 }
                 sessionEventBus.notifySessionExpired()
-                return response
+                response
             }
-            runBlocking(Dispatchers.IO) {
-                sessionRepository.applyRefreshedTokens(
-                    accessToken = newAccess,
-                    refreshToken = body.refreshToken,
-                    expiresInSeconds = body.expiresIn?.toLong(),
-                )
+            is RefreshResult.TransientFailure -> {
+                writeLog("TokenRefreshInterceptor: refresh #$leaderAttemptId transient failure (${refreshResult.reason})")
+                response
             }
-            val newRefresh = body.refreshToken?.trim().orEmpty()
-            val refreshForStore =
-                newRefresh.ifBlank { authTokenStore.peekRefreshToken().orEmpty() }
-            authTokenStore.setSession(newAccess, refreshForStore)
-
-            response.close()
-            // AuthInterceptor runs BEFORE TokenRefreshInterceptor in the chain, so chain.proceed()
-            // here goes directly to the logging interceptor + network — it does NOT re-run
-            // AuthInterceptor.  We must therefore attach the new token manually so the retried
-            // request reaches the server with valid credentials.
-            val retry = request.newBuilder()
-                .header("Authorization", "Bearer $newAccess")
-                .removeHeader(HEADER_INFAITH_ALREADY_REFRESHED)
-                .build()
-            return chain.proceed(retry)
         }
     }
 
-    private fun refreshCredential(sentAccessToken: String): String {
-        val storedRefresh = authTokenStore.peekRefreshToken()
-        if (!storedRefresh.isNullOrBlank()) return storedRefresh
-        return sentAccessToken
+    private fun retryWithAccessToken(
+        chain: Interceptor.Chain,
+        request: okhttp3.Request,
+        accessToken: String,
+    ): Response {
+        return chain.proceed(
+            request.newBuilder()
+                .header("Authorization", "Bearer $accessToken")
+                .header(HEADER_INFAITH_ALREADY_REFRESHED, "true")
+                .build(),
+        )
+    }
+
+    private fun performRefresh(refreshToken: String): RefreshResult {
+        val refreshHttp = try {
+            tokenRefreshApi.refreshToken(TokenRefreshRequest(refreshToken = refreshToken)).execute()
+        } catch (e: Exception) {
+            return RefreshResult.TransientFailure(reason = "network_error:$e")
+        }
+
+        if (!refreshHttp.isSuccessful || refreshHttp.body() == null) {
+            val httpCode = refreshHttp.code()
+            refreshHttp.errorBody()?.close()
+            return if (httpCode == 401 || httpCode == 403) {
+                RefreshResult.Unrecoverable(reason = "http_$httpCode")
+            } else {
+                RefreshResult.TransientFailure(reason = "http_$httpCode")
+            }
+        }
+
+        val body = refreshHttp.body()!!
+        val newAccess = body.accessToken?.trim().orEmpty()
+        if (newAccess.isBlank()) {
+            return RefreshResult.Unrecoverable(reason = "blank_access_token")
+        }
+        return RefreshResult.Success(
+            newAccessToken = newAccess,
+            newRefreshToken = body.refreshToken?.trim()?.takeIf { it.isNotBlank() },
+            expiresInSeconds = body.expiresIn?.toLong(),
+        )
     }
 
     private fun shouldRefreshForAuthFailure(response: Response): Boolean {
@@ -172,5 +213,16 @@ class TokenRefreshInterceptor @Inject constructor(
         if (path.contains("auth/token/refresh", ignoreCase = true)) return false
         if (path.contains("auth/logout", ignoreCase = true)) return false
         return true
+    }
+
+    private sealed interface RefreshResult {
+        data class Success(
+            val newAccessToken: String,
+            val newRefreshToken: String?,
+            val expiresInSeconds: Long?,
+        ) : RefreshResult
+
+        data class Unrecoverable(val reason: String) : RefreshResult
+        data class TransientFailure(val reason: String) : RefreshResult
     }
 }

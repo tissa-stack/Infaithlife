@@ -13,10 +13,13 @@ import com.infaithlife.android.data.remote.dto.TokenRefreshRequest
 import com.infaithlife.android.domain.model.AppStartDestination
 import com.infaithlife.android.domain.model.GoogleProfileSnapshot
 import com.infaithlife.android.domain.repository.SessionRepository
+import com.infaithlife.android.util.writeLog
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,6 +29,9 @@ class SessionRepositoryImpl @Inject constructor(
     private val authTokenStore: AuthTokenStore,
     private val tokenRefreshApi: TokenRefreshApi,
 ) : SessionRepository {
+    private val proactiveRefreshLock = Any()
+    @Volatile
+    private var proactiveRefreshInFlight = false
 
     override suspend fun hydrateAuthFromDisk() {
         val prefs = dataStore.data.first()
@@ -39,47 +45,72 @@ class SessionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun proactiveRefresh(): Boolean {
-        val prefs = dataStore.data.first()
-        val storedRefresh = prefs[KEY_REFRESH].orEmpty()
-        // Guests have no refresh token — nothing to do.
-        if (storedRefresh.isBlank()) return false
-
-        val result = try {
-            tokenRefreshApi.refreshToken(TokenRefreshRequest(refreshToken = storedRefresh)).execute()
-        } catch (_: Exception) {
-            // Network unavailable at launch — keep the old token; the reactive interceptor will
-            // handle the first 401 once connectivity is restored.
-            return false
-        }
-
-        if (!result.isSuccessful || result.body() == null) {
-            // Server explicitly rejected the refresh token — the session is dead.
-            if (result.code() == 401 || result.code() == 403) {
-                clearAuthAfterRefreshFailure()
+        synchronized(proactiveRefreshLock) {
+            if (proactiveRefreshInFlight) {
+                writeLog("SessionRepository: proactiveRefresh join existing run")
+                return false
             }
-            result.errorBody()?.close()
-            return false
+            proactiveRefreshInFlight = true
         }
+        try {
+            val prefs = dataStore.data.first()
+            val storedRefresh = prefs[KEY_REFRESH].orEmpty()
+            // Guests have no refresh token — nothing to do.
+            if (storedRefresh.isBlank()) {
+                writeLog("SessionRepository: proactiveRefresh skipped (no refresh token)")
+                return false
+            }
+            writeLog("SessionRepository: proactiveRefresh started")
 
-        val body = result.body()!!
-        val newAccess  = body.accessToken?.trim().orEmpty()
-        val newRefresh = body.refreshToken?.trim().orEmpty()
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    tokenRefreshApi.refreshToken(TokenRefreshRequest(refreshToken = storedRefresh)).execute()
+                }
+            } catch (_: Exception) {
+                // Network unavailable at launch — keep the old token; the reactive interceptor will
+                // handle the first 401 once connectivity is restored.
+                writeLog("SessionRepository: proactiveRefresh transient network failure")
+                return false
+            }
 
-        if (newAccess.isBlank()) {
-            clearAuthAfterRefreshFailure()
-            return false
+            if (!result.isSuccessful || result.body() == null) {
+                // Server explicitly rejected the refresh token — the session is dead.
+                if (result.code() == 401 || result.code() == 403) {
+                    writeLog("SessionRepository: proactiveRefresh rejected (${result.code()}); clearing auth")
+                    clearAuthAfterRefreshFailure()
+                } else {
+                    writeLog("SessionRepository: proactiveRefresh transient http=${result.code()}")
+                }
+                result.errorBody()?.close()
+                return false
+            }
+
+            val body = result.body()!!
+            val newAccess = body.accessToken?.trim().orEmpty()
+            val newRefresh = body.refreshToken?.trim().orEmpty()
+
+            if (newAccess.isBlank()) {
+                writeLog("SessionRepository: proactiveRefresh invalid body (blank access); clearing auth")
+                clearAuthAfterRefreshFailure()
+                return false
+            }
+
+            val resolvedRefresh = newRefresh.ifBlank { storedRefresh }
+            applyRefreshedTokens(
+                accessToken = newAccess,
+                refreshToken = resolvedRefresh,
+                expiresInSeconds = body.expiresIn?.toLong(),
+            )
+            // applyRefreshedTokens already calls authTokenStore.setSession, but set it
+            // again explicitly to guarantee the in-memory store is always up to date.
+            authTokenStore.setSession(newAccess, resolvedRefresh)
+            writeLog("SessionRepository: proactiveRefresh succeeded")
+            return true
+        } finally {
+            synchronized(proactiveRefreshLock) {
+                proactiveRefreshInFlight = false
+            }
         }
-
-        val resolvedRefresh = newRefresh.ifBlank { storedRefresh }
-        applyRefreshedTokens(
-            accessToken      = newAccess,
-            refreshToken     = resolvedRefresh,
-            expiresInSeconds = body.expiresIn?.toLong(),
-        )
-        // applyRefreshedTokens already calls authTokenStore.setSession, but set it
-        // again explicitly to guarantee the in-memory store is always up to date.
-        authTokenStore.setSession(newAccess, resolvedRefresh)
-        return true
     }
 
     override suspend fun resolveStartDestination(): AppStartDestination {
