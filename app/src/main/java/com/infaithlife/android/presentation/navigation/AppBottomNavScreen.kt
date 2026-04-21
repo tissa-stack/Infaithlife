@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.infaithlife.android.R
 import com.infaithlife.android.navigation.GuestLoginReturn
 import com.infaithlife.android.presentation.guest.GuestLoginPromptOverlay
@@ -175,14 +177,27 @@ fun AppBottomNavScreen(
     var pendingBibleAutoDownloadId by rememberSaveable { mutableStateOf<String?>(null) }
     val isDark = isSystemInDarkTheme()
 
-    DisposableEffect(lifecycleOwner, shellViewModel) {
+    DisposableEffect(lifecycleOwner, shellViewModel, selectedTab, isGuest) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 shellViewModel.consumeGuestLoginReturn()?.let { guestResumeApply = it }
+                if (selectedTab == BottomTab.Profile && !isGuest) {
+                    lifecycleOwner.lifecycleScope.launch {
+                        bibleBooksViewModel.awaitPendingEngagementViewUploads()
+                        profileViewModel.refreshActivityStats()
+                    }
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(selectedTab, isGuest) {
+        if (selectedTab == BottomTab.Profile && !isGuest) {
+            bibleBooksViewModel.awaitPendingEngagementViewUploads()
+            profileViewModel.refreshActivityStats()
+        }
     }
 
     LaunchedEffect(guestResumeApply) {
@@ -515,7 +530,8 @@ fun AppBottomNavScreen(
                 selectedTab == BottomTab.Profile -> ProfileScreen(
                     googleProfile = profileUi.googleProfile,
                     isGuest = profileUi.isGuest,
-                    profileLoading = profileUi.profileLoading || profileUi.activityStatsLoading || profileUi.serverProfileLoading,
+                    profileLoading = profileUi.profileLoading || profileUi.serverProfileLoading,
+                    activityStatsLoading = profileUi.activityStatsLoading,
                     daysActive = profileUi.daysActive,
                     versesRead = profileUi.versesRead,
                     onEditHeader = {

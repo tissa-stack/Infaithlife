@@ -3,6 +3,9 @@ package com.infaithlife.android.data.remote.api
 import com.infaithlife.android.data.remote.dto.AlarmEventRequestDto
 import com.infaithlife.android.data.remote.dto.AlarmEventResponseDto
 import com.infaithlife.android.data.remote.dto.DailyVerseDto
+import com.infaithlife.android.data.remote.dto.EngagementActionResponseDto
+import com.infaithlife.android.data.remote.dto.EngagementShareRequestDto
+import com.infaithlife.android.data.remote.dto.EngagementViewRequestDto
 import com.infaithlife.android.data.remote.dto.FaqItemDto
 import com.infaithlife.android.data.remote.dto.GuestTokenResponse
 import com.infaithlife.android.data.remote.dto.InterestCatalogEntryDto
@@ -96,6 +99,12 @@ interface InFaithApiService {
 
     @POST("api/v1/alarms/events")
     suspend fun postAlarmEvent(@Body body: AlarmEventRequestDto): AlarmEventResponseDto
+
+    @POST("api/v1/engagement/view")
+    suspend fun postEngagementView(@Body body: EngagementViewRequestDto): EngagementActionResponseDto
+
+    @POST("api/v1/engagement/share")
+    suspend fun postEngagementShare(@Body body: EngagementShareRequestDto): EngagementActionResponseDto
 
     /** Optional connectivity probe. */
     @GET("/")

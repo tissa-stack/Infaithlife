@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -132,6 +133,7 @@ fun BibleScreen(
         val v = selectedBibleShortName
         val p = previousBibleVersion
         if (p != null && p != v) {
+            bibleBooksViewModel.flushBibleReadingEngagement()
             bibleBooksViewModel.stopAudio()
             uiMode = BibleUiMode.BOOKS
             selectedBook = null
@@ -156,6 +158,7 @@ fun BibleScreen(
 
     LaunchedEffect(isGuest) {
         if (isGuest) {
+            bibleBooksViewModel.flushBibleReadingEngagement()
             bibleBooksViewModel.stopAudio()
             listenMode = false
             showListenPlayer = false
@@ -240,6 +243,42 @@ fun BibleScreen(
             selectedChapterNumber != null &&
             booksState.chapterContentBookNumber == selectedBookNumber &&
             booksState.chapterContentChapterNumber == selectedChapterNumber
+
+    LaunchedEffect(
+        uiMode,
+        selectedBookNumber,
+        selectedChapterNumber,
+        booksState.chaptersBookNumber,
+        booksState.chapters,
+    ) {
+        val bn = selectedBookNumber
+        val cn = selectedChapterNumber
+        if (uiMode != BibleUiMode.VERSE_OVERVIEW) {
+            bibleBooksViewModel.onBibleReadingEngagement(null, null, null)
+            return@LaunchedEffect
+        }
+        if (bn == null || cn == null) {
+            bibleBooksViewModel.onBibleReadingEngagement(null, null, null)
+            return@LaunchedEffect
+        }
+        if (booksState.chaptersBookNumber != bn) {
+            bibleBooksViewModel.onBibleReadingEngagement(bn, cn, null)
+            return@LaunchedEffect
+        }
+        val chapterMeta = booksState.chapters.firstOrNull { it.chapterNumber == cn }
+        val cid = chapterMeta?.id?.trim().orEmpty()
+        bibleBooksViewModel.onBibleReadingEngagement(
+            bn,
+            cn,
+            cid.takeIf { it.isNotEmpty() },
+        )
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            bibleBooksViewModel.flushBibleReadingEngagement()
+        }
+    }
 
     val verses = remember(booksState.chapterContentDetail, chapterContentAligned) {
         if (!chapterContentAligned || booksState.chapterContentDetail == null) {
@@ -759,6 +798,7 @@ fun BibleScreen(
                         putExtra(Intent.EXTRA_TEXT, "${verse.number}. ${verse.text}")
                     }
                     context.startActivity(Intent.createChooser(sendIntent, null))
+                    bibleBooksViewModel.reportBibleVerseShared(verse.id)
                     showVerseActions = false
                 }
             }

@@ -1,6 +1,7 @@
 package com.infaithlife.android.presentation.bible.screens
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.R
@@ -9,6 +10,7 @@ import com.infaithlife.android.data.models.BibleChapter
 import com.infaithlife.android.data.models.BibleChapterDetail
 import com.infaithlife.android.data.models.BibleVerseTiming
 import com.infaithlife.android.domain.repository.BibleRepository
+import com.infaithlife.android.domain.repository.EngagementRepository
 import com.infaithlife.android.presentation.bible.audio.BibleAudioPlayer
 import com.infaithlife.android.presentation.bible.modal.BibleTimerOption
 import com.infaithlife.android.util.userMessage
@@ -24,7 +26,16 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
+
+private data class BibleChapterEngagementSession(
+    val bookNumber: Int,
+    val chapterNumber: Int,
+    val chapterId: String,
+    val startedAtElapsedMs: Long,
+)
 
 data class BibleBooksUiState(
     val isLoading: Boolean = true,
@@ -55,6 +66,7 @@ data class BibleBooksUiState(
 @HiltViewModel
 class BibleBooksViewModel @Inject constructor(
     private val bibleRepository: BibleRepository,
+    private val engagementRepository: EngagementRepository,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -94,6 +106,10 @@ class BibleBooksViewModel @Inject constructor(
     private var endOfChaptersTimerActive = false
     private var endOfChaptersRemaining = 0
     private var endOfChaptersAdvance: (() -> Unit)? = null
+
+    private var bibleChapterEngagementSession: BibleChapterEngagementSession? = null
+
+    private val engagementViewJobs = CopyOnWriteArrayList<Job>()
 
     init {
         audioPlayer.onPlaybackEnded = {
@@ -431,8 +447,93 @@ class BibleBooksViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Tracks time on the verse-reading screen (read or listen) per bible chapter UUID.
+     * Call with `(null, null, null)` when leaving the reading view or the Bible screen.
+     */
+    fun onBibleReadingEngagement(
+        bookNumber: Int?,
+        chapterNumber: Int?,
+        chapterContentId: String?,
+    ) {
+        val now = SystemClock.elapsedRealtime()
+        val b = bookNumber
+        val c = chapterNumber
+        val id = chapterContentId?.trim()?.takeIf { it.isNotEmpty() }
+
+        if (b == null || c == null) {
+            endBibleChapterEngagement(now)
+            return
+        }
+
+        if (id == null) {
+            val s = bibleChapterEngagementSession
+            if (s != null && (s.bookNumber != b || s.chapterNumber != c)) {
+                endBibleChapterEngagement(now)
+            }
+            return
+        }
+
+        val s = bibleChapterEngagementSession
+        if (s == null) {
+            bibleChapterEngagementSession = BibleChapterEngagementSession(b, c, id, now)
+            return
+        }
+        if (s.bookNumber != b || s.chapterNumber != c || s.chapterId != id) {
+            endBibleChapterEngagement(now)
+            bibleChapterEngagementSession = BibleChapterEngagementSession(b, c, id, now)
+        }
+    }
+
+    fun flushBibleReadingEngagement() {
+        onBibleReadingEngagement(null, null, null)
+    }
+
+    /**
+     * Blocks until in-flight bible chapter `POST /engagement/view` calls finish (or [timeoutMs]).
+     * Call before refreshing Profile activity so counts include the session just left.
+     */
+    suspend fun awaitPendingEngagementViewUploads(timeoutMs: Long = 5_000L) {
+        val pending = engagementViewJobs.toList()
+        if (pending.isEmpty()) return
+        withTimeoutOrNull(timeoutMs) {
+            pending.forEach { it.join() }
+        }
+    }
+
+    fun reportBibleVerseShared(verseId: String) {
+        val trimmed = verseId.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            engagementRepository.recordContentShare(
+                contentType = EngagementRepository.CONTENT_TYPE_BIBLE_VERSE,
+                contentId = trimmed,
+                channel = EngagementRepository.SHARE_CHANNEL_SYSTEM,
+            )
+        }
+    }
+
+    private fun endBibleChapterEngagement(nowElapsedMs: Long) {
+        val s = bibleChapterEngagementSession ?: return
+        bibleChapterEngagementSession = null
+        val elapsed = nowElapsedMs - s.startedAtElapsedMs
+        if (elapsed < 500L) return
+        val durationSec = (elapsed / 1000L).coerceAtLeast(1L)
+        val chapterId = s.chapterId
+        val job = viewModelScope.launch {
+            engagementRepository.recordContentView(
+                contentType = EngagementRepository.CONTENT_TYPE_BIBLE_CHAPTER,
+                contentId = chapterId,
+                durationSec = durationSec,
+            )
+        }
+        engagementViewJobs.add(job)
+        job.invokeOnCompletion { engagementViewJobs.remove(job) }
+    }
+
     override fun onCleared() {
         super.onCleared()
+        endBibleChapterEngagement(SystemClock.elapsedRealtime())
         timerJob?.cancel()
         clearEndOfChaptersChain()
         audioPlayer.release()

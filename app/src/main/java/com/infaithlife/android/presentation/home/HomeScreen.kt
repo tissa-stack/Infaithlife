@@ -75,6 +75,7 @@ fun HomeScreen(
             loadError = state.loadError,
             onRetry = viewModel::refresh,
             onOpenNotifications = onOpenNotifications,
+            onDailyVerseShareRecorded = viewModel::reportDailyVerseShared,
             modifier = modifier,
         )
     }
@@ -86,6 +87,7 @@ fun HomeScreenContent(
     loadError: String?,
     onRetry: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onDailyVerseShareRecorded: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val isDark = isSystemInDarkTheme()
@@ -129,7 +131,8 @@ fun HomeScreenContent(
                 cardElevation = cardElevation,
                 primary = primary,
                 onPrimary = onPrimary,
-                isDark = isDark
+                isDark = isDark,
+                onShareRecorded = onDailyVerseShareRecorded,
             )
             ShareInfaithCard(
                 cardElevation = cardElevation,
@@ -188,7 +191,8 @@ private fun DailyPromiseCard(
     cardElevation: Dp,
     primary: Color,
     onPrimary: Color,
-    isDark: Boolean
+    isDark: Boolean,
+    onShareRecorded: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val surface = MaterialTheme.colorScheme.surface
@@ -374,6 +378,7 @@ private fun DailyPromiseCard(
                                 putExtra(Intent.EXTRA_TEXT, shareText.trim())
                             }
                             context.startActivity(Intent.createChooser(send, null))
+                            onShareRecorded()
                         },
                         modifier = Modifier
                             .height(41.dp)
@@ -500,6 +505,7 @@ private fun HomeScreenPreviewLight() {
                 loadError = null,
                 onRetry = {},
                 onOpenNotifications = {},
+                onDailyVerseShareRecorded = {},
             )
         }
     }
@@ -515,6 +521,7 @@ private fun HomeScreenPreviewDark() {
                 loadError = null,
                 onRetry = {},
                 onOpenNotifications = {},
+                onDailyVerseShareRecorded = {},
             )
         }
     }

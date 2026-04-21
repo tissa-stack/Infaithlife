@@ -49,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.infaithlife.android.R
@@ -128,7 +129,10 @@ private val profileMenuEntries = listOf(
 fun ProfileScreen(
     googleProfile: GoogleProfileSnapshot = GoogleProfileSnapshot.Empty,
     isGuest: Boolean = false,
+    /** Full-screen shimmer: initial profile / server snapshot only (not activity refetch). */
     profileLoading: Boolean = false,
+    /** Shimmer inside the “Your activity” card only while stats refresh. */
+    activityStatsLoading: Boolean = false,
     daysActive: Int = 0,
     versesRead: Int = 0,
     onEditHeader: () -> Unit = {},
@@ -243,40 +247,49 @@ fun ProfileScreen(
         )
         Spacer(modifier = Modifier.height(10.dp))
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = SectionCardShape,
-            colors = CardDefaults.cardColors(containerColor = sectionCardColor),
-            elevation = CardDefaults.cardElevation(defaultElevation = cardElevation),
-            border = if (isDark) null else BorderStroke(
-                1.dp,
-                onSurface.copy(alpha = 0.06f)
+        if (activityStatsLoading && !isGuest) {
+            ProfileActivityStatsCardShimmer(
+                sectionCardColor = sectionCardColor,
+                cardElevation = cardElevation,
+                isDark = isDark,
+                onSurface = onSurface,
             )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+        } else {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = SectionCardShape,
+                colors = CardDefaults.cardColors(containerColor = sectionCardColor),
+                elevation = CardDefaults.cardElevation(defaultElevation = cardElevation),
+                border = if (isDark) null else BorderStroke(
+                    1.dp,
+                    onSurface.copy(alpha = 0.06f)
+                )
             ) {
-                ActivityStatCard(
-                    iconRes = R.drawable.ic_calendar,
-                    value = daysActive.toString(),
-                    label = stringResource(R.string.profile_days_active_label),
-                    primary = primary,
-                    onBackground = onBackground,
-                    subtitleColor = subtitleColor,
-                    modifier = Modifier.weight(1f)
-                )
-                ActivityStatCard(
-                    iconRes = R.drawable.ic_book,
-                    value = versesRead.toString(),
-                    label = stringResource(R.string.profile_verses_read_label),
-                    primary = primary,
-                    onBackground = onBackground,
-                    subtitleColor = subtitleColor,
-                    modifier = Modifier.weight(1f)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    ActivityStatCard(
+                        iconRes = R.drawable.ic_calendar,
+                        value = daysActive.toString(),
+                        label = stringResource(R.string.profile_days_active_label),
+                        primary = primary,
+                        onBackground = onBackground,
+                        subtitleColor = subtitleColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ActivityStatCard(
+                        iconRes = R.drawable.ic_book,
+                        value = versesRead.toString(),
+                        label = stringResource(R.string.profile_verses_read_label),
+                        primary = primary,
+                        onBackground = onBackground,
+                        subtitleColor = subtitleColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
 
@@ -365,6 +378,45 @@ fun ProfileScreen(
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
     )
+    }
+}
+
+@Composable
+private fun ProfileActivityStatsCardShimmer(
+    sectionCardColor: Color,
+    cardElevation: Dp,
+    isDark: Boolean,
+    onSurface: Color,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = SectionCardShape,
+        colors = CardDefaults.cardColors(containerColor = sectionCardColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = cardElevation),
+        border = if (isDark) null else BorderStroke(
+            1.dp,
+            onSurface.copy(alpha = 0.06f)
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            ShimmerBox(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(96.dp),
+                shape = StatInnerShape,
+            )
+            ShimmerBox(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(96.dp),
+                shape = StatInnerShape,
+            )
+        }
     }
 }
 

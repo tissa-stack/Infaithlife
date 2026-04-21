@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.domain.model.DailyVerse
 import com.infaithlife.android.domain.repository.DailyVerseRepository
+import com.infaithlife.android.domain.repository.EngagementRepository
 import com.infaithlife.android.util.userMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -25,6 +26,7 @@ data class HomeUiState(
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val dailyVerseRepository: DailyVerseRepository,
+    private val engagementRepository: EngagementRepository,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -56,6 +58,18 @@ class HomeViewModel @Inject constructor(
                         )
                     }
                 },
+            )
+        }
+    }
+
+    fun reportDailyVerseShared() {
+        val id = _uiState.value.verse?.id?.trim().orEmpty()
+        if (id.isEmpty()) return
+        viewModelScope.launch {
+            engagementRepository.recordContentShare(
+                contentType = EngagementRepository.CONTENT_TYPE_DAILY_VERSE,
+                contentId = id,
+                channel = EngagementRepository.SHARE_CHANNEL_SYSTEM,
             )
         }
     }

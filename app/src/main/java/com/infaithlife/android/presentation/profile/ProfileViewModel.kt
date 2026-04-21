@@ -5,7 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.R
 import com.infaithlife.android.domain.model.GoogleProfileSnapshot
+import com.infaithlife.android.data.local.UserActivityCache
 import com.infaithlife.android.data.local.VerseCollectionsLocalStore
+import com.infaithlife.android.domain.model.UserActivityStats
 import com.infaithlife.android.domain.repository.AuthRepository
 import com.infaithlife.android.domain.repository.BibleRepository
 import com.infaithlife.android.domain.repository.SessionRepository
@@ -29,7 +31,13 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -38,6 +46,7 @@ class ProfileViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val bibleRepository: BibleRepository,
     private val sessionRepository: SessionRepository,
+    private val userActivityCache: UserActivityCache,
     private val userActivityRepository: UserActivityRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
     private val userProfileRepository: UserProfileRepository,
@@ -59,8 +68,31 @@ class ProfileViewModel @Inject constructor(
 
     private var activityStatsJob: Job? = null
     private var serverProfileJob: Job? = null
+    private var refreshActivityStatsJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            sessionRepository.observeIsGuest()
+                .distinctUntilChanged()
+                .flatMapLatest { guest ->
+                    if (guest) {
+                        flow {
+                            userActivityCache.clear()
+                            emit(UserActivityStats(daysActive = 0, totalVersesRead = 0))
+                        }
+                    } else {
+                        userActivityCache.snapshot.map { it ?: UserActivityStats(0, 0) }
+                    }
+                }
+                .collectLatest { stats ->
+                    _uiState.update {
+                        it.copy(
+                            daysActive = stats.daysActive,
+                            versesRead = stats.totalVersesRead,
+                        )
+                    }
+                }
+        }
         viewModelScope.launch {
             combine(
                 sessionRepository.observeUserProfile(),
@@ -86,13 +118,11 @@ class ProfileViewModel @Inject constructor(
                                 serverProfileLoading = false,
                                 preferencesLoading = false,
                                 preferencesSaving = false,
-                                daysActive = 0,
-                                versesRead = 0,
                             )
                         }
                     } else {
                         activityStatsJob?.cancel()
-                        activityStatsJob = viewModelScope.launch { loadActivityStats() }
+                        activityStatsJob = viewModelScope.launch { fetchAndCacheActivityStats(initialSync = true) }
                         serverProfileJob?.cancel()
                         serverProfileJob = viewModelScope.launch { refreshServerProfileSnapshot(profile) }
                         loadPrivacyPreferences()
@@ -136,22 +166,75 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
-    private suspend fun loadActivityStats() {
-        _uiState.update { it.copy(activityStatsLoading = true) }
+    private suspend fun fetchAndCacheActivityStats(initialSync: Boolean) {
         userActivityRepository.getMyActivityStats()
             .onSuccess { stats ->
-                _uiState.update {
-                    it.copy(
-                        daysActive = stats.daysActive,
-                        versesRead = stats.totalVersesRead,
-                        activityStatsLoading = false,
-                    )
-                }
+                applyRemoteStatsIfChanged(stats, shimmerIfChanged = !initialSync)
             }
-            .onFailure {
-                // Keep prior values, but stop showing shimmer.
+    }
+
+    /**
+     * Writes [remote] to local cache only when values differ. The UI observes the cache, so numbers
+     * update automatically. Shimmer runs only when something actually changed and we already had a
+     * prior snapshot (not on first populate after login).
+     */
+    private suspend fun applyRemoteStatsIfChanged(
+        remote: UserActivityStats,
+        shimmerIfChanged: Boolean,
+    ) {
+        val previous = userActivityCache.read()
+        val changed = previous == null ||
+            previous.daysActive != remote.daysActive ||
+            previous.totalVersesRead != remote.totalVersesRead
+        if (!changed) return
+        val showShimmer = shimmerIfChanged && previous != null
+        if (showShimmer) {
+            _uiState.update { it.copy(activityStatsLoading = true) }
+        }
+        try {
+            userActivityCache.write(remote)
+            if (showShimmer) {
+                delay(ACTIVITY_SHIMMER_MIN_MS)
+            }
+        } finally {
+            if (showShimmer) {
                 _uiState.update { it.copy(activityStatsLoading = false) }
             }
+        }
+    }
+
+    /**
+     * Refetch activity when opening the Profile tab or resuming the app there.
+     * Shimmer only if the server returns different values than the local cache.
+     */
+    fun refreshActivityStats() {
+        if (_uiState.value.isGuest) return
+        refreshActivityStatsJob?.cancel()
+        refreshActivityStatsJob = viewModelScope.launch {
+            try {
+                delay(ENGAGEMENT_SETTLE_MS)
+                if (_uiState.value.isGuest) return@launch
+                userActivityRepository.getMyActivityStats()
+                    .onSuccess { applyRemoteStatsIfChanged(it, shimmerIfChanged = true) }
+
+                delay(ACTIVITY_RECONCILE_MS)
+                ensureActive()
+                if (_uiState.value.isGuest) return@launch
+                userActivityRepository.getMyActivityStats()
+                    .onSuccess { applyRemoteStatsIfChanged(it, shimmerIfChanged = true) }
+            } catch (e: CancellationException) {
+                _uiState.update { it.copy(activityStatsLoading = false) }
+                throw e
+            }
+        }
+    }
+
+    private companion object {
+        /** Let `POST /engagement/view` finish before `GET .../activity` (tab switch disposes Bible). */
+        private const val ENGAGEMENT_SETTLE_MS = 200L
+        /** Second read for backends that update counts asynchronously. */
+        private const val ACTIVITY_RECONCILE_MS = 800L
+        private const val ACTIVITY_SHIMMER_MIN_MS = 180L
     }
 
     private suspend fun refreshServerProfileSnapshot(existing: GoogleProfileSnapshot) {

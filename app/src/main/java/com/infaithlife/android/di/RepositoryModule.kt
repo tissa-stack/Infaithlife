@@ -5,6 +5,7 @@ import com.infaithlife.android.data.repository.BibleRepositoryImpl
 import com.infaithlife.android.data.repository.AuthRepositoryImpl
 import com.infaithlife.android.data.repository.CalendarRepositoryImpl
 import com.infaithlife.android.data.repository.DailyVerseRepositoryImpl
+import com.infaithlife.android.data.repository.EngagementRepositoryImpl
 import com.infaithlife.android.data.repository.InFaithRepositoryImpl
 import com.infaithlife.android.data.repository.InterestsRepositoryImpl
 import com.infaithlife.android.data.repository.LegalContentRepositoryImpl
@@ -20,6 +21,7 @@ import com.infaithlife.android.domain.repository.BibleRepository
 import com.infaithlife.android.domain.repository.AuthRepository
 import com.infaithlife.android.domain.repository.CalendarRepository
 import com.infaithlife.android.domain.repository.DailyVerseRepository
+import com.infaithlife.android.domain.repository.EngagementRepository
 import com.infaithlife.android.domain.repository.InFaithRepository
 import com.infaithlife.android.domain.repository.InterestsRepository
 import com.infaithlife.android.domain.repository.LegalContentRepository
@@ -83,6 +85,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindDailyVerseRepository(impl: DailyVerseRepositoryImpl): DailyVerseRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindEngagementRepository(impl: EngagementRepositoryImpl): EngagementRepository
 
     @Binds
     @Singleton
