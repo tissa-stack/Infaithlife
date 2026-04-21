@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -189,28 +190,36 @@ fun BlessedMomentOptionBottomSheet(
                         onDismiss()
                     }
                 )
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 ) {
-                    items(repeatOptions, key = { it }) { label ->
+                    repeatOptions.forEach { label ->
                         val selected = label == picked
-                        Text(
-                            text = label,
+                        Box(
                             modifier = Modifier
+                                .weight(1f)
+                                .widthIn(min = 0.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .border(0.7.dp, primary, RoundedCornerShape(10.dp))
                                 .background(if (selected) primary else Color.Transparent)
                                 .clickable { picked = label }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            color = if (selected) MaterialTheme.colorScheme.onPrimary else onBackground,
-                            fontSize = 14.sp,
-                            fontFamily = OnboardingInter,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary else onBackground,
+                                fontSize = 14.sp,
+                                fontFamily = OnboardingInter,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(32.dp))

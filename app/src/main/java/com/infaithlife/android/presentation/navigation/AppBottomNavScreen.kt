@@ -204,6 +204,23 @@ fun AppBottomNavScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // Pause Bible audio when the app is backgrounded or the activity loses focus (avoids stale UI when returning).
+    DisposableEffect(lifecycleOwner, bibleBooksViewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) {
+                bibleBooksViewModel.pauseBibleAudio()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab != BottomTab.Bible) {
+            bibleBooksViewModel.pauseBibleAudio()
+        }
+    }
+
     LaunchedEffect(selectedTab, isGuest) {
         if (selectedTab == BottomTab.Profile && !isGuest) {
             bibleBooksViewModel.awaitPendingEngagementViewUploads()

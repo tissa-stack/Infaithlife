@@ -364,6 +364,11 @@ class BibleBooksViewModel @Inject constructor(
 
     fun togglePlayPause() = audioPlayer.togglePlayPause()
 
+    /** Pauses playback without releasing the current chapter (used when leaving Bible or backgrounding). */
+    fun pauseBibleAudio() {
+        audioPlayer.pause()
+    }
+
     fun skipBack15() = audioPlayer.seekRelative(-15_000L)
 
     fun skipForward15() = audioPlayer.seekRelative(15_000L)

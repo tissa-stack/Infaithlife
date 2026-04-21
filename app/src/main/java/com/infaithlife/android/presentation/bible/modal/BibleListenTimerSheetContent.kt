@@ -3,7 +3,6 @@ package com.infaithlife.android.presentation.bible.modal
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -30,6 +28,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -101,10 +101,8 @@ fun BibleListenTimerSheetContent(
         Spacer(modifier = Modifier.height(20.dp))
 
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             TimerPresetPill(
                 label = stringResource(R.string.bible_timer_15_min),
@@ -112,7 +110,10 @@ fun BibleListenTimerSheetContent(
                 primary = primary,
                 onSurface = surface,
                 isDark = isDark,
-                onClick = { onOptionSelected(BibleTimerOption.MIN_15) }
+                onClick = { onOptionSelected(BibleTimerOption.MIN_15) },
+                modifier = Modifier
+                    .weight(1f)
+                    .widthIn(min = 0.dp),
             )
             TimerPresetPill(
                 label = stringResource(R.string.bible_timer_20_min),
@@ -120,7 +121,10 @@ fun BibleListenTimerSheetContent(
                 primary = primary,
                 onSurface = surface,
                 isDark = isDark,
-                onClick = { onOptionSelected(BibleTimerOption.MIN_20) }
+                onClick = { onOptionSelected(BibleTimerOption.MIN_20) },
+                modifier = Modifier
+                    .weight(1f)
+                    .widthIn(min = 0.dp),
             )
             TimerPresetPill(
                 label = stringResource(R.string.bible_timer_45_min),
@@ -128,7 +132,10 @@ fun BibleListenTimerSheetContent(
                 primary = primary,
                 onSurface = surface,
                 isDark = isDark,
-                onClick = { onOptionSelected(BibleTimerOption.MIN_45) }
+                onClick = { onOptionSelected(BibleTimerOption.MIN_45) },
+                modifier = Modifier
+                    .weight(1f)
+                    .widthIn(min = 0.dp),
             )
             TimerPresetPill(
                 label = stringResource(R.string.bible_timer_1_hr),
@@ -136,7 +143,10 @@ fun BibleListenTimerSheetContent(
                 primary = primary,
                 onSurface = surface,
                 isDark = isDark,
-                onClick = { onOptionSelected(BibleTimerOption.HOUR_1) }
+                onClick = { onOptionSelected(BibleTimerOption.HOUR_1) },
+                modifier = Modifier
+                    .weight(1f)
+                    .widthIn(min = 0.dp),
             )
         }
 
@@ -234,13 +244,14 @@ private fun TimerPresetPill(
     primary: Color,
     onSurface: Color,
     isDark: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(12.dp)
     val textColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
     Box(
-        modifier = Modifier
-            .widthIn(min = 72.dp)
+        modifier = modifier
+            .fillMaxWidth()
             .clip(shape)
             .then(
                 if (selected) Modifier.background(primary)
@@ -249,7 +260,7 @@ private fun TimerPresetPill(
                     .background(if (isDark) Color.Transparent else onSurface)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 6.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -259,7 +270,10 @@ private fun TimerPresetPill(
                 fontWeight = FontWeight.SemiBold
             ),
             color = textColor,
-            fontSize = 14.sp
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
         )
     }
 }

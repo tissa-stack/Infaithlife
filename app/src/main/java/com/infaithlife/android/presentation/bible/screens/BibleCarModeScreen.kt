@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -48,7 +50,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.infaithlife.android.R
@@ -121,12 +126,13 @@ fun BibleCarModeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(50.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
             Column(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .height(300.dp)
+                    .heightIn(min = 180.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(verseCardColor)
                     .padding(horizontal = 18.dp, vertical = 20.dp)
@@ -173,123 +179,169 @@ fun BibleCarModeScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(controlsCardColor)
-                    .padding(horizontal = 20.dp, vertical = 24.dp)
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clip(RoundedCornerShape(30.dp))
-                            .background(playCircleBg)
-                            .clickable(onClick = onPlayPause),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
-                            contentDescription = stringResource(R.string.bible_listen_play_pause_content_description),
-                            tint = primary,
-                            modifier = Modifier.size(36.dp)
-                        )
-                    }
-                }
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val scale = carModeControlsScale(maxWidth)
+                val density = LocalDensity.current
+                val timerTextSize = with(density) { (32f * scale).dp.toSp() }
+                val carActionLabelSize = with(density) { (15f * scale).dp.toSp() }
+                val carRewindBadgeSize = with(density) { (14f * scale).dp.toSp() }
+                val playDiameter = (72f * scale).dp
+                val playIconSize = ((36f * scale).dp).coerceIn(28.dp, 52.dp)
+                val rewindIconSize = ((40f * scale).dp).coerceIn(32.dp, 56.dp)
+                val saveIconSize = ((20f * scale).dp).coerceIn(18.dp, 28.dp)
+                val actionRowHeight = ((88f * scale).dp).coerceIn(76.dp, 120.dp)
+                val trackH = ((4f * scale).dp).coerceIn(3.dp, 7.dp)
+                val thumbR = ((8f * scale).dp).coerceIn(6.dp, 14.dp)
+                val hPad = ((20f * scale).dp).coerceIn(16.dp, 28.dp)
+                val vPad = ((24f * scale).dp).coerceIn(18.dp, 32.dp)
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = "-${formatClockMs(remainingMs)}",
-                    modifier = Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = OnboardingInter),
-                    color = onSurface,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 36.sp,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                SleekSlider(
-                    value = progress,
-                    onValueChange = onSeek,
-                    modifier = Modifier.fillMaxWidth(),
-                    valueRange = 0f..1f,
-                    enabled = durationMs > 0L,
-                    activeTrackColor = primary,
-                    inactiveTrackColor = inactiveTrack,
-                    trackHeight = 4.dp,
-                    thumbRadius = 8.dp
-                )
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(86.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(controlsCardColor)
+                        .padding(horizontal = hPad, vertical = vPad)
                 ) {
-                    CarModeActionHalf(
-                        primary = primary,
-                        onClick = onRewind30,
-                        content = {
-                            Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(playDiameter)
+                                .clip(CircleShape)
+                                .background(playCircleBg)
+                                .clickable(onClick = onPlayPause),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
+                                contentDescription = stringResource(R.string.bible_listen_play_pause_content_description),
+                                tint = primary,
+                                modifier = Modifier.size(playIconSize)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height((12f * scale).dp))
+
+                    Text(
+                        text = "-${formatClockMs(remainingMs)}",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        style = MaterialTheme.typography.headlineSmall.copy(fontFamily = OnboardingInter),
+                        color = onSurface,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = timerTextSize,
+                        lineHeight = timerTextSize,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+
+                    Spacer(modifier = Modifier.height((12f * scale).dp))
+
+                    SleekSlider(
+                        value = progress,
+                        onValueChange = onSeek,
+                        modifier = Modifier.fillMaxWidth(),
+                        valueRange = 0f..1f,
+                        enabled = durationMs > 0L,
+                        activeTrackColor = primary,
+                        inactiveTrackColor = inactiveTrack,
+                        trackHeight = trackH,
+                        thumbRadius = thumbR
+                    )
+
+                    Spacer(modifier = Modifier.height((16f * scale).dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(actionRowHeight),
+                        horizontalArrangement = Arrangement.spacedBy((10f * scale).dp.coerceIn(8.dp, 16.dp)),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .widthIn(min = 0.dp)
+                                .fillMaxHeight(),
+                        ) {
+                            CarModeActionCell(
+                                primary = primary,
+                                onClick = onRewind30,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_backward),
+                                        contentDescription = stringResource(R.string.bible_car_mode_rewind_30_content_description),
+                                        tint = Color.Unspecified,
+                                        modifier = Modifier.size(rewindIconSize)
+                                    )
+                                    Text(
+                                        text = "30",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = OnboardingInter),
+                                        color = primary,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = carRewindBadgeSize,
+                                        modifier = Modifier.padding(top = 4.dp),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .fillMaxHeight(0.72f)
+                                .background(onSurface.copy(alpha = 0.2f)),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .widthIn(min = 0.dp)
+                                .fillMaxHeight(),
+                        ) {
+                            CarModeActionCell(
+                                primary = primary,
+                                onClick = onSave,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
                                 Icon(
-                                    painter = painterResource(R.drawable.ic_backward),
-                                    contentDescription = stringResource(R.string.bible_car_mode_rewind_30_content_description),
-                                    tint = Color.Unspecified,
-                                    modifier = Modifier.size(40.dp)
+                                    painter = painterResource(R.drawable.ic_save),
+                                    contentDescription = stringResource(R.string.bible_action_save_prefixed),
+                                    tint = primary,
+                                    modifier = Modifier.size(saveIconSize)
                                 )
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "30",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = OnboardingInter),
+                                    text = stringResource(R.string.bible_action_save_prefixed),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
                                     color = primary,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    modifier= Modifier.padding(top=4.dp)
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = carActionLabelSize,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
                                 )
                             }
                         }
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(60.dp)
-                            .background(onSurface.copy(alpha = 0.2f))
-                    )
-                    CarModeActionHalf(
-                        primary = primary,
-                        onClick = onSave,
-                        content = {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_save),
-                                contentDescription = stringResource(R.string.bible_action_save_prefixed),
-                                tint = primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = stringResource(R.string.bible_action_save_prefixed),
-                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
-                                color = primary,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 16.sp
-                            )
-                        }
-                    )
+                    }
                 }
             }
         }
     }
 }
+
+/** Wider / larger-display devices get proportionally larger transport controls (reference width ~phone). */
+private fun carModeControlsScale(maxWidth: Dp): Float =
+    (maxWidth.value / 360f).coerceIn(0.92f, 1.65f)
 
 @Composable
 private fun CarModeVerseLine(
@@ -383,26 +435,26 @@ private fun CarModeVerseLine(
 }
 
 @Composable
-private fun CarModeActionHalf(
+private fun CarModeActionCell(
     primary: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
-            .height(74.dp)
-            .width(82.dp)
+            .fillMaxWidth()
+            .fillMaxHeight()
             .border(1.5.dp, primary, shape)
             .clip(shape)
             .clickable(onClick = onClick)
-            .padding(vertical = 16.dp, horizontal = 12.dp),
-        contentAlignment = Alignment.Center
+            .padding(vertical = 12.dp, horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Center,
         ) {
             content()
         }

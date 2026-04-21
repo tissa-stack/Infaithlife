@@ -141,7 +141,8 @@ fun CreateBlessedMomentScreen(
     var isAm by rememberSaveable(saveKey) {
         mutableStateOf(initialAlarm?.isAm ?: (newAlarmTimeDefaults?.third ?: true))
     }
-    val alarmTimeValue = "${hours[selectedHourIndex]}:${minutes[selectedMinuteIndex]} ${if (isAm) "AM" else "PM"}"
+    val alarmTimeValue =
+        "${hours[selectedHourIndex]}:${minutes[selectedMinuteIndex]} ${if (isAm) "AM" else "PM"}"
 
     val hourListState = rememberLazyListState()
     val minuteListState = rememberLazyListState()
@@ -256,395 +257,423 @@ fun CreateBlessedMomentScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(28.dp)) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_arrow_back),
-                    contentDescription = stringResource(R.string.blessed_moments_back),
-                    tint = onBackground,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.blessed_moments_title),
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontFamily = OnboardingPlayfairDisplay,
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    color = onBackground,
-                    fontSize = 22.sp
-                )
-                Text(
-                    text = stringResource(R.string.blessed_moments_subtitle_caps),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
-                    color = onBackground,
-                    fontSize = 13.sp
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(1.dp, borderColor, RoundedCornerShape(12.dp))
-                    .clickable {
-                        val hour12 = selectedHourIndex + 1
-                        onSave(
-                            BlessedMomentAlarm(
-                                id = initialAlarm?.id ?: UUID.randomUUID().toString(),
-                                hour12 = hour12,
-                                minute = selectedMinuteIndex,
-                                isAm = isAm,
-                                title = alarmNameValue,
-                                enabled = initialAlarm?.enabled ?: true,
-                                selectedDaysMask = selectedDaysMask,
-                                messageType = messageTypeValue,
-                                soundName = alarmSoundValue,
-                                trackId = selectedTrackId,
-                                trackFileUrl = selectedTrackFileUrl,
-                                repeatInterval = repeatIntervalValue
-                            )
-                        )
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_check_small),
-                    contentDescription = stringResource(R.string.blessed_moments_save),
-                    tint = primary,
-                    modifier = Modifier.size(11.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = if (isDark) surfaceVariant.copy(alpha = 0.32f) else surface,
-            tonalElevation = if (isDark) 0.dp else 1.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(0.5.dp, borderColor, RoundedCornerShape(12.dp))
-                .padding(horizontal = 10.dp, vertical = 10.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                    .fillMaxWidth()
-                    .height(pickerHeight)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(pickerRowHeight)
-                        .align(Alignment.Center)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(primary)
-                        .then(
-                            if (!isDark) {
-                                Modifier.border(
-                                    width = 0.3.dp,
-                                    color = primary.copy(alpha = 0.45f),
-                                    shape = RoundedCornerShape(6.dp)
-                                )
-                            } else {
-                                Modifier
-                            }
-                        )
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                        LazyColumn(
-                            state = hourListState,
-                            flingBehavior = hourSnap,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(vertical = wheelPadding),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            userScrollEnabled = true
-                        ) {
-                            items(HOUR_WHEEL_ITEM_COUNT) { index ->
-                                val logicalHour = index.positiveMod(12)
-                                val label = hours[logicalHour]
-                                Box(
-                                    modifier = Modifier
-                                        .height(pickerRowHeight)
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            scope.launch {
-                                                hourListState.animateScrollToItem(index)
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = label,
-                                        modifier = Modifier.width(42.dp),
-                                        color = if (index == hourCenterFlatIndex) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            onBackground
-                                        },
-                                        fontSize = 18.sp,
-                                        fontFamily = OnboardingInter,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                        LazyColumn(
-                            state = minuteListState,
-                            flingBehavior = minuteSnap,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(vertical = wheelPadding),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            userScrollEnabled = true
-                        ) {
-                            items(MINUTE_WHEEL_ITEM_COUNT) { index ->
-                                val logicalMinute = index.positiveMod(60)
-                                val label = minutes[logicalMinute]
-                                Box(
-                                    modifier = Modifier
-                                        .height(pickerRowHeight)
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            scope.launch {
-                                                minuteListState.animateScrollToItem(index)
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = label,
-                                        modifier = Modifier.width(44.dp),
-                                        color = if (index == minuteCenterFlatIndex) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            onBackground
-                                        },
-                                        fontSize = 18.sp,
-                                        fontFamily = OnboardingInter,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Box(modifier = Modifier.width(46.dp).fillMaxSize()) {
-                        LazyColumn(
-                            state = meridiemListState,
-                            flingBehavior = meridiemSnap,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(vertical = wheelPadding),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            userScrollEnabled = true
-                        ) {
-                            itemsIndexed(listOf("AM", "PM")) { index, label ->
-                                Box(
-                                    modifier = Modifier
-                                        .height(pickerRowHeight)
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            scope.launch {
-                                                meridiemListState.animateScrollToItem(index)
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = label,
-                                        modifier = Modifier.width(46.dp),
-                                        color = if (index == meridiemCenterFlatIndex) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            onBackground
-                                        },
-                                        fontSize = 18.sp,
-                                        fontFamily = OnboardingInter,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = if (isDark) surfaceVariant.copy(alpha = 0.32f) else surface,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .border(0.5.dp, borderColor, RoundedCornerShape(12.dp))
-                .padding(horizontal = 10.dp, vertical = 8.dp)
-        ) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su").forEachIndexed { index, day ->
-                    val selected = selectedDaysMask.isDayBitSelected(index)
-                    Box(
-                        modifier = Modifier
-                            .size(width = 30.dp, height = 26.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) primary else Color.Transparent)
-                            .border(
-                                width = if (selected) 0.dp else 0.7.dp,
-                                color = if (isDark) Color.White.copy(alpha = 0.65f) else onBackground.copy(alpha = 0.28f),
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .clickable {
-                                selectedDaysMask = selectedDaysMask.toggleDayBit(index)
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = day,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimary else onBackground,
-                            fontSize = 10.sp,
-                            fontFamily = OnboardingInter,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = if (isDark) surfaceVariant.copy(alpha = 0.32f) else surface,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(0.5.dp, borderColor, RoundedCornerShape(12.dp))
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(painter = painterResource(R.drawable.ic_moon_sleep), contentDescription = null,modifier=Modifier.size(12.dp))
-                    Spacer(modifier= Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(R.string.blessed_moments_alarm_time_label),
-                        color = primary,
-                        fontSize = 11.sp,
-                        fontFamily = OnboardingInter
+                IconButton(onClick = onBack, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_back),
+                        contentDescription = stringResource(R.string.blessed_moments_back),
+                        tint = onBackground,
+                        modifier = Modifier.size(14.dp)
                     )
                 }
-                Text(
-                    text = alarmTimeValue,
-                    color = onBackground,
-                    fontSize = 15.sp,
-                    fontFamily = OnboardingInter,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(primary.copy(alpha = 0.25f)))
-
-                Spacer(modifier = Modifier.height(4.dp))
-                AlarmOptionRow(
-                    iconRes = R.drawable.ic_message,
-                    title = stringResource(R.string.blessed_moments_option_message_type),
-                    value = messageTypeValue,
-                    showChevron = false,
-                    primary = primary,
-                    onBackground = onBackground,
-                    onClick = {
-                        sheetKindOrdinal = BlessedMomentOptionSheetKind.MessageType.ordinal
-                    }
-                )
-                AlarmOptionRow(
-                    iconRes = R.drawable.ic_music,
-                    title = stringResource(R.string.blessed_moments_option_sound),
-                    value = alarmSoundValue,
-                    showChevron = true,
-                    primary = primary,
-                    onBackground = onBackground,
-                    onClick = {
-                        sheetKindOrdinal = BlessedMomentOptionSheetKind.AlarmSound.ordinal
-                    }
-                )
-                AlarmOptionRow(
-                    iconRes = R.drawable.ic_timer,
-                    title = stringResource(R.string.blessed_moments_option_repeat),
-                    value = repeatIntervalValue,
-                    showChevron = true,
-                    primary = primary,
-                    onBackground = onBackground,
-                    onClick = {
-                        sheetKindOrdinal = BlessedMomentOptionSheetKind.RepeatInterval.ordinal
-                    }
-                )
-                AlarmOptionRow(
-                    iconRes = R.drawable.ic_name,
-                    title = stringResource(R.string.blessed_moments_option_name),
-                    value = alarmNameValue,
-                    showChevron = true,
-                    primary = primary,
-                    onBackground = onBackground,
-                    drawBottomDivider = false,
-                    onClick = {
-                        sheetKindOrdinal = BlessedMomentOptionSheetKind.AlarmName.ordinal
-                    }
-                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.blessed_moments_title),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = OnboardingPlayfairDisplay,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = onBackground,
+                        fontSize = 22.sp
+                    )
+                    Text(
+                        text = stringResource(R.string.blessed_moments_subtitle_caps),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
+                        color = onBackground,
+                        fontSize = 13.sp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+                        .clickable {
+                            val hour12 = selectedHourIndex + 1
+                            onSave(
+                                BlessedMomentAlarm(
+                                    id = initialAlarm?.id ?: UUID.randomUUID().toString(),
+                                    hour12 = hour12,
+                                    minute = selectedMinuteIndex,
+                                    isAm = isAm,
+                                    title = alarmNameValue,
+                                    enabled = initialAlarm?.enabled ?: true,
+                                    selectedDaysMask = selectedDaysMask,
+                                    messageType = messageTypeValue,
+                                    soundName = alarmSoundValue,
+                                    trackId = selectedTrackId,
+                                    trackFileUrl = selectedTrackFileUrl,
+                                    repeatInterval = repeatIntervalValue
+                                )
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_check_small),
+                        contentDescription = stringResource(R.string.blessed_moments_save),
+                        tint = primary,
+                        modifier = Modifier.size(11.dp)
+                    )
+                }
             }
-        }
 
-            if (onDelete != null) {
+            Spacer(modifier = Modifier.height(24.dp))
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isDark) surfaceVariant.copy(alpha = 0.32f) else surface,
+                    tonalElevation = if (isDark) 0.dp else 1.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(0.5.dp, borderColor, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                            .fillMaxWidth()
+                            .height(pickerHeight)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(pickerRowHeight)
+                                .align(Alignment.Center)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(primary)
+                                .then(
+                                    if (!isDark) {
+                                        Modifier.border(
+                                            width = 0.3.dp,
+                                            color = primary.copy(alpha = 0.45f),
+                                            shape = RoundedCornerShape(6.dp)
+                                        )
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()) {
+                                LazyColumn(
+                                    state = hourListState,
+                                    flingBehavior = hourSnap,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(vertical = wheelPadding),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    userScrollEnabled = true
+                                ) {
+                                    items(HOUR_WHEEL_ITEM_COUNT) { index ->
+                                        val logicalHour = index.positiveMod(12)
+                                        val label = hours[logicalHour]
+                                        Box(
+                                            modifier = Modifier
+                                                .height(pickerRowHeight)
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    scope.launch {
+                                                        hourListState.animateScrollToItem(index)
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                modifier = Modifier.width(42.dp),
+                                                color = if (index == hourCenterFlatIndex) {
+                                                    MaterialTheme.colorScheme.onPrimary
+                                                } else {
+                                                    onBackground
+                                                },
+                                                fontSize = 18.sp,
+                                                fontFamily = OnboardingInter,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Box(modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()) {
+                                LazyColumn(
+                                    state = minuteListState,
+                                    flingBehavior = minuteSnap,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(vertical = wheelPadding),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    userScrollEnabled = true
+                                ) {
+                                    items(MINUTE_WHEEL_ITEM_COUNT) { index ->
+                                        val logicalMinute = index.positiveMod(60)
+                                        val label = minutes[logicalMinute]
+                                        Box(
+                                            modifier = Modifier
+                                                .height(pickerRowHeight)
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    scope.launch {
+                                                        minuteListState.animateScrollToItem(index)
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                modifier = Modifier.width(44.dp),
+                                                color = if (index == minuteCenterFlatIndex) {
+                                                    MaterialTheme.colorScheme.onPrimary
+                                                } else {
+                                                    onBackground
+                                                },
+                                                fontSize = 18.sp,
+                                                fontFamily = OnboardingInter,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Box(modifier = Modifier
+                                .width(46.dp)
+                                .fillMaxSize()) {
+                                LazyColumn(
+                                    state = meridiemListState,
+                                    flingBehavior = meridiemSnap,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(vertical = wheelPadding),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    userScrollEnabled = true
+                                ) {
+                                    itemsIndexed(listOf("AM", "PM")) { index, label ->
+                                        Box(
+                                            modifier = Modifier
+                                                .height(pickerRowHeight)
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    scope.launch {
+                                                        meridiemListState.animateScrollToItem(index)
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                modifier = Modifier.width(46.dp),
+                                                color = if (index == meridiemCenterFlatIndex) {
+                                                    MaterialTheme.colorScheme.onPrimary
+                                                } else {
+                                                    onBackground
+                                                },
+                                                fontSize = 18.sp,
+                                                fontFamily = OnboardingInter,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(20.dp))
-                Box(modifier = Modifier.fillMaxWidth()) {
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isDark) surfaceVariant.copy(alpha = 0.32f) else surface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .border(0.5.dp, borderColor, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                ) {
                     Row(
                         modifier = Modifier
-                            .align(Alignment.Center)
                             .fillMaxWidth()
-                            .widthIn(max = 400.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFB71C1C))
-                            .clickable { onDelete() }
-                            .padding(vertical = 14.dp),
-                        horizontalArrangement = Arrangement.Center,
+                            .height(56.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_delete),
-                            contentDescription = stringResource(R.string.blessed_moments_delete_alarm),
-                            tint = Color.White,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
+                        listOf(
+                            "Mo",
+                            "Tu",
+                            "We",
+                            "Th",
+                            "Fr",
+                            "Sa",
+                            "Su"
+                        ).forEachIndexed { index, day ->
+                            val selected = selectedDaysMask.isDayBitSelected(index)
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 30.dp, height = 26.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (selected) primary else Color.Transparent)
+                                    .border(
+                                        width = if (selected) 0.dp else 0.7.dp,
+                                        color = if (isDark) Color.White.copy(alpha = 0.65f) else onBackground.copy(
+                                            alpha = 0.28f
+                                        ),
+                                        shape = RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable {
+                                        selectedDaysMask = selectedDaysMask.toggleDayBit(index)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = day,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else onBackground,
+                                    fontSize = 10.sp,
+                                    fontFamily = OnboardingInter,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isDark) surfaceVariant.copy(alpha = 0.32f) else surface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(0.5.dp, borderColor, RoundedCornerShape(12.dp))
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_moon_sleep),
+                                contentDescription = null,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.blessed_moments_alarm_time_label),
+                                color = primary,
+                                fontSize = 11.sp,
+                                fontFamily = OnboardingInter
+                            )
+                        }
                         Text(
-                            text = stringResource(R.string.blessed_moments_delete_alarm),
-                            color = Color.White,
-                            fontSize = 14.sp,
+                            text = alarmTimeValue,
+                            color = onBackground,
+                            fontSize = 15.sp,
                             fontFamily = OnboardingInter,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(0.5.dp)
+                                .background(primary.copy(alpha = 0.25f))
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+                        AlarmOptionRow(
+                            iconRes = R.drawable.ic_message,
+                            title = stringResource(R.string.blessed_moments_option_message_type),
+                            value = messageTypeValue,
+                            showChevron = false,
+                            primary = primary,
+                            onBackground = onBackground,
+                            onClick = {
+                                sheetKindOrdinal = BlessedMomentOptionSheetKind.MessageType.ordinal
+                            }
+                        )
+                        AlarmOptionRow(
+                            iconRes = R.drawable.ic_music,
+                            title = stringResource(R.string.blessed_moments_option_sound),
+                            value = alarmSoundValue,
+                            showChevron = true,
+                            primary = primary,
+                            onBackground = onBackground,
+                            onClick = {
+                                sheetKindOrdinal = BlessedMomentOptionSheetKind.AlarmSound.ordinal
+                            }
+                        )
+                        AlarmOptionRow(
+                            iconRes = R.drawable.ic_timer,
+                            title = stringResource(R.string.blessed_moments_option_repeat),
+                            value = repeatIntervalValue,
+                            showChevron = true,
+                            primary = primary,
+                            onBackground = onBackground,
+                            onClick = {
+                                sheetKindOrdinal =
+                                    BlessedMomentOptionSheetKind.RepeatInterval.ordinal
+                            }
+                        )
+                        AlarmOptionRow(
+                            iconRes = R.drawable.ic_name,
+                            title = stringResource(R.string.blessed_moments_option_name),
+                            value = alarmNameValue,
+                            showChevron = true,
+                            primary = primary,
+                            onBackground = onBackground,
+                            drawBottomDivider = false,
+                            onClick = {
+                                sheetKindOrdinal = BlessedMomentOptionSheetKind.AlarmName.ordinal
+                            }
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(24.dp))
+
+                if (onDelete != null) {
+                    Spacer(modifier = Modifier.height(20.dp))
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .fillMaxWidth()
+                                .widthIn(max = 400.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFFB71C1C))
+                                .clickable { onDelete() }
+                                .padding(vertical = 14.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_delete),
+                                contentDescription = stringResource(R.string.blessed_moments_delete_alarm),
+                                tint = Color.White,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = stringResource(R.string.blessed_moments_delete_alarm),
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontFamily = OnboardingInter,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
             }
         }
 
@@ -755,7 +784,10 @@ private fun AlarmOptionRow(
             }
         }
         if (drawBottomDivider) {
-            Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(divider))
+            Box(modifier = Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(divider))
         }
     }
 }

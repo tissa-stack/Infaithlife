@@ -8,9 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -179,40 +179,60 @@ fun BibleListenPlayerContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(88.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            ListenAuxButton(
-                text = stringResource(R.string.bible_listen_speed_label, playbackSpeed),
-                iconRes = null,
-                onClick = onSpeedClick,
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .widthIn(min = 0.dp)
-            )
-            ListenAuxButton(
-                text = stringResource(R.string.bible_listen_car_mode),
-                iconRes = R.drawable.ic_car,
-                onClick = onCarModeClick,
+                    .fillMaxHeight(),
+            ) {
+                ListenAuxButton(
+                    text = stringResource(R.string.bible_listen_speed_label, playbackSpeed),
+                    iconRes = null,
+                    onClick = onSpeedClick,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .widthIn(min = 0.dp)
-            )
-            ListenAuxButton(
-                text = stringResource(R.string.bible_listen_timer),
-                iconRes = R.drawable.ic_timer,
-                onClick = onTimerClick,
+                    .fillMaxHeight(),
+            ) {
+                ListenAuxButton(
+                    text = stringResource(R.string.bible_listen_car_mode),
+                    iconRes = R.drawable.ic_car,
+                    onClick = onCarModeClick,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .widthIn(min = 0.dp)
-            )
-            ListenAuxButton(
-                text = stringResource(R.string.bible_action_save_prefixed),
-                iconRes = R.drawable.ic_save,
-                onClick = onSaveClick,
+                    .fillMaxHeight(),
+            ) {
+                ListenAuxButton(
+                    text = stringResource(R.string.bible_listen_timer),
+                    iconRes = R.drawable.ic_timer,
+                    onClick = onTimerClick,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .widthIn(min = 0.dp)
-            )
+                    .fillMaxHeight(),
+            ) {
+                ListenAuxButton(
+                    text = stringResource(R.string.bible_action_save_prefixed),
+                    iconRes = R.drawable.ic_save,
+                    onClick = onSaveClick,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
