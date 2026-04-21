@@ -144,6 +144,8 @@ fun AppBottomNavScreen(
         when (shellViewModel.peekGuestLoginReturn()) {
             GuestLoginReturn.AlarmTab -> BottomTab.Alarm
             GuestLoginReturn.ProfileTab -> BottomTab.Profile
+            GuestLoginReturn.CollectionTab -> BottomTab.Collection
+            GuestLoginReturn.Notifications -> BottomTab.Home
             GuestLoginReturn.BibleTab -> BottomTab.Bible
             is GuestLoginReturn.BibleDownload -> BottomTab.Bible
             null -> BottomTab.Home
@@ -181,6 +183,7 @@ fun AppBottomNavScreen(
     }
     var guestLoginGate by remember { mutableStateOf<GuestLoginReturn?>(null) }
     var guestResumeApply by remember { mutableStateOf<GuestLoginReturn?>(null) }
+    var openNotificationsAfterSignIn by remember { mutableStateOf(false) }
     var pendingBibleAutoDownloadId by rememberSaveable { mutableStateOf<String?>(null) }
     val isDark = isSystemInDarkTheme()
 
@@ -219,12 +222,41 @@ fun AppBottomNavScreen(
         }
     }
 
+    LaunchedEffect(isGuest, selectedTab) {
+        if (!isGuest) return@LaunchedEffect
+        val disallowed = when (selectedTab) {
+            BottomTab.Alarm, BottomTab.Collection, BottomTab.Profile -> true
+            else -> false
+        }
+        if (disallowed) {
+            selectedTab = BottomTab.Home
+            showCreateBlessedMoment = false
+            editingBlessedAlarmId = null
+            showEditProfile = false
+            showChangeVoice = false
+            showPrivacySettings = false
+            showHelpSupport = false
+            showAbout = false
+            aboutLegalKey = null
+            showSavedVerses = false
+            showAllSavedVerses = false
+            showNotifications = false
+            notificationDetailId = null
+            showSelectBibleScreen = false
+        }
+    }
+
     LaunchedEffect(guestResumeApply) {
         val p = guestResumeApply ?: return@LaunchedEffect
         guestResumeApply = null
         when (p) {
             GuestLoginReturn.AlarmTab -> selectedTab = BottomTab.Alarm
             GuestLoginReturn.ProfileTab -> selectedTab = BottomTab.Profile
+            GuestLoginReturn.CollectionTab -> selectedTab = BottomTab.Collection
+            GuestLoginReturn.Notifications -> {
+                selectedTab = BottomTab.Home
+                openNotificationsAfterSignIn = true
+            }
             GuestLoginReturn.BibleTab -> {
                 selectedTab = BottomTab.Bible
                 showSelectBibleScreen = false
@@ -234,6 +266,17 @@ fun AppBottomNavScreen(
                 showSelectBibleScreen = true   // open picker so user can download the blocked bible
                 pendingBibleAutoDownloadId = p.bibleId
             }
+        }
+    }
+
+    LaunchedEffect(isGuest) {
+        if (isGuest) openNotificationsAfterSignIn = false
+    }
+
+    LaunchedEffect(openNotificationsAfterSignIn, isGuest) {
+        if (openNotificationsAfterSignIn && !isGuest) {
+            openNotificationsAfterSignIn = false
+            showNotifications = true
         }
     }
 
@@ -263,12 +306,19 @@ fun AppBottomNavScreen(
                         selected = selected,
                         onClick = {
                             showNotifications = false
-                            selectedTab = tab
-                            if (isGuest && tab == BottomTab.Alarm) {
-                                guestLoginGate = GuestLoginReturn.AlarmTab
-                            } else if (isGuest && tab == BottomTab.Profile) {
-                                guestLoginGate = GuestLoginReturn.ProfileTab
+                            if (isGuest) {
+                                val gate = when (tab) {
+                                    BottomTab.Alarm -> GuestLoginReturn.AlarmTab
+                                    BottomTab.Profile -> GuestLoginReturn.ProfileTab
+                                    BottomTab.Collection -> GuestLoginReturn.CollectionTab
+                                    else -> null
+                                }
+                                if (gate != null) {
+                                    guestLoginGate = gate
+                                    return@NavigationBarItem
+                                }
                             }
+                            selectedTab = tab
                             if (tab != BottomTab.Alarm) {
                                 showCreateBlessedMoment = false
                                 editingBlessedAlarmId = null
@@ -334,7 +384,13 @@ fun AppBottomNavScreen(
                 selectedTab == BottomTab.Home -> HomeScreen(
                     viewModel = homeViewModel,
                     unreadNotificationCount = unreadNotificationCount,
-                    onOpenNotifications = { showNotifications = true }
+                    onOpenNotifications = {
+                        if (isGuest) {
+                            guestLoginGate = GuestLoginReturn.Notifications
+                        } else {
+                            showNotifications = true
+                        }
+                    }
                 )
                 // Version picker — opened only when user taps the top-right version button
                 selectedTab == BottomTab.Bible && showSelectBibleScreen ->
@@ -380,7 +436,7 @@ fun AppBottomNavScreen(
                     isGuest = isGuest,
                     onGuestRequireLogin = { guestLoginGate = GuestLoginReturn.BibleTab },
                 )
-                selectedTab == BottomTab.Alarm && showCreateBlessedMoment -> {
+                selectedTab == BottomTab.Alarm && !isGuest && showCreateBlessedMoment -> {
                     val editingId = editingBlessedAlarmId
                     val alarmBeingEdited =
                         editingId?.let { id -> blessedAlarms.find { it.id == id } }
@@ -411,7 +467,7 @@ fun AppBottomNavScreen(
                         )
                     }
                 }
-                selectedTab == BottomTab.Alarm -> BlessedMomentsScreen(
+                selectedTab == BottomTab.Alarm && !isGuest -> BlessedMomentsScreen(
                     alarms = blessedAlarms,
                     onAlarmEnabledChange = { id, enabled ->
                         blessedMomentsViewModel.setEnabled(id, enabled)
@@ -425,8 +481,8 @@ fun AppBottomNavScreen(
                         showCreateBlessedMoment = true
                     }
                 )
-                selectedTab == BottomTab.Collection -> CalendarScreen()
-                selectedTab == BottomTab.Profile && showSavedVerses && profileUi.openCollectionDetail != null ->
+                selectedTab == BottomTab.Collection && !isGuest -> CalendarScreen()
+                selectedTab == BottomTab.Profile && !isGuest && showSavedVerses && profileUi.openCollectionDetail != null ->
                     CollectionVersesScreen(
                         collection = profileUi.openCollectionDetail!!,
                         verses = profileUi.collectionDetailVerses,
@@ -441,7 +497,7 @@ fun AppBottomNavScreen(
                         onEnsureVerseAudio = { profileViewModel.ensureVerseAudioLoaded(it) },
                         onToggleVersePlayback = { profileViewModel.toggleSavedVersePlayback(it) },
                     )
-                selectedTab == BottomTab.Profile && showSavedVerses && showAllSavedVerses -> AllSavedVersesScreen(
+                selectedTab == BottomTab.Profile && !isGuest && showSavedVerses && showAllSavedVerses -> AllSavedVersesScreen(
                     verses = profileUi.allSavedVerses,
                     collections = profileUi.verseCollections,
                     loading = profileUi.allSavedVersesLoading,
@@ -465,7 +521,7 @@ fun AppBottomNavScreen(
                     onEnsureVerseAudio = { profileViewModel.ensureVerseAudioLoaded(it) },
                     onToggleVersePlayback = { profileViewModel.toggleSavedVersePlayback(it) },
                 )
-                selectedTab == BottomTab.Profile && showSavedVerses -> SavedVersesScreen(
+                selectedTab == BottomTab.Profile && !isGuest && showSavedVerses -> SavedVersesScreen(
                     collections = profileUi.verseCollections,
                     collectionsLoading = profileUi.collectionsLoading,
                     collectionsMutating = profileUi.collectionsMutating,
@@ -493,7 +549,7 @@ fun AppBottomNavScreen(
                     onToggleVersePlayback = { profileViewModel.toggleSavedVersePlayback(it) },
                     onCollectionClick = { profileViewModel.openCollectionDetail(it) },
                 )
-                selectedTab == BottomTab.Profile && showAbout && aboutLegalKey != null -> {
+                selectedTab == BottomTab.Profile && !isGuest && showAbout && aboutLegalKey != null -> {
                     val key = aboutLegalKey!!
                     val legalTitle = when (key) {
                         AboutLegalRoute.PRIVACY -> stringResource(R.string.profile_about_privacy_policy)
@@ -507,13 +563,13 @@ fun AppBottomNavScreen(
                         onBack = { aboutLegalKey = null },
                     )
                 }
-                selectedTab == BottomTab.Profile && showAbout -> AboutScreen(
+                selectedTab == BottomTab.Profile && !isGuest && showAbout -> AboutScreen(
                     onBack = { showAbout = false },
                     onPrivacyPolicy = { aboutLegalKey = AboutLegalRoute.PRIVACY },
                     onTerms = { aboutLegalKey = AboutLegalRoute.TERMS },
                     onLicenses = { aboutLegalKey = AboutLegalRoute.LICENSES },
                 )
-                selectedTab == BottomTab.Profile && showHelpSupport -> HelpSupportScreen(
+                selectedTab == BottomTab.Profile && !isGuest && showHelpSupport -> HelpSupportScreen(
                     faqs = helpSupportUi.faqs,
                     faqsLoading = helpSupportUi.faqsLoading,
                     faqsError = helpSupportUi.faqsError,
@@ -527,7 +583,7 @@ fun AppBottomNavScreen(
                     onDismissFaqsError = { helpSupportViewModel.consumeFaqsError() },
                     onBack = { showHelpSupport = false }
                 )
-                selectedTab == BottomTab.Profile && showPrivacySettings -> PrivacySettingsScreen(
+                selectedTab == BottomTab.Profile && !isGuest && showPrivacySettings -> PrivacySettingsScreen(
                     loading = profileUi.preferencesLoading && !profileUi.preferencesLoaded,
                     saving = profileUi.preferencesSaving,
                     deleteInProgress = profileUi.deleteAccountInProgress,
@@ -543,7 +599,7 @@ fun AppBottomNavScreen(
                     onBack = { showPrivacySettings = false },
                     onDeleteAccount = { profileViewModel.deleteMyAccount() },
                 )
-                selectedTab == BottomTab.Profile && showChangeVoice -> ChangeVoiceScreen(
+                selectedTab == BottomTab.Profile && !isGuest && showChangeVoice -> ChangeVoiceScreen(
                     loading = changeVoiceUi.loading,
                     saving = changeVoiceUi.saving,
                     selectedVoice = changeVoiceUi.selectedVoice,
@@ -554,14 +610,14 @@ fun AppBottomNavScreen(
                     onBack = { showChangeVoice = false },
                     onSave = { changeVoiceViewModel.saveVoice() }
                 )
-                selectedTab == BottomTab.Profile && showEditProfile -> EditProfileScreen(
+                selectedTab == BottomTab.Profile && !isGuest && showEditProfile -> EditProfileScreen(
                     googleProfile = profileUi.googleProfile,
                     isGuest = profileUi.isGuest,
                     profileLoading = profileUi.profileLoading,
                     onBack = { showEditProfile = false },
                     onSave = { showEditProfile = false }
                 )
-                selectedTab == BottomTab.Profile -> ProfileScreen(
+                selectedTab == BottomTab.Profile && !isGuest -> ProfileScreen(
                     googleProfile = profileUi.googleProfile,
                     isGuest = profileUi.isGuest,
                     profileLoading = profileUi.profileLoading || profileUi.serverProfileLoading,

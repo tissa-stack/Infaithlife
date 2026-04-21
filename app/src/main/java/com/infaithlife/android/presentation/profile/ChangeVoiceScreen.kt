@@ -94,7 +94,7 @@ fun ChangeVoiceScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 14.dp, vertical = 30.dp)
+                    .padding(horizontal = 24.dp, vertical = 30.dp)
             ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

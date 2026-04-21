@@ -6,15 +6,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -28,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -92,33 +92,45 @@ fun BibleListenPlayerContent(
         ) {
             Text(
                 text = formatClockMs(positionMs),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .widthIn(min = 0.dp),
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = OnboardingInter,
                     fontWeight = FontWeight.SemiBold
                 ),
                 color = onSurface,
-                fontSize = 15.sp,
-                textAlign = TextAlign.Start
+                fontSize = 13.sp,
+                textAlign = TextAlign.Start,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = stringResource(R.string.bible_listen_time_remaining, formatRemainingShort(remainingMs)),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .widthIn(min = 0.dp),
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
                 color = onSurface,
-                fontSize = 15.sp,
-                textAlign = TextAlign.Center
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = formatClockMs(durationMs),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .widthIn(min = 0.dp),
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = OnboardingInter,
                     fontWeight = FontWeight.SemiBold
                 ),
                 color = onSurface,
-                fontSize = 15.sp,
-                textAlign = TextAlign.End
+                fontSize = 13.sp,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -166,8 +178,8 @@ fun BibleListenPlayerContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                .height(88.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             ListenAuxButton(
                 text = stringResource(R.string.bible_listen_speed_label, playbackSpeed),
@@ -175,7 +187,7 @@ fun BibleListenPlayerContent(
                 onClick = onSpeedClick,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
+                    .widthIn(min = 0.dp)
             )
             ListenAuxButton(
                 text = stringResource(R.string.bible_listen_car_mode),
@@ -183,7 +195,7 @@ fun BibleListenPlayerContent(
                 onClick = onCarModeClick,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
+                    .widthIn(min = 0.dp)
             )
             ListenAuxButton(
                 text = stringResource(R.string.bible_listen_timer),
@@ -191,7 +203,7 @@ fun BibleListenPlayerContent(
                 onClick = onTimerClick,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
+                    .widthIn(min = 0.dp)
             )
             ListenAuxButton(
                 text = stringResource(R.string.bible_action_save_prefixed),
@@ -199,7 +211,7 @@ fun BibleListenPlayerContent(
                 onClick = onSaveClick,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
+                    .widthIn(min = 0.dp)
             )
         }
     }
@@ -216,7 +228,8 @@ private fun ListenAuxButton(
     val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = modifier
-            .heightIn(min = 72.dp)
+            .fillMaxWidth()
+            .fillMaxHeight()
             .clickable(onClick = onClick)
             .border(
                 width = 0.5.dp,
@@ -224,7 +237,7 @@ private fun ListenAuxButton(
                 shape = shape
             )
             .background(MaterialTheme.colorScheme.surfaceVariant, shape)
-            .padding(horizontal = 6.dp, vertical = 10.dp),
+            .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -233,9 +246,9 @@ private fun ListenAuxButton(
                 painter = painterResource(iconRes),
                 contentDescription = null,
                 tint = primary,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
         }
         Text(
             text = text,
@@ -244,8 +257,10 @@ private fun ListenAuxButton(
                 fontWeight = FontWeight.SemiBold
             ),
             color = primary,
-            fontSize = 15.sp,
+            fontSize = 11.sp,
+            lineHeight = 13.sp,
             maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center
         )
     }

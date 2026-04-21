@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -49,6 +50,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -611,10 +613,12 @@ fun CreateBlessedMomentScreen(
 
             if (onDelete != null) {
                 Spacer(modifier = Modifier.height(20.dp))
-                Row (modifier=Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Box(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
-                            .width(216.dp)
+                            .align(Alignment.Center)
+                            .fillMaxWidth()
+                            .widthIn(max = 400.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(Color(0xFFB71C1C))
                             .clickable { onDelete() }
@@ -634,7 +638,9 @@ fun CreateBlessedMomentScreen(
                             color = Color.White,
                             fontSize = 14.sp,
                             fontFamily = OnboardingInter,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -717,18 +723,26 @@ private fun AlarmOptionRow(
                 )
             }
             Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .widthIn(min = 0.dp)
+            ) {
                 Text(
                     text = title,
                     color = onBackground.copy(alpha = 0.7f),
                     fontSize = 11.sp,
-                    fontFamily = OnboardingInter
+                    fontFamily = OnboardingInter,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = value,
                     color = onBackground,
                     fontSize = 15.sp,
-                    fontFamily = OnboardingInter
+                    fontFamily = OnboardingInter,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             if (showChevron) {

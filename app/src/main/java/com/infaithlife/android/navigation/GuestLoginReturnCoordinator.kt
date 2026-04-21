@@ -9,6 +9,9 @@ import javax.inject.Singleton
 sealed class GuestLoginReturn {
     data object AlarmTab : GuestLoginReturn()
     data object ProfileTab : GuestLoginReturn()
+    data object CollectionTab : GuestLoginReturn()
+    /** Open the notifications overlay after signing in from the home bell. */
+    data object Notifications : GuestLoginReturn()
     /** Return to the Bible reader after signing in from a guest-only Bible action. */
     data object BibleTab : GuestLoginReturn()
     data class BibleDownload(val bibleId: String) : GuestLoginReturn()

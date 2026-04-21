@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -49,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -62,13 +65,15 @@ import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
 fun BibleVersionChip(
     value: String,
     onClick: () -> Unit,
-    showBorder: Boolean
+    showBorder: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
     val shape = RoundedCornerShape(10.dp)
     Row(
-        modifier = Modifier
+        modifier = modifier
+            .widthIn(max = 140.dp)
             .clickable(onClick = onClick)
             .then(
                 if (showBorder) Modifier.border(
@@ -94,7 +99,9 @@ fun BibleVersionChip(
                 fontFamily = OnboardingInter,
                 fontWeight = FontWeight.Bold
             ),
-            color = onSurface
+            color = onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -133,7 +140,10 @@ fun SearchCard(
         Text(
             text = stringResource(R.string.bible_home_search_hint),
             style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
-            color = onSurface
+            color = onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).widthIn(min = 0.dp),
         )
     }
 }
@@ -144,21 +154,45 @@ fun TestamentToggle(
     onOldSelected: () -> Unit,
     onNewSelected: () -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center
-    ) {
-        TestamentPill(
-            text = stringResource(R.string.bible_old_testament),
-            selected = oldSelected,
-            onClick = onOldSelected
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        TestamentPill(
-            text = stringResource(R.string.bible_new_testament),
-            selected = !oldSelected,
-            onClick = onNewSelected
-        )
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val narrow = maxWidth < 360.dp
+        if (narrow) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                TestamentPill(
+                    text = stringResource(R.string.bible_old_testament),
+                    selected = oldSelected,
+                    onClick = onOldSelected,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TestamentPill(
+                    text = stringResource(R.string.bible_new_testament),
+                    selected = !oldSelected,
+                    onClick = onNewSelected,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TestamentPill(
+                    text = stringResource(R.string.bible_old_testament),
+                    selected = oldSelected,
+                    onClick = onOldSelected,
+                    modifier = Modifier.weight(1f).widthIn(min = 0.dp),
+                )
+                TestamentPill(
+                    text = stringResource(R.string.bible_new_testament),
+                    selected = !oldSelected,
+                    onClick = onNewSelected,
+                    modifier = Modifier.weight(1f).widthIn(min = 0.dp),
+                )
+            }
+        }
     }
 }
 
@@ -166,13 +200,14 @@ fun TestamentToggle(
 private fun TestamentPill(
     text: String,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
     val shape = RoundedCornerShape(12.dp)
     Box(
-        modifier = Modifier
+        modifier = modifier
             .clickable(onClick = onClick)
             .then(
                 if (selected) Modifier.background(primary, shape)
@@ -180,7 +215,7 @@ private fun TestamentPill(
                     .border(1.dp, onSurface.copy(alpha = 0.35f), shape)
                     .background(Color.Transparent, shape)
             )
-            .padding(horizontal = 18.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -190,7 +225,10 @@ private fun TestamentPill(
                 fontWeight = FontWeight.SemiBold
             ),
             fontSize = 13.sp,
-            color = if (selected) Color.White else onSurface
+            color = if (selected) Color.White else onSurface,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -219,7 +257,11 @@ fun BookCard(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .widthIn(min = 0.dp),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         painter = painterResource(R.drawable.ic_book),
@@ -232,7 +274,9 @@ fun BookCard(
                         text = stringResource(R.string.bible_book_label, book.index),
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = OnboardingInter),
                         color = onSurface,
-                        fontSize = 11.sp
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
@@ -243,9 +287,12 @@ fun BookCard(
                         fontWeight = FontWeight.SemiBold
                     ),
                     fontSize = 15.sp,
-                    color = onSurface
+                    color = onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            Spacer(modifier = Modifier.width(8.dp))
             Icon(
                 painter = painterResource(R.drawable.ic_arrow_right),
                 contentDescription = null,
@@ -281,7 +328,11 @@ fun ChapterCard(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .widthIn(min = 0.dp),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         painter = painterResource(R.drawable.ic_book),
@@ -294,7 +345,9 @@ fun ChapterCard(
                         text = bookTitle,
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = OnboardingInter),
                         color = onSurface,
-                        fontSize = 11.sp
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
@@ -305,9 +358,12 @@ fun ChapterCard(
                         fontWeight = FontWeight.SemiBold
                     ),
                     fontSize = 15.sp,
-                    color = onSurface
+                    color = onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            Spacer(modifier = Modifier.width(8.dp))
             Icon(
                 painter = painterResource(R.drawable.ic_arrow_right),
                 contentDescription = null,
@@ -330,6 +386,9 @@ fun VerseOverviewBody(
     selectedVerse: Int?,
     onVerseClick: (VerseUi) -> Unit,
     onListenClick: () -> Unit,
+    /** When [isGuest] and listen is blocked, invoked instead of [onListenClick] (e.g. show login). */
+    isGuest: Boolean = false,
+    onGuestListenClick: () -> Unit = {},
     onChapterPrev: () -> Unit,
     onChapterNext: () -> Unit,
     chapterPrevEnabled: Boolean = true,
@@ -363,8 +422,11 @@ fun VerseOverviewBody(
     val sheetHeightPx = remember(density) { with(density) { 260.dp.roundToPx() } }
     val safeListenIndex =
         if (verses.isEmpty()) 0 else listenActiveVerseIndex.coerceIn(0, verses.lastIndex)
-    val listenAvailable =
+    val listenInteractive =
         !contentLoading && contentError == null && verses.isNotEmpty() && audioAvailable
+    val listenLooksEnabled = listenInteractive && !isGuest
+    /** Guests always get the login prompt when tapping Listen, even when audio is unavailable. */
+    val listenRowClickable = listenInteractive || isGuest
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -404,10 +466,16 @@ fun VerseOverviewBody(
             }
 
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .widthIn(min = 0.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_book),
                         contentDescription = null,
@@ -419,7 +487,9 @@ fun VerseOverviewBody(
                         text = "$bookTitle /",
                         style = MaterialTheme.typography.labelMedium.copy(fontFamily = OnboardingInter),
                         color = onSurface,
-                        fontSize = 11.sp
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Text(
@@ -429,15 +499,22 @@ fun VerseOverviewBody(
                         fontWeight = FontWeight.Bold
                     ),
                     color = onSurface,
-                    fontSize = 14.sp
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
                 )
             }
             Row(
                 modifier = Modifier
                     .weight(1f)
+                    .widthIn(min = 0.dp)
                     .clickable(
-                        enabled = listenAvailable,
-                        onClick = onListenClick,
+                        enabled = listenRowClickable,
+                        onClick = {
+                            if (isGuest) onGuestListenClick()
+                            else onListenClick()
+                        },
                     ),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
@@ -449,13 +526,15 @@ fun VerseOverviewBody(
                         fontWeight = FontWeight.SemiBold
                     ),
                     fontSize = 15.sp,
-                    color = if (listenAvailable) onSurface else onSurface.copy(alpha = 0.38f)
+                    color = if (listenLooksEnabled) onSurface else onSurface.copy(alpha = 0.38f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
                     painter = painterResource(R.drawable.ic_headset),
                     contentDescription = null,
-                    tint = if (listenAvailable) Color.Unspecified else onSurface.copy(alpha = 0.38f),
+                    tint = if (listenLooksEnabled) Color.Unspecified else onSurface.copy(alpha = 0.38f),
                     modifier = Modifier.size(14.dp)
                 )
             }
@@ -724,7 +803,8 @@ fun VerseActionButton(
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier
-            .heightIn(74.dp)
+            .height(92.dp)
+            .fillMaxWidth()
             .clickable(onClick = onClick)
             .border(
                 width = if (showBorder) 1.dp else 0.5.dp,
@@ -732,7 +812,7 @@ fun VerseActionButton(
                 shape = shape
             )
             .background(MaterialTheme.colorScheme.surfaceVariant, shape)
-            .padding(horizontal = 10.dp, vertical = 12.dp),
+            .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -749,8 +829,12 @@ fun VerseActionButton(
                 fontFamily = OnboardingInter,
                 fontWeight = FontWeight.SemiBold
             ),
-            fontSize = 15.sp,
-            color = primary
+            fontSize = 13.sp,
+            lineHeight = 16.sp,
+            color = primary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
         )
     }
 }

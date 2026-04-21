@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -173,7 +175,6 @@ private fun CalendarContent(
                             tint = primary,
                         )
                     }
-                    Spacer(modifier = Modifier.width(30.dp))
                     Text(
                         text = monthLabel,
                         style = MaterialTheme.typography.titleMedium.copy(fontFamily = OnboardingInter),
@@ -181,9 +182,13 @@ private fun CalendarContent(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 20.sp,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .widthIn(min = 0.dp)
+                            .padding(horizontal = 4.dp),
                     )
-                    Spacer(modifier = Modifier.width(30.dp))
                     IconButton(
                         onClick = onNextMonth,
                         modifier = Modifier.size(40.dp),
@@ -205,11 +210,13 @@ private fun CalendarContent(
                     weekdayLabels.forEach { label ->
                         Text(
                             text = label,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).widthIn(min = 0.dp),
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = OnboardingInter),
                             color = onBackground.copy(alpha = if (isDark) 0.85f else 0.55f),
-                            fontSize = 14.sp,
+                            fontSize = 12.sp,
                             textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

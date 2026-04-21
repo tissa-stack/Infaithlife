@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -45,6 +47,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -502,50 +505,59 @@ fun BibleScreen(
     // ---- UI -------------------------------------------------------------------------
 
     Box(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = BibleUiTokens.ScreenHorizontalPadding, vertical = 20.dp)
-        ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val horizontalPad =
+                if (maxWidth < 360.dp) 16.dp else BibleUiTokens.ScreenHorizontalPadding
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = horizontalPad, vertical = 20.dp)
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_arrow_back),
-                        contentDescription = stringResource(R.string.profile_edit_back_content_description),
-                        modifier = Modifier
-                            .padding(top = 8.dp)
-                            .size(16.dp)
-                            .clickable(onClick = { onBackPressed() }),
-                        tint = onBackground
+                Icon(
+                    painter = painterResource(R.drawable.ic_arrow_back),
+                    contentDescription = stringResource(R.string.profile_edit_back_content_description),
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .size(16.dp)
+                        .clickable(onClick = { onBackPressed() }),
+                    tint = onBackground
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .widthIn(min = 0.dp)
+                        .padding(end = 8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.bible_home_title),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = OnboardingPlayfairDisplay,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        fontSize = 20.sp,
+                        color = onBackground,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(modifier = Modifier.width(20.dp))
-                    Column {
-                        Text(
-                            text = stringResource(R.string.bible_home_title),
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = OnboardingPlayfairDisplay,
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            fontSize = 20.sp,
-                            color = onBackground
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.bible_home_subtitle),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
-                            fontSize = 13.sp,
-                            color = onBackground
-                        )
-                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.bible_home_subtitle),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
+                        fontSize = 13.sp,
+                        color = onBackground,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 BibleVersionChip(
                     value = selectedBibleShortName,
                     onClick = onOpenSelectBible,
-                    showBorder = !isDark
+                    showBorder = !isDark,
                 )
             }
 
@@ -694,23 +706,17 @@ fun BibleScreen(
                             showBorder = !isDark,
                             borderColor = outline,
                             selectedVerse = selectedVerse,
-                            audioAvailable = chapterAudioAvailable && !isGuest,
+                            audioAvailable = chapterAudioAvailable,
                             chapterPrevEnabled = cn > 1,
                             chapterNextEnabled = cn < maxChapterForNav,
                             onVerseClick = { verse ->
                                 if (listenMode) return@VerseOverviewBody
-                                if (isGuest) {
-                                    onGuestRequireLogin()
-                                    return@VerseOverviewBody
-                                }
                                 selectedVerse = verse.number
-                                showVerseActions = true
+                                showVerseActions = !isGuest
                             },
+                            isGuest = isGuest,
+                            onGuestListenClick = onGuestRequireLogin,
                             onListenClick = {
-                                if (isGuest) {
-                                    onGuestRequireLogin()
-                                    return@VerseOverviewBody
-                                }
                                 if (!isNetworkAvailable(context)) {
                                     Toast.makeText(
                                         context,
@@ -769,6 +775,7 @@ fun BibleScreen(
                     }
                 }
             }
+        }
         }
 
         BibleVerseActionsBottomSheet(

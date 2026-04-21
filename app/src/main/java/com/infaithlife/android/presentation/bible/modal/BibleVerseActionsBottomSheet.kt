@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -40,29 +41,35 @@ fun BibleVerseActionsBottomSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 40.dp, vertical = 37.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(horizontal = 16.dp, vertical = 28.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 VerseActionButton(
                     text = stringResource(R.string.bible_action_save_prefixed),
                     iconRes = R.drawable.ic_save,
                     showBorder = !isDark,
                     onClick = onSave,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .widthIn(min = 0.dp)
                 )
                 VerseActionButton(
                     text = stringResource(R.string.bible_action_copy),
                     iconRes = R.drawable.ic_copy,
                     showBorder = !isDark,
                     onClick = onCopy,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .widthIn(min = 0.dp)
                 )
                 VerseActionButton(
                     text = stringResource(R.string.bible_action_share),
                     iconRes = R.drawable.ic_share,
                     showBorder = !isDark,
                     onClick = onShare,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .widthIn(min = 0.dp)
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))

@@ -230,7 +230,7 @@ private fun NotificationTopBar(
                 painter = painterResource(R.drawable.ic_arrow_back),
                 contentDescription = stringResource(R.string.notifications_back_content_description),
                 tint = onSurface,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
         Column(

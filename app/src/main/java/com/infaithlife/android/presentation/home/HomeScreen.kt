@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -186,7 +187,7 @@ private fun HomeTopBar(
                 Icon(
                     painter = painterResource(R.drawable.ic_notification),
                     contentDescription = stringResource(R.string.home_notifications_content_description),
-                    modifier = Modifier.size(26.dp),
+                    modifier = Modifier.size(20.dp),
                     tint = Color.Unspecified
                 )
             }
@@ -353,13 +354,14 @@ private fun DailyPromiseCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Button(
                         onClick = { /* TODO: play audio */ },
                         modifier = Modifier
-                            .width(230.dp)
+                            .weight(1f)
+                            .widthIn(min = 0.dp)
                             .height(41.dp),
                         enabled = hasAudio,
                         shape = RoundedCornerShape(8.dp),
@@ -498,7 +500,8 @@ private fun ShareInfaithCard(
                 Button(
                     onClick = { /* TODO: share app */ },
                     modifier = Modifier
-                        .width(230.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
                         .height(41.dp),
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
