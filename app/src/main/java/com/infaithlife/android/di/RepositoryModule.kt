@@ -10,6 +10,7 @@ import com.infaithlife.android.data.repository.InFaithRepositoryImpl
 import com.infaithlife.android.data.repository.InterestsRepositoryImpl
 import com.infaithlife.android.data.repository.LegalContentRepositoryImpl
 import com.infaithlife.android.data.repository.MusicRepositoryImpl
+import com.infaithlife.android.data.repository.NotificationsRepositoryImpl
 import com.infaithlife.android.data.repository.SessionRepositoryImpl
 import com.infaithlife.android.data.repository.SupportRepositoryImpl
 import com.infaithlife.android.data.repository.UserProfileRepositoryImpl
@@ -26,6 +27,7 @@ import com.infaithlife.android.domain.repository.InFaithRepository
 import com.infaithlife.android.domain.repository.InterestsRepository
 import com.infaithlife.android.domain.repository.LegalContentRepository
 import com.infaithlife.android.domain.repository.MusicRepository
+import com.infaithlife.android.domain.repository.NotificationsRepository
 import com.infaithlife.android.domain.repository.SessionRepository
 import com.infaithlife.android.domain.repository.SupportRepository
 import com.infaithlife.android.domain.repository.UserProfileRepository
@@ -105,5 +107,9 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindAlarmRepository(impl: AlarmRepositoryImpl): AlarmRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindNotificationsRepository(impl: NotificationsRepositoryImpl): NotificationsRepository
 }
 

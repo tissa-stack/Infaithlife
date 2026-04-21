@@ -22,14 +22,20 @@ import com.infaithlife.android.data.remote.dto.UserInterestDto
 import com.infaithlife.android.data.remote.dto.UserInterestsRequestDto
 import com.infaithlife.android.data.remote.dto.UserPreferencesDto
 import com.infaithlife.android.data.remote.dto.UserProfileResponseDto
+import com.infaithlife.android.data.remote.dto.NotificationDto
+import com.infaithlife.android.data.remote.dto.NotificationPatchResponseDto
+import com.infaithlife.android.data.remote.dto.NotificationsListResponseDto
+import com.infaithlife.android.data.remote.dto.UnreadNotificationCountDto
 import com.infaithlife.android.data.remote.dto.SupportTicketCreateRequestDto
 import com.infaithlife.android.data.remote.dto.SupportTicketResponseDto
 import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
@@ -105,6 +111,28 @@ interface InFaithApiService {
 
     @POST("api/v1/engagement/share")
     suspend fun postEngagementShare(@Body body: EngagementShareRequestDto): EngagementActionResponseDto
+
+    @GET("api/v1/notifications")
+    suspend fun listNotifications(
+        @Query("page") page: Int,
+        @Query("per_page") perPage: Int,
+    ): NotificationsListResponseDto
+
+    @PATCH("api/v1/notifications/{notification_id}/read")
+    suspend fun markNotificationRead(
+        @Path("notification_id") notificationId: String,
+    ): NotificationPatchResponseDto
+
+    @PATCH("api/v1/notifications/read-all")
+    suspend fun markAllNotificationsRead(): NotificationPatchResponseDto
+
+    @GET("api/v1/notifications/unread-count")
+    suspend fun getUnreadNotificationCount(): UnreadNotificationCountDto
+
+    @GET("api/v1/notifications/{notification_id}")
+    suspend fun getNotification(
+        @Path("notification_id") notificationId: String,
+    ): NotificationDto
 
     /** Optional connectivity probe. */
     @GET("/")

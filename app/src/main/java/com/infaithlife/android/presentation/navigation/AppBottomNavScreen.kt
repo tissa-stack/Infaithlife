@@ -70,7 +70,10 @@ import com.infaithlife.android.presentation.profile.ProfileScreen
 import com.infaithlife.android.presentation.profile.CollectionVersesScreen
 import com.infaithlife.android.presentation.profile.ProfileViewModel
 import com.infaithlife.android.presentation.profile.SavedVersesScreen
+import com.infaithlife.android.presentation.notification.NotificationDetailScreen
+import com.infaithlife.android.presentation.notification.NotificationDetailViewModel
 import com.infaithlife.android.presentation.notification.NotificationScreen
+import com.infaithlife.android.presentation.notification.NotificationsViewModel
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 
 private enum class BottomTab(
@@ -122,6 +125,8 @@ fun AppBottomNavScreen(
     modifier: Modifier = Modifier,
 ) {
     val blessedMomentsViewModel: BlessedMomentsViewModel = hiltViewModel()
+    val notificationsViewModel: NotificationsViewModel = hiltViewModel()
+    val notificationDetailViewModel: NotificationDetailViewModel = hiltViewModel()
     val alarmSoundViewModel: AlarmSoundViewModel = hiltViewModel()
     val changeVoiceViewModel: ChangeVoiceViewModel = hiltViewModel()
     val helpSupportViewModel: HelpSupportViewModel = hiltViewModel()
@@ -130,6 +135,7 @@ fun AppBottomNavScreen(
     val helpSupportUi by helpSupportViewModel.uiState.collectAsStateWithLifecycle()
     val savedVersePlayback by profileViewModel.savedVersePlayback.collectAsStateWithLifecycle()
     val isGuest by shellViewModel.isGuest.collectAsStateWithLifecycle()
+    val unreadNotificationCount by shellViewModel.unreadNotificationCount.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val alarmModels by blessedMomentsViewModel.alarms.collectAsStateWithLifecycle()
     val blessedAlarms = remember(alarmModels) { alarmModels.map { it.toBlessedMomentAlarm() } }
@@ -145,6 +151,7 @@ fun AppBottomNavScreen(
     }
     var selectedTab by remember { mutableStateOf(initialBottomTab) }
     var showNotifications by remember { mutableStateOf(false) }
+    var notificationDetailId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedBibleVersion by rememberSaveable { mutableStateOf<String?>(null) }
     // Default false: Bible tab goes directly to the reader, not the picker.
     // showSelectBibleScreen is only set to true by the top-right version button in BibleScreen.
@@ -181,6 +188,7 @@ fun AppBottomNavScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 shellViewModel.consumeGuestLoginReturn()?.let { guestResumeApply = it }
+                shellViewModel.refreshUnreadNotificationCount(isGuest)
                 if (selectedTab == BottomTab.Profile && !isGuest) {
                     lifecycleOwner.lifecycleScope.launch {
                         bibleBooksViewModel.awaitPendingEngagementViewUploads()
@@ -197,6 +205,17 @@ fun AppBottomNavScreen(
         if (selectedTab == BottomTab.Profile && !isGuest) {
             bibleBooksViewModel.awaitPendingEngagementViewUploads()
             profileViewModel.refreshActivityStats()
+        }
+    }
+
+    LaunchedEffect(showNotifications, isGuest) {
+        if (showNotifications) {
+            if (!isGuest) {
+                notificationsViewModel.loadInitial()
+            }
+            shellViewModel.refreshUnreadNotificationCount(isGuest)
+        } else {
+            notificationDetailId = null
         }
     }
 
@@ -297,9 +316,24 @@ fun AppBottomNavScreen(
                 color = MaterialTheme.colorScheme.background
             ) {
             when {
-                showNotifications -> NotificationScreen(onBack = { showNotifications = false })
+                showNotifications && notificationDetailId != null -> NotificationDetailScreen(
+                    notificationId = notificationDetailId!!,
+                    viewModel = notificationDetailViewModel,
+                    onBack = { notificationDetailId = null },
+                    onUnreadCountsChanged = { shellViewModel.refreshUnreadNotificationCount(isGuest) },
+                    onMarkedRead = { id -> notificationsViewModel.markReadLocally(id) },
+                )
+                showNotifications -> NotificationScreen(
+                    viewModel = notificationsViewModel,
+                    isGuest = isGuest,
+                    headerUnreadCount = unreadNotificationCount,
+                    onBack = { showNotifications = false },
+                    onUnreadCountsChanged = { shellViewModel.refreshUnreadNotificationCount(isGuest) },
+                    onOpenNotificationDetail = { notificationDetailId = it.id },
+                )
                 selectedTab == BottomTab.Home -> HomeScreen(
                     viewModel = homeViewModel,
+                    unreadNotificationCount = unreadNotificationCount,
                     onOpenNotifications = { showNotifications = true }
                 )
                 // Version picker — opened only when user taps the top-right version button

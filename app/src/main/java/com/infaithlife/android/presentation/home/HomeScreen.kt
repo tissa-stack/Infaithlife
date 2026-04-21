@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -63,6 +65,7 @@ private val CardInnerPadding = 16.dp
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
+    unreadNotificationCount: Int = 0,
     onOpenNotifications: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -75,6 +78,7 @@ fun HomeScreen(
             loadError = state.loadError,
             onRetry = viewModel::refresh,
             onOpenNotifications = onOpenNotifications,
+            unreadNotificationCount = unreadNotificationCount,
             onDailyVerseShareRecorded = viewModel::reportDailyVerseShared,
             modifier = modifier,
         )
@@ -87,6 +91,7 @@ fun HomeScreenContent(
     loadError: String?,
     onRetry: () -> Unit,
     onOpenNotifications: () -> Unit,
+    unreadNotificationCount: Int = 0,
     onDailyVerseShareRecorded: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -102,6 +107,7 @@ fun HomeScreenContent(
     ) {
         HomeTopBar(
             onOpenNotifications = onOpenNotifications,
+            unreadNotificationCount = unreadNotificationCount,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 12.dp)
@@ -147,6 +153,7 @@ fun HomeScreenContent(
 @Composable
 private fun HomeTopBar(
     onOpenNotifications: () -> Unit,
+    unreadNotificationCount: Int,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -174,13 +181,38 @@ private fun HomeTopBar(
                 color = MaterialTheme.colorScheme.primary
             )
         }
-        IconButton(onClick = onOpenNotifications) {
-            Icon(
-                painter = painterResource(R.drawable.ic_notification),
-                contentDescription = stringResource(R.string.home_notifications_content_description),
-                modifier = Modifier.size(26.dp),
-                tint = Color.Unspecified
-            )
+        Box {
+            IconButton(onClick = onOpenNotifications) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_notification),
+                    contentDescription = stringResource(R.string.home_notifications_content_description),
+                    modifier = Modifier.size(26.dp),
+                    tint = Color.Unspecified
+                )
+            }
+            if (unreadNotificationCount > 0) {
+                val label =
+                    if (unreadNotificationCount > 99) "99+" else unreadNotificationCount.toString()
+                Surface(
+                    color = MaterialTheme.colorScheme.error,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(end = 2.dp, top = 2.dp)
+                ) {
+                    Text(
+                        text = label,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = OnboardingInter,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.sp,
+                            lineHeight = 10.sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onError,
+                    )
+                }
+            }
         }
     }
 }
