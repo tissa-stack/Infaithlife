@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.infaithlife.android.R
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
+import com.infaithlife.android.presentation.profile.ShimmerBox
 import com.infaithlife.android.ui.theme.InFaithTheme
 
 @Composable
@@ -57,18 +58,21 @@ fun BlessedMomentsScreen(
     onAlarmEnabledChange: (id: String, enabled: Boolean) -> Unit,
     onAddBlessedMoment: () -> Unit,
     onAlarmClick: (BlessedMomentAlarm) -> Unit = {},
+    listMutationLoading: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
     val onBackground = MaterialTheme.colorScheme.onBackground
     val cardShape = RoundedCornerShape(18.dp)
+    val scrim = MaterialTheme.colorScheme.scrim.copy(alpha = 0.42f)
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp, vertical = 16.dp)
+        ) {
         if (alarms.isEmpty()) {
             Text(
                 text = stringResource(R.string.blessed_moments_title),
@@ -164,6 +168,65 @@ fun BlessedMomentsScreen(
                     )
                 }
             }
+        }
+        }
+        if (listMutationLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(scrim),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                BlessedMomentsListShimmer(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BlessedMomentsListShimmer(modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
+            ) {
+                ShimmerBox(
+                    modifier = Modifier
+                        .fillMaxWidth(0.72f)
+                        .height(22.dp),
+                    shape = RoundedCornerShape(6.dp),
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                ShimmerBox(
+                    modifier = Modifier
+                        .fillMaxWidth(0.92f)
+                        .height(14.dp),
+                    shape = RoundedCornerShape(4.dp),
+                )
+            }
+            ShimmerBox(
+                modifier = Modifier.size(40.dp),
+                shape = RoundedCornerShape(12.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(20.dp))
+        repeat(4) {
+            ShimmerBox(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(88.dp),
+                shape = RoundedCornerShape(16.dp),
+            )
+            Spacer(modifier = Modifier.height(14.dp))
         }
     }
 }

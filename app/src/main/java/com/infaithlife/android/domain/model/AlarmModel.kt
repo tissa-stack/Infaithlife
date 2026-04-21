@@ -18,6 +18,8 @@ data class AlarmModel(
     val soundName: String = "",
     val trackId: String? = null,
     val trackFileUrl: String? = null,
+    /** Absolute path to a cached copy of [trackFileUrl] for offline playback. */
+    val trackLocalPath: String? = null,
     val repeatInterval: String = "5 min",
 ) {
     fun hour24(): Int = when {

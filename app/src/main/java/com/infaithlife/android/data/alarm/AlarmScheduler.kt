@@ -19,7 +19,7 @@ class AlarmScheduler @Inject constructor(
 
     fun schedule(alarm: AlarmModel) {
         if (!alarm.enabled) {
-            cancel(alarm.id)
+            cancel(alarm)
             return
         }
         val triggerMs = nextTriggerMs(alarm) ?: return
@@ -31,9 +31,57 @@ class AlarmScheduler @Inject constructor(
         }
     }
 
-    fun cancel(alarmId: String) {
-        val intent = buildIntent(AlarmModel(id = alarmId, hour12 = 0, minute = 0, isAm = true, title = ""))
-        alarmManager.cancel(intent)
+    fun cancel(alarm: AlarmModel) {
+        alarmManager.cancel(buildIntent(alarm))
+        cancelSnoozePending(alarm.id)
+    }
+
+    /** One-shot ring after [delayMs] (snooze). Does not replace the recurring schedule. */
+    fun scheduleSnooze(alarm: AlarmModel, delayMs: Long) {
+        val triggerMs = System.currentTimeMillis() + delayMs
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_ALARM_FIRE
+            putAlarmExtras(this, alarm)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            snoozeRequestCode(alarm.id),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMs, pi)
+        } else {
+            alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerMs, pi)
+        }
+    }
+
+    private fun cancelSnoozePending(alarmId: String) {
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_ALARM_FIRE
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            snoozeRequestCode(alarmId),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        alarmManager.cancel(pi)
+    }
+
+    private fun snoozeRequestCode(alarmId: String): Int = alarmId.hashCode() xor 0x50E47E10
+
+    private fun putAlarmExtras(intent: Intent, alarm: AlarmModel) {
+        intent.putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarm.id)
+        intent.putExtra(AlarmReceiver.EXTRA_ALARM_TITLE, alarm.title)
+        intent.putExtra(AlarmReceiver.EXTRA_TRACK_ID, alarm.trackId)
+        intent.putExtra(AlarmReceiver.EXTRA_TRACK_URL, alarm.trackFileUrl)
+        intent.putExtra(AlarmReceiver.EXTRA_TRACK_LOCAL_PATH, alarm.trackLocalPath)
+        intent.putExtra(AlarmReceiver.EXTRA_HOUR12, alarm.hour12)
+        intent.putExtra(AlarmReceiver.EXTRA_MINUTE, alarm.minute)
+        intent.putExtra(AlarmReceiver.EXTRA_IS_AM, alarm.isAm)
+        intent.putExtra(AlarmReceiver.EXTRA_MESSAGE_TYPE, alarm.messageType)
+        intent.putExtra(AlarmReceiver.EXTRA_REPEAT_INTERVAL, alarm.repeatInterval)
     }
 
     fun rescheduleAll(alarms: List<AlarmModel>) {
@@ -43,13 +91,7 @@ class AlarmScheduler @Inject constructor(
     private fun buildIntent(alarm: AlarmModel): PendingIntent {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             action = AlarmReceiver.ACTION_ALARM_FIRE
-            putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarm.id)
-            putExtra(AlarmReceiver.EXTRA_ALARM_TITLE, alarm.title)
-            putExtra(AlarmReceiver.EXTRA_TRACK_ID, alarm.trackId)
-            putExtra(AlarmReceiver.EXTRA_TRACK_URL, alarm.trackFileUrl)
-            putExtra(AlarmReceiver.EXTRA_HOUR12, alarm.hour12)
-            putExtra(AlarmReceiver.EXTRA_MINUTE, alarm.minute)
-            putExtra(AlarmReceiver.EXTRA_IS_AM, alarm.isAm)
+            putAlarmExtras(this, alarm)
         }
         val requestCode = alarm.id.hashCode()
         return PendingIntent.getBroadcast(

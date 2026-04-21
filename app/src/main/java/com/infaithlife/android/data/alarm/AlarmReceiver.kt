@@ -24,8 +24,11 @@ class AlarmReceiver : BroadcastReceiver() {
         const val EXTRA_ALARM_TITLE = "alarm_title"
         const val EXTRA_TRACK_ID = "track_id"
         const val EXTRA_TRACK_URL = "track_url"
+        const val EXTRA_TRACK_LOCAL_PATH = "track_local_path"
         const val EXTRA_HOUR12 = "hour12"
         const val EXTRA_MINUTE = "minute"
         const val EXTRA_IS_AM = "is_am"
+        const val EXTRA_MESSAGE_TYPE = "message_type"
+        const val EXTRA_REPEAT_INTERVAL = "repeat_interval"
     }
 }

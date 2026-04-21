@@ -138,6 +138,7 @@ fun AppBottomNavScreen(
     val unreadNotificationCount by shellViewModel.unreadNotificationCount.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val alarmModels by blessedMomentsViewModel.alarms.collectAsStateWithLifecycle()
+    val alarmMutationLoading by blessedMomentsViewModel.alarmMutationLoading.collectAsStateWithLifecycle()
     val blessedAlarms = remember(alarmModels) { alarmModels.map { it.toBlessedMomentAlarm() } }
     val selectBibleUi by selectBibleViewModel.uiState.collectAsStateWithLifecycle()
     val initialBottomTab = remember {
@@ -461,22 +462,27 @@ fun AppBottomNavScreen(
                         CreateBlessedMomentScreen(
                             initialAlarm = alarmBeingEdited,
                             alarmSoundViewModel = alarmSoundViewModel,
+                            mutationLoading = alarmMutationLoading,
                             onBack = {
-                                showCreateBlessedMoment = false
-                                editingBlessedAlarmId = null
+                                if (!alarmMutationLoading) {
+                                    showCreateBlessedMoment = false
+                                    editingBlessedAlarmId = null
+                                }
                             },
                             onSave = { saved ->
                                 val model = if (editingId != null) saved.copy(id = editingId).toAlarmModel()
                                 else saved.toAlarmModel()
-                                blessedMomentsViewModel.save(model)
-                                editingBlessedAlarmId = null
-                                showCreateBlessedMoment = false
+                                blessedMomentsViewModel.save(model) {
+                                    editingBlessedAlarmId = null
+                                    showCreateBlessedMoment = false
+                                }
                             },
                             onDelete = if (editingId != null) {
                                 {
-                                    blessedMomentsViewModel.delete(editingId)
-                                    editingBlessedAlarmId = null
-                                    showCreateBlessedMoment = false
+                                    blessedMomentsViewModel.delete(editingId) {
+                                        editingBlessedAlarmId = null
+                                        showCreateBlessedMoment = false
+                                    }
                                 }
                             } else {
                                 null
@@ -496,7 +502,8 @@ fun AppBottomNavScreen(
                     onAlarmClick = { alarm ->
                         editingBlessedAlarmId = alarm.id
                         showCreateBlessedMoment = true
-                    }
+                    },
+                    listMutationLoading = alarmMutationLoading,
                 )
                 selectedTab == BottomTab.Collection && !isGuest -> CalendarScreen()
                 selectedTab == BottomTab.Profile && !isGuest && showSavedVerses && profileUi.openCollectionDetail != null ->

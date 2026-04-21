@@ -64,6 +64,7 @@ import java.util.UUID
 import com.infaithlife.android.R
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
+import com.infaithlife.android.presentation.profile.ShimmerBox
 import com.infaithlife.android.ui.theme.InFaithTheme
 
 private fun Int.toggleDayBit(dayIndex: Int): Int = xor(1 shl dayIndex)
@@ -110,6 +111,7 @@ fun CreateBlessedMomentScreen(
     onSave: (BlessedMomentAlarm) -> Unit = {},
     onDelete: (() -> Unit)? = null,
     alarmSoundViewModel: AlarmSoundViewModel? = null,
+    mutationLoading: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val isDark = isSystemInDarkTheme()
@@ -118,6 +120,7 @@ fun CreateBlessedMomentScreen(
     val surface = MaterialTheme.colorScheme.surface
     val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
     val borderColor = if (isDark) primary.copy(alpha = 0.28f) else primary.copy(alpha = 0.36f)
+    val mutationScrim = MaterialTheme.colorScheme.scrim.copy(alpha = 0.42f)
     val scope = rememberCoroutineScope()
     val saveKey = initialAlarm?.id ?: "new_alarm"
 
@@ -263,7 +266,11 @@ fun CreateBlessedMomentScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(28.dp)) {
+                IconButton(
+                    onClick = onBack,
+                    enabled = !mutationLoading,
+                    modifier = Modifier.size(28.dp),
+                ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_arrow_back),
                         contentDescription = stringResource(R.string.blessed_moments_back),
@@ -294,7 +301,7 @@ fun CreateBlessedMomentScreen(
                         .size(32.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .border(1.dp, borderColor, RoundedCornerShape(12.dp))
-                        .clickable {
+                        .clickable(enabled = !mutationLoading) {
                             val hour12 = selectedHourIndex + 1
                             onSave(
                                 BlessedMomentAlarm(
@@ -309,6 +316,7 @@ fun CreateBlessedMomentScreen(
                                     soundName = alarmSoundValue,
                                     trackId = selectedTrackId,
                                     trackFileUrl = selectedTrackFileUrl,
+                                    trackLocalPath = initialAlarm?.trackLocalPath,
                                     repeatInterval = repeatIntervalValue
                                 )
                             )
@@ -649,7 +657,7 @@ fun CreateBlessedMomentScreen(
                                 .widthIn(max = 400.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(Color(0xFFB71C1C))
-                                .clickable { onDelete() }
+                                .clickable(enabled = !mutationLoading) { onDelete() }
                                 .padding(vertical = 14.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
@@ -701,6 +709,73 @@ fun CreateBlessedMomentScreen(
                 alarmNameDraft = alarmNameValue,
                 onAlarmNameSave = { alarmNameValue = it }
             )
+        }
+
+        if (mutationLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(mutationScrim),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                CreateBlessedMomentMutationShimmer(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CreateBlessedMomentMutationShimmer(modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ShimmerBox(
+                modifier = Modifier.size(28.dp),
+                shape = RoundedCornerShape(8.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                ShimmerBox(
+                    modifier = Modifier
+                        .fillMaxWidth(0.55f)
+                        .height(22.dp),
+                    shape = RoundedCornerShape(6.dp),
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                ShimmerBox(
+                    modifier = Modifier
+                        .fillMaxWidth(0.4f)
+                        .height(12.dp),
+                    shape = RoundedCornerShape(4.dp),
+                )
+            }
+            ShimmerBox(
+                modifier = Modifier.size(32.dp),
+                shape = RoundedCornerShape(12.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+        ShimmerBox(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(200.dp),
+            shape = RoundedCornerShape(12.dp),
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        repeat(5) {
+            ShimmerBox(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(10.dp),
+            )
+            Spacer(modifier = Modifier.height(10.dp))
         }
     }
 }

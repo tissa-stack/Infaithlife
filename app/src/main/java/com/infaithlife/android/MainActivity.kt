@@ -1,5 +1,6 @@
 package com.infaithlife.android
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,14 +24,22 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.rememberNavController
+import com.infaithlife.android.data.alarm.AlarmRingSessionStore
+import com.infaithlife.android.domain.model.AppStartDestination
+import com.infaithlife.android.presentation.alarm.AlarmRingActivity
 import com.infaithlife.android.presentation.navigation.RootNavViewModel
 import com.infaithlife.android.presentation.navigation.InFaithNavHost
 import com.infaithlife.android.ui.theme.InFaithTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var alarmRingSessionStore: AlarmRingSessionStore
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -64,6 +73,30 @@ class MainActivity : ComponentActivity() {
                 }
                 val ready by rootVm.isReady.collectAsStateWithLifecycle()
                 val startDest by rootVm.startDestination.collectAsStateWithLifecycle()
+
+                DisposableEffect(lifecycleOwner, ready, startDest) {
+                    if (!ready || startDest == AppStartDestination.Onboarding) {
+                        onDispose { }
+                    } else {
+                        val ringStore = alarmRingSessionStore
+                        val activity = this@MainActivity
+                        val observer = LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_RESUME) {
+                                ringStore.peekSnapshot()?.let { snap ->
+                                    val i = Intent(activity, AlarmRingActivity::class.java).apply {
+                                        flags =
+                                            Intent.FLAG_ACTIVITY_NEW_TASK or
+                                                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                        putExtras(snap.toBundle())
+                                    }
+                                    activity.startActivity(i)
+                                }
+                            }
+                        }
+                        lifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                    }
+                }
 
                 if (!ready) {
                     Box(

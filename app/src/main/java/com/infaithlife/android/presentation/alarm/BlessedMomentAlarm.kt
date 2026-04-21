@@ -19,6 +19,7 @@ data class BlessedMomentAlarm(
     val trackId: String? = null,
     /** Streaming URL of the selected track used by [AlarmRingService]. */
     val trackFileUrl: String? = null,
+    val trackLocalPath: String? = null,
     val repeatInterval: String = "5 min"
 )
 
@@ -56,6 +57,7 @@ fun BlessedMomentAlarm.toAlarmModel(): AlarmModel = AlarmModel(
     soundName = soundName,
     trackId = trackId,
     trackFileUrl = trackFileUrl,
+    trackLocalPath = trackLocalPath,
     repeatInterval = repeatInterval,
 )
 
@@ -71,5 +73,6 @@ fun AlarmModel.toBlessedMomentAlarm(): BlessedMomentAlarm = BlessedMomentAlarm(
     soundName = soundName,
     trackId = trackId,
     trackFileUrl = trackFileUrl,
+    trackLocalPath = trackLocalPath,
     repeatInterval = repeatInterval,
 )

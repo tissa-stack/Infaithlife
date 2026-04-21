@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">inFaith</string>
+    <string name="app_name">InFaith</string>
 
     <string name="onboarding_welcome_title">Welcome to InFaith</string>
     <string name="onboarding_welcome_subtitle">Join thousands of believers in daily devotionals, community events, and spiritual growth.</string>
@@ -288,6 +288,13 @@
     <string name="blessed_moments_repeat_10">10 min</string>
     <string name="blessed_moments_repeat_15">15 min</string>
     <string name="blessed_moments_repeat_20">20 min</string>
+
+    <string name="alarm_notification_text">Blessed Moment · Tap for options</string>
+    <string name="alarm_action_snooze">Snooze</string>
+    <string name="alarm_action_dismiss">Dismiss</string>
+    <string name="alarm_ring_header">Alarm</string>
+    <string name="alarm_ring_message_type">Message type: %1$s</string>
+    <string name="alarm_ring_repeat_interval">Snooze / repeat: %1$s</string>
 
     <string-array name="blessed_moments_message_type_options">
         <item>Infaith</item>
