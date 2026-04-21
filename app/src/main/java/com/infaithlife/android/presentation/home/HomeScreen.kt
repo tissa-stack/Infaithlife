@@ -48,12 +48,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import com.infaithlife.android.R
 import com.infaithlife.android.domain.model.DailyVerse
 import com.infaithlife.android.presentation.common.NetworkErrorState
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
+import com.infaithlife.android.presentation.profile.ShimmerBox
 import com.infaithlife.android.ui.theme.InFaithTheme
 
 private val CardCorner = 16.dp
@@ -210,25 +211,38 @@ private fun DailyPromiseCard(
         elevation = CardDefaults.cardElevation(defaultElevation = cardElevation)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            val placeholder = painterResource(R.drawable.img_default_daily_promise)
+            val fallbackImage = painterResource(R.drawable.img_default_daily_promise)
             val imageModifier = Modifier
                 .fillMaxWidth()
                 .height(180.dp)
                 .padding(CardInnerPadding)
                 .clip(RoundedCornerShape(8.dp))
+            val imageUrl = verse?.imageUrl?.takeIf { it.isNotBlank() }
 
-            if (!verse?.imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = verse!!.imageUrl,
+            if (imageUrl != null) {
+                SubcomposeAsyncImage(
+                    model = imageUrl,
                     contentDescription = null,
                     modifier = imageModifier,
                     contentScale = ContentScale.Crop,
-                    placeholder = placeholder,
-                    error = placeholder,
+                    loading = {
+                        ShimmerBox(
+                            modifier = Modifier.fillMaxSize(),
+                            shape = RoundedCornerShape(8.dp),
+                        )
+                    },
+                    error = {
+                        Image(
+                            painter = fallbackImage,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop,
+                        )
+                    },
                 )
             } else {
                 Image(
-                    painter = placeholder,
+                    painter = fallbackImage,
                     contentDescription = null,
                     modifier = imageModifier,
                     contentScale = ContentScale.Crop
