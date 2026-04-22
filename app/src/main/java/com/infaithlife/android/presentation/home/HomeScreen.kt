@@ -193,11 +193,13 @@ private fun HomeTopBar(
     }
 
     Row(
-        modifier = modifier,
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -215,12 +217,13 @@ private fun HomeTopBar(
             }
             Text(
                 text = greeting,
+                modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = OnboardingInter,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.8.sp
                 ),
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
             )
         }
         Box {
