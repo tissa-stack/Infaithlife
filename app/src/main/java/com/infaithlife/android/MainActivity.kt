@@ -33,6 +33,11 @@ import com.infaithlife.android.ui.theme.InFaithTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import javax.inject.Inject
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -107,10 +112,17 @@ class MainActivity : ComponentActivity() {
                     }
                 } else {
                     val navController = rememberNavController()
+                    val rootModifier = Modifier
+                        .fillMaxSize()
+                        // Keep all screens visually centered on devices that place system bars
+                        // asymmetrically (e.g. landscape 3-button nav on one side).
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                        )
                     InFaithNavHost(
                         navController = navController,
                         startDestination = startDest,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = rootModifier
                     )
                 }
             }

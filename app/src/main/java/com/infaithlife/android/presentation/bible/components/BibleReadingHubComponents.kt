@@ -48,18 +48,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.infaithlife.android.R
 import com.infaithlife.android.presentation.common.NetworkErrorState
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
+
+/** At this width or wider, Old/New testament pills stack vertically with full labels. */
+private val TestamentVerticalStackBreakpoint = 600.dp
 
 @Composable
 fun BibleVersionChip(
@@ -155,22 +158,22 @@ fun TestamentToggle(
     onNewSelected: () -> Unit
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        // Stack vertically only on truly large displays (tablet-class width). On phones in
-        // landscape, keep side-by-side so the book/chapter list still has enough vertical room.
-        val stackVertically = maxWidth >= 700.dp
+        val oldLabel = stringResource(R.string.bible_old_testament)
+        val newLabel = stringResource(R.string.bible_new_testament)
+        val stackVertically = maxWidth >= TestamentVerticalStackBreakpoint
         if (stackVertically) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 TestamentPill(
-                    text = stringResource(R.string.bible_old_testament),
+                    text = oldLabel,
                     selected = oldSelected,
                     onClick = onOldSelected,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 TestamentPill(
-                    text = stringResource(R.string.bible_new_testament),
+                    text = newLabel,
                     selected = !oldSelected,
                     onClick = onNewSelected,
                     modifier = Modifier.fillMaxWidth(),
@@ -182,16 +185,16 @@ fun TestamentToggle(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 TestamentPill(
-                    text = stringResource(R.string.bible_old_testament),
+                    text = oldLabel,
                     selected = oldSelected,
                     onClick = onOldSelected,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).widthIn(min = 0.dp),
                 )
                 TestamentPill(
-                    text = stringResource(R.string.bible_new_testament),
+                    text = newLabel,
                     selected = !oldSelected,
                     onClick = onNewSelected,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).widthIn(min = 0.dp),
                 )
             }
         }
@@ -204,6 +207,8 @@ private fun TestamentPill(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    maxLines: Int = 5,
+    overflow: TextOverflow = TextOverflow.Clip,
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
@@ -224,13 +229,15 @@ private fun TestamentPill(
             text = text,
             style = MaterialTheme.typography.labelLarge.copy(
                 fontFamily = OnboardingInter,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 18.sp,
             ),
             fontSize = 13.sp,
             color = if (selected) Color.White else onSurface,
             textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = maxLines,
+            overflow = overflow,
+            softWrap = true,
         )
     }
 }

@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -220,18 +222,20 @@ private fun AuthOutlineButton(
         enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp),
+            .heightIn(min = 56.dp),
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, contentColor),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = Color.Transparent,
             contentColor = contentColor,
             disabledContentColor = contentColor.copy(alpha = 0.38f),
-        )
+        ),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
     ) {
         Row(
             horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.heightIn(min = 28.dp),
         ) {
             if (isLoading) {
                 CircularProgressIndicator(
@@ -252,9 +256,13 @@ private fun AuthOutlineButton(
                 text = text,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = OnboardingInter,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 22.sp,
                 ),
-                color = contentColor
+                color = contentColor,
+                maxLines = 2,
+                softWrap = true,
+                textAlign = TextAlign.Center,
             )
         }
     }

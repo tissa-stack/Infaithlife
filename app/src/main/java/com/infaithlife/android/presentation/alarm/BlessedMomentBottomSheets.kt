@@ -132,55 +132,62 @@ fun BlessedMomentOptionBottomSheet(
             BlessedMomentOptionSheetKind.MessageType -> {
                 val options = listOf("Infaith", "Bible Verse", "Prayer", "Worship")
                 var picked by remember(kind, messageType) { mutableStateOf(messageType) }
-                SheetHeader(
-                    title = stringResource(R.string.blessed_moments_sheet_message_title),
-                    primary = primary,
-                    onBackground = onBackground,
-                    onSave = {
-                        onMessageTypeSave(picked)
-                        onDismiss()
-                    }
-                )
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .navigationBarsPadding()
+                        .verticalScroll(rememberScrollState()),
                 ) {
-                    options.forEach { option ->
-                        val selected = option == picked
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .border(0.7.dp, if (selected) primary else borderColor, RoundedCornerShape(10.dp))
-                                .background(if (selected) primary.copy(alpha = 0.18f) else Color.Transparent)
-                                .clickable { picked = option }
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = selected,
-                                onClick = { picked = option },
-                                colors = RadioButtonDefaults.colors(
-                                    selectedColor = primary,
-                                    unselectedColor = primary
+                    SheetHeader(
+                        title = stringResource(R.string.blessed_moments_sheet_message_title),
+                        primary = primary,
+                        onBackground = onBackground,
+                        onSave = {
+                            onMessageTypeSave(picked)
+                            onDismiss()
+                        }
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        options.forEach { option ->
+                            val selected = option == picked
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .border(0.7.dp, if (selected) primary else borderColor, RoundedCornerShape(10.dp))
+                                    .background(if (selected) primary.copy(alpha = 0.18f) else Color.Transparent)
+                                    .clickable { picked = option }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = selected,
+                                    onClick = { picked = option },
+                                    colors = RadioButtonDefaults.colors(
+                                        selectedColor = primary,
+                                        unselectedColor = primary
+                                    )
                                 )
-                            )
-                            Text(
-                                text = option,
-                                color = if (selected) primary else onBackground,
-                                fontSize = 16.sp,
-                                fontFamily = OnboardingInter,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f).widthIn(min = 0.dp),
-                            )
+                                Text(
+                                    text = option,
+                                    color = if (selected) primary else onBackground,
+                                    fontSize = 16.sp,
+                                    fontFamily = OnboardingInter,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f).widthIn(min = 0.dp),
+                                )
+                            }
                         }
                     }
+                    Spacer(modifier = Modifier.height(28.dp))
                 }
-                Spacer(modifier = Modifier.height(28.dp))
             }
 
             BlessedMomentOptionSheetKind.RepeatInterval -> {
