@@ -17,11 +17,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -227,36 +231,44 @@ fun BlessedMomentOptionBottomSheet(
 
             BlessedMomentOptionSheetKind.AlarmName -> {
                 var text by remember(kind, alarmNameDraft) { mutableStateOf(alarmNameDraft) }
-                SheetHeader(
-                    title = stringResource(R.string.blessed_moments_sheet_alarm_name_title),
-                    primary = primary,
-                    onBackground = onBackground,
-                    onSave = {
-                        onAlarmNameSave(text.trim().ifEmpty { alarmNameDraft })
-                        onDismiss()
-                    }
-                )
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
-                    singleLine = true,
-                    shape = RoundedCornerShape(20.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = primary,
-                        unfocusedBorderColor = borderColor,
-                        focusedTextColor = onBackground,
-                        unfocusedTextColor = onBackground,
-                        cursorColor = primary
-                    ),
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                        fontFamily = OnboardingInter,
-                        fontSize = 16.sp
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    SheetHeader(
+                        title = stringResource(R.string.blessed_moments_sheet_alarm_name_title),
+                        primary = primary,
+                        onBackground = onBackground,
+                        onSave = {
+                            onAlarmNameSave(text.trim().ifEmpty { alarmNameDraft })
+                            onDismiss()
+                        }
                     )
-                )
-                Spacer(modifier = Modifier.height(28.dp))
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                        singleLine = true,
+                        shape = RoundedCornerShape(20.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = primary,
+                            unfocusedBorderColor = borderColor,
+                            focusedTextColor = onBackground,
+                            unfocusedTextColor = onBackground,
+                            cursorColor = primary
+                        ),
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                            fontFamily = OnboardingInter,
+                            fontSize = 16.sp
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(20.dp))
+                }
             }
 
             BlessedMomentOptionSheetKind.AlarmSound -> {

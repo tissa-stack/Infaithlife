@@ -8,15 +8,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -269,6 +274,9 @@ fun BibleSaveToCollectionSheetContent(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .navigationBarsPadding()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -361,7 +369,7 @@ fun BibleSaveToCollectionSheetContent(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 SavedVerseCard(verseText, verseReference, VerseCardStyle.EXPANDED_EDITOR)
-                Spacer(modifier = Modifier.height(100.dp))
+                Spacer(modifier = Modifier.height(24.dp))
                 OutlinedTextField(
                     value = nameInput,
                     onValueChange = { nameInput = it },
@@ -483,14 +491,16 @@ private fun SavedVerseCard(
     val onSurface = MaterialTheme.colorScheme.onSurface
     when (style) {
         VerseCardStyle.COMPACT_SAVED -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 50.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
-            ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val sideInset = if (maxWidth < 600.dp) 8.dp else 50.dp
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = sideInset)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                ) {
                 Column(
                     modifier = Modifier
                         .background(
@@ -552,14 +562,18 @@ private fun SavedVerseCard(
                     }
                 }
             }
+            }
         }
 
         VerseCardStyle.EXPANDED_EDITOR -> {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val textInset = if (maxWidth < 600.dp) 8.dp else 30.dp
+                val refInset = if (maxWidth < 600.dp) 8.dp else 20.dp
+                Column(modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 30.dp)
+                        .padding(horizontal = textInset)
                         .clip(RoundedCornerShape(12.dp))
                         .border(1.dp, primary.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
                         .padding(horizontal = 12.dp, vertical = 12.dp)
@@ -579,7 +593,7 @@ private fun SavedVerseCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = refInset),
                     horizontalArrangement = Arrangement.End
                 ) {
                     Text(
@@ -589,6 +603,7 @@ private fun SavedVerseCard(
                         fontSize = 14.sp
                     )
                 }
+            }
             }
         }
     }
