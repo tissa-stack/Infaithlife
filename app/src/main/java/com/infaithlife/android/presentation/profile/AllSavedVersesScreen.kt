@@ -1,5 +1,6 @@
 package com.infaithlife.android.presentation.profile
 
+import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,9 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -42,10 +45,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.infaithlife.android.R
@@ -110,41 +115,60 @@ fun AllSavedVersesScreen(
     val hasSelection = selectedIds.isNotEmpty()
     val showShimmer = loading || mutating
 
+    val configuration = LocalConfiguration.current
+    val tightVertical =
+        configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+            configuration.screenHeightDp < 500
+    val headerPadH = if (tightVertical) 16.dp else 24.dp
+    val headerPadV = if (tightVertical) 8.dp else 28.dp
+    val titleFontSize = if (tightVertical) 17.sp else 20.sp
+    val subtitleFontSize = if (tightVertical) 11.sp else 13.sp
+    val afterHeaderSpacer = if (tightVertical) 6.dp else 10.dp
+    val preListSpacer = if (tightVertical) 8.dp else 16.dp
+    val shimmerHeight = if (tightVertical) 132.dp else 220.dp
+    val filterChipScrollState = rememberScrollState()
+
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 28.dp)
+                    .padding(horizontal = headerPadH, vertical = headerPadV)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_arrow_back),
                         contentDescription = stringResource(R.string.profile_edit_back_content_description),
                         modifier = Modifier
-                            .padding(top = 8.dp)
+                            .padding(top = if (tightVertical) 0.dp else 2.dp)
                             .size(16.dp)
                             .clickable(onClick = onBack),
                         tint = onBackground
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.profile_saved_verses_title),
                             style = MaterialTheme.typography.titleLarge.copy(fontFamily = OnboardingInter),
                             color = onBackground,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 20.sp
+                            fontSize = titleFontSize,
+                            maxLines = 1,
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
+                        if (!tightVertical) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                        } else {
+                            Spacer(modifier = Modifier.height(1.dp))
+                        }
                         Text(
                             text = stringResource(R.string.profile_saved_verses_all_subtitle),
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
                             color = subtitleColor,
-                            fontSize = 13.sp
+                            fontSize = subtitleFontSize,
+                            maxLines = if (tightVertical) 1 else 2,
                         )
                     }
                     Button(
@@ -160,7 +184,10 @@ fun AllSavedVersesScreen(
                             containerColor = primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        contentPadding = PaddingValues(
+                            horizontal = if (tightVertical) 10.dp else 12.dp,
+                            vertical = if (tightVertical) 6.dp else 8.dp,
+                        )
                     ) {
                         Text(
                             text = if (hasSelection) {
@@ -170,13 +197,13 @@ fun AllSavedVersesScreen(
                             },
                             style = MaterialTheme.typography.labelMedium.copy(fontFamily = OnboardingInter),
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
+                            fontSize = if (tightVertical) 11.sp else 12.sp,
                             maxLines = 2
                         )
                     }
                 }
                 if (hasSelection) {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(afterHeaderSpacer))
                     Text(
                         text = stringResource(
                             R.string.profile_saved_verses_selected_count,
@@ -184,7 +211,7 @@ fun AllSavedVersesScreen(
                         ),
                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
                         color = onBackground,
-                        fontSize = 13.sp
+                        fontSize = if (tightVertical) 12.sp else 13.sp
                     )
                 }
             }
@@ -192,7 +219,7 @@ fun AllSavedVersesScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = headerPadH),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -238,7 +265,10 @@ fun AllSavedVersesScreen(
                         containerColor = Color.Transparent,
                         contentColor = primary
                     ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                    contentPadding = PaddingValues(
+                        horizontal = if (tightVertical) 10.dp else 14.dp,
+                        vertical = if (tightVertical) 8.dp else 12.dp,
+                    )
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_filter),
@@ -257,12 +287,12 @@ fun AllSavedVersesScreen(
             }
 
             if (appliedFilters.hasAnySelection) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(if (tightVertical) 6.dp else 10.dp))
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .horizontalScroll(filterChipScrollState)
+                        .padding(horizontal = headerPadH),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (appliedFilters.languageCode != null) {
                         SavedVerseFilterChip(
@@ -294,13 +324,13 @@ fun AllSavedVersesScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(preListSpacer))
 
             if (!showShimmer && !error.isNullOrBlank()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
+                        .padding(horizontal = headerPadH),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -314,13 +344,14 @@ fun AllSavedVersesScreen(
 
             LazyColumn(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(bottom = 24.dp)
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = headerPadH),
+                verticalArrangement = Arrangement.spacedBy(if (tightVertical) 10.dp else 14.dp),
+                contentPadding = PaddingValues(bottom = if (tightVertical) 12.dp else 24.dp)
             ) {
                 if (showShimmer) {
-                    items(4) { SavedVerseListItemShimmer() }
+                    items(4) { SavedVerseListItemShimmer(height = shimmerHeight) }
                 } else if (verses.isEmpty()) {
                     item {
                         Text(
@@ -400,11 +431,11 @@ fun AllSavedVersesScreen(
 }
 
 @Composable
-private fun SavedVerseListItemShimmer() {
+private fun SavedVerseListItemShimmer(height: Dp) {
     ShimmerBox(
         modifier = Modifier
             .fillMaxWidth()
-            .height(220.dp),
+            .height(height),
         shape = RoundedCornerShape(16.dp),
     )
 }

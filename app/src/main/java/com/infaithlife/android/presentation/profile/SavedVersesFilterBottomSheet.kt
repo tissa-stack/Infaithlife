@@ -1,5 +1,6 @@
 package com.infaithlife.android.presentation.profile
 
+import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -8,7 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -32,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,7 +63,9 @@ fun SavedVersesFilterBottomSheet(
     onApply: (SavedVersesFilters) -> Unit
 ) {
     if (!visible) return
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = !isLandscape)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -94,11 +101,14 @@ private fun SavedVersesFilterSheetContent(
     val bibleOptions = remember { listOf("KJV", "NIV", "ESV") }
     val chapterOptions = remember { (1..10).map { it.toString() } }
 
+    val scrollState = rememberScrollState()
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(scrollState)
+            .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .padding(bottom = 20.dp)
+            .padding(bottom = 24.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

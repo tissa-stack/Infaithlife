@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -127,14 +128,16 @@ fun EditProfileScreen(
     val coroutineScope = rememberCoroutineScope()
 
     var avatarUrl by rememberSaveable { mutableStateOf<String?>(if (isGuest) null else googleProfile.photoUrl) }
-    var avatarPreviewUri by remember { mutableStateOf<Uri?>(null) }
+    /** Persisted so camera capture survives activity recreation (e.g. returning from camera in landscape). */
+    var avatarPreviewUriStr by rememberSaveable { mutableStateOf<String?>(null) }
     var isPhotoDirty by rememberSaveable { mutableStateOf(false) }
     var isFormDirty by rememberSaveable { mutableStateOf(false) }
 
     var showPhotoSourceDialog by rememberSaveable { mutableStateOf(false) }
 
     val context = LocalContext.current
-    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    /** Must be saveable: TakePicture callback runs after process/config changes; ephemeral state would be null. */
+    var pendingCameraUriStr by rememberSaveable { mutableStateOf<String?>(null) }
     var profileLoadSettled by rememberSaveable { mutableStateOf(false) }
 
     val readImagesPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -148,13 +151,13 @@ fun EditProfileScreen(
     val takePictureLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.TakePicture(),
     ) { success ->
-        val uri = pendingCameraUri ?: return@rememberLauncherForActivityResult
-        pendingCameraUri = null
+        val uriString = pendingCameraUriStr ?: return@rememberLauncherForActivityResult
+        pendingCameraUriStr = null
         if (!success) return@rememberLauncherForActivityResult
 
         coroutineScope.launch {
-            avatarPreviewUri = uri
-            avatarUrl = uri.toString()
+            avatarPreviewUriStr = uriString
+            avatarUrl = uriString
             isPhotoDirty = true
             isFormDirty = true
             showPhotoSourceDialog = false
@@ -165,9 +168,10 @@ fun EditProfileScreen(
         ActivityResultContracts.GetContent(),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
+        val uriString = uri.toString()
         coroutineScope.launch {
-            avatarPreviewUri = uri
-            avatarUrl = uri.toString()
+            avatarPreviewUriStr = uriString
+            avatarUrl = uriString
             isPhotoDirty = true
             isFormDirty = true
             showPhotoSourceDialog = false
@@ -196,7 +200,7 @@ fun EditProfileScreen(
             }
             return
         }
-        pendingCameraUri = uri
+        pendingCameraUriStr = uri.toString()
         takePictureLauncher.launch(uri)
     }
 
@@ -299,7 +303,7 @@ fun EditProfileScreen(
         if (!isPhotoDirty) {
             val pAvatar = profile.avatarUrl
             if (!pAvatar.isNullOrBlank()) avatarUrl = pAvatar
-            avatarPreviewUri = null
+            avatarPreviewUriStr = null
         }
     }
 
@@ -373,7 +377,7 @@ fun EditProfileScreen(
         )
         editVm.updateMyProfileWithOptionalAvatar(
             request = request,
-            avatarContentUri = avatarPreviewUri?.toString(),
+            avatarContentUri = avatarPreviewUriStr,
         )
     }
 
@@ -414,7 +418,7 @@ fun EditProfileScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         ProfileAvatarImage(
-                            photoUrl = if (isGuest) null else (avatarPreviewUri?.toString() ?: avatarUrl),
+                            photoUrl = if (isGuest) null else (avatarPreviewUriStr?.takeIf { it.isNotBlank() } ?: avatarUrl),
                             contentDescription = stringResource(R.string.profile_avatar_content_description),
                             size = 92.dp,
                         )
@@ -467,29 +471,59 @@ fun EditProfileScreen(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ProfileEditField(
-                        value = firstName,
-                        onValueChange = {
-                            firstName = it
-                            isFormDirty = true
-                        },
-                        label = stringResource(R.string.profile_edit_first_name),
-                        borderColor = borderColor,
-                        labelColor = labelColor,
-                        modifier = Modifier.weight(1f)
-                    )
-                    ProfileEditField(
-                        value = lastName,
-                        onValueChange = {
-                            lastName = it
-                            isFormDirty = true
-                        },
-                        label = stringResource(R.string.profile_edit_last_name),
-                        borderColor = borderColor,
-                        labelColor = labelColor,
-                        modifier = Modifier.weight(1f)
-                    )
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val stackNames = maxWidth < 400.dp
+                    if (stackNames) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ProfileEditField(
+                                value = firstName,
+                                onValueChange = {
+                                    firstName = it
+                                    isFormDirty = true
+                                },
+                                label = stringResource(R.string.profile_edit_first_name),
+                                borderColor = borderColor,
+                                labelColor = labelColor,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            ProfileEditField(
+                                value = lastName,
+                                onValueChange = {
+                                    lastName = it
+                                    isFormDirty = true
+                                },
+                                label = stringResource(R.string.profile_edit_last_name),
+                                borderColor = borderColor,
+                                labelColor = labelColor,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ProfileEditField(
+                                value = firstName,
+                                onValueChange = {
+                                    firstName = it
+                                    isFormDirty = true
+                                },
+                                label = stringResource(R.string.profile_edit_first_name),
+                                borderColor = borderColor,
+                                labelColor = labelColor,
+                                modifier = Modifier.weight(1f),
+                            )
+                            ProfileEditField(
+                                value = lastName,
+                                onValueChange = {
+                                    lastName = it
+                                    isFormDirty = true
+                                },
+                                label = stringResource(R.string.profile_edit_last_name),
+                                borderColor = borderColor,
+                                labelColor = labelColor,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -497,14 +531,16 @@ fun EditProfileScreen(
                 ProfileEditField(
                     value = email,
                     onValueChange = {
-                        email = it
+                        val cleaned = it.replace('\n', ' ').replace('\r', ' ')
+                        email = cleaned
                         isFormDirty = true
                     },
                     label = stringResource(R.string.profile_edit_email),
                     borderColor = borderColor,
                     labelColor = labelColor,
                     keyboardType = KeyboardType.Email,
-                    showVerification = emailVerified
+                    showVerification = emailVerified,
+                    maxLines = 4,
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -708,7 +744,9 @@ private fun ProfileEditField(
     keyboardType: KeyboardType = KeyboardType.Text,
     showVerification: Boolean = false,
     enabled: Boolean = true,
+    maxLines: Int = 1,
 ) {
+    val multiLine = maxLines > 1
     Column(modifier = modifier) {
         Text(
             text = label,
@@ -721,7 +759,9 @@ private fun ProfileEditField(
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            singleLine = true,
+            singleLine = !multiLine,
+            minLines = 1,
+            maxLines = maxLines,
             enabled = enabled,
             readOnly = !enabled,
             textStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -770,7 +810,9 @@ private fun ProfileDropdownField(
                 value = optionLabel(value),
                 onValueChange = {},
                 readOnly = true,
-                singleLine = true,
+                singleLine = false,
+                minLines = 1,
+                maxLines = 4,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                     fontFamily = OnboardingInter,
                     fontSize = 16.sp
