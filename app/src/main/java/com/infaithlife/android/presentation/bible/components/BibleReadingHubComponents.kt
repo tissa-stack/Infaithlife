@@ -154,45 +154,24 @@ fun TestamentToggle(
     onOldSelected: () -> Unit,
     onNewSelected: () -> Unit
 ) {
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val narrow = maxWidth < 360.dp
-        if (narrow) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                TestamentPill(
-                    text = stringResource(R.string.bible_old_testament),
-                    selected = oldSelected,
-                    onClick = onOldSelected,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                TestamentPill(
-                    text = stringResource(R.string.bible_new_testament),
-                    selected = !oldSelected,
-                    onClick = onNewSelected,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                TestamentPill(
-                    text = stringResource(R.string.bible_old_testament),
-                    selected = oldSelected,
-                    onClick = onOldSelected,
-                    modifier = Modifier.weight(1f).widthIn(min = 0.dp),
-                )
-                TestamentPill(
-                    text = stringResource(R.string.bible_new_testament),
-                    selected = !oldSelected,
-                    onClick = onNewSelected,
-                    modifier = Modifier.weight(1f).widthIn(min = 0.dp),
-                )
-            }
-        }
+    // Always render as a side-by-side Row. weight(1f) guarantees a strict 50/50 split
+    // regardless of display size or font scale, so the buttons never stack vertically.
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        TestamentPill(
+            text = stringResource(R.string.bible_old_testament),
+            selected = oldSelected,
+            onClick = onOldSelected,
+            modifier = Modifier.weight(1f),
+        )
+        TestamentPill(
+            text = stringResource(R.string.bible_new_testament),
+            selected = !oldSelected,
+            onClick = onNewSelected,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -227,7 +206,7 @@ private fun TestamentPill(
             fontSize = 13.sp,
             color = if (selected) Color.White else onSurface,
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }

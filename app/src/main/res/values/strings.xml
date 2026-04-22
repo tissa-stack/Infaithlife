@@ -16,7 +16,7 @@
     <!-- Web application client ID for Credential Manager (ID token audience). Android OAuth client in Google Cloud must use package com.infaithlife.android + your debug/release SHA-1. -->
     <string name="default_web_client_id" translatable="false">1079890407413-pngopl6dg2od7gminvdnbpkeit3pmna8.apps.googleusercontent.com</string>
     <string name="sign_in_cancelled">Sign in was cancelled.</string>
-    <string name="sign_in_no_google_account">No Google account on this device. Add a Google account in Settings, or use a phone/emulator with Google Play services.</string>
+    <string name="sign_in_no_google_account">Couldn\'t complete Google Sign-In. Make sure you have a Google account added in your device Settings and that Google Play Services is up to date, then try again.</string>
     <string name="sign_in_oauth_misconfigured">Google Sign-In setup issue (often code 28444): add a separate OAuth client of type Web application and put that client ID here—not the Android JSON client_id. Your Android OAuth client must list package com.infaithlife.android and the SHA-1 from Gradle signingReport for the build you install.</string>
     <string name="sign_in_api_error">Could not sign in (error %d). Please try again.</string>
     <string name="sign_in_failed_generic">Could not sign in: %1$s</string>

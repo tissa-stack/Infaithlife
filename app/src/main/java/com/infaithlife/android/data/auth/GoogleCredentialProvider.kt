@@ -5,7 +5,9 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.GetCredentialResponse
+import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.infaithlife.android.di.AuthConfigModule
 import com.infaithlife.android.domain.model.GoogleProfileSnapshot
@@ -20,10 +22,33 @@ class GoogleCredentialProvider @Inject constructor(
     @param:Named(AuthConfigModule.GOOGLE_WEB_CLIENT_ID) private val serverClientId: String,
 ) {
 
-    suspend fun obtainGoogleSignIn(activity: ComponentActivity): Result<GoogleSignInData> = runCatching {
+    suspend fun obtainGoogleSignIn(activity: ComponentActivity): Result<GoogleSignInData> {
         require(serverClientId.isNotBlank()) {
             "Configure default_web_client_id (Web OAuth client ID from Google Cloud, same project as your Android client)."
         }
+
+        // Step 1 — One Tap bottom-sheet: fast, frictionless, shows accounts already on device.
+        val oneTapResult = attemptOneTap(activity)
+        if (oneTapResult.isSuccess) return oneTapResult
+
+        // If the user explicitly cancelled, respect that decision and surface the error.
+        if (oneTapResult.exceptionOrNull() is GetCredentialCancellationException) {
+            return oneTapResult
+        }
+
+        // Step 2 — Full Google Sign-In button flow: guaranteed to work on every device/OEM.
+        // This handles the common Credential Manager quirk where NoCredentialException is thrown
+        // even when a Google account exists (seen on certain OEMs and Play Services versions).
+        return attemptSignInWithGoogle(activity)
+    }
+
+    /**
+     * Modern One Tap approach. May throw [androidx.credentials.exceptions.NoCredentialException]
+     * on some devices even when accounts are present — caller handles the fallback.
+     */
+    private suspend fun attemptOneTap(
+        activity: ComponentActivity,
+    ): Result<GoogleSignInData> = runCatching {
         withContext(Dispatchers.Main.immediate) {
             val credentialManager = CredentialManager.create(activity)
             val googleIdOption = GetGoogleIdOption.Builder()
@@ -34,8 +59,24 @@ class GoogleCredentialProvider @Inject constructor(
             val request = GetCredentialRequest.Builder()
                 .addCredentialOption(googleIdOption)
                 .build()
-            val response = credentialManager.getCredential(activity, request)
-            extractSignInData(response)
+            extractSignInData(credentialManager.getCredential(activity, request))
+        }
+    }
+
+    /**
+     * Standard Google Sign-In button flow — opens the full Google account picker.
+     * Works reliably across all Android devices and Play Services versions.
+     */
+    private suspend fun attemptSignInWithGoogle(
+        activity: ComponentActivity,
+    ): Result<GoogleSignInData> = runCatching {
+        withContext(Dispatchers.Main.immediate) {
+            val credentialManager = CredentialManager.create(activity)
+            val signInOption = GetSignInWithGoogleOption.Builder(serverClientId).build()
+            val request = GetCredentialRequest.Builder()
+                .addCredentialOption(signInOption)
+                .build()
+            extractSignInData(credentialManager.getCredential(activity, request))
         }
     }
 
