@@ -45,6 +45,21 @@ fun NavHostController.navigateToSignInRoot() {
     }
 }
 
+/**
+ * Navigate to the main shell, unconditionally draining the entire back stack first.
+ * Using while(popBackStack()) mirrors the pattern already used by [navigateToOnboardingRoot]
+ * and [navigateToSignInRoot], and is more reliable than popUpTo(startDestinationId) whose
+ * ID lookup can silently return the wrong value when called from inside a lazy lambda.
+ */
+fun NavHostController.navigateToMain() {
+    while (popBackStack()) {
+        // drain back stack
+    }
+    navigate(Routes.APP_BOTTOM_NAV) {
+        launchSingleTop = true
+    }
+}
+
 @Composable
 fun InFaithNavHost(
     navController: NavHostController,
@@ -70,15 +85,14 @@ fun InFaithNavHost(
             )
         }
         composable(Routes.ONBOARDING_2) {
-            val navigateToMainFromOnboarding = {
-                navController.navigate(Routes.APP_BOTTOM_NAV) {
-                    popUpTo(Routes.ONBOARDING) { inclusive = true }
-                    launchSingleTop = true
-                }
-            }
             SignInRoute(
-                onNavigateToInterests = { navController.navigate(Routes.SELECT_INTERESTS) },
-                onNavigateToMain = navigateToMainFromOnboarding,
+                onNavigateToInterests = {
+                    navController.navigate(Routes.SELECT_INTERESTS) {
+                        // Remove ONBOARDING_2 so back from interests never returns to sign-in.
+                        popUpTo(Routes.ONBOARDING_2) { inclusive = true }
+                    }
+                },
+                onNavigateToMain = { navController.navigateToMain() },
             )
         }
         composable(Routes.SELECT_INTERESTS) {
@@ -87,10 +101,7 @@ fun InFaithNavHost(
                 viewModel = interestsVm,
                 onContinue = {
                     interestsVm.completeInterestsThen {
-                        navController.navigate(Routes.APP_BOTTOM_NAV) {
-                            popUpTo(Routes.ONBOARDING) { inclusive = true }
-                            launchSingleTop = true
-                        }
+                        navController.navigateToMain()
                     }
                 }
             )
@@ -132,9 +143,7 @@ fun InFaithNavHost(
                 showGuestOption = false,
                 onNavigateToInterests = {},
                 onNavigateToMain = {},
-                onCompletedFromMain = {
-                    navController.popBackStack(Routes.APP_BOTTOM_NAV, inclusive = false, saveState = false)
-                },
+                onCompletedFromMain = { navController.navigateToMain() },
             )
         }
     }

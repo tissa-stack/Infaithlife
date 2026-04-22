@@ -1,6 +1,7 @@
 package com.infaithlife.android.di
 
 import com.infaithlife.android.data.repository.AlarmRepositoryImpl
+import com.infaithlife.android.data.repository.FcmRepositoryImpl
 import com.infaithlife.android.data.repository.BibleRepositoryImpl
 import com.infaithlife.android.data.repository.AuthRepositoryImpl
 import com.infaithlife.android.data.repository.CalendarRepositoryImpl
@@ -18,6 +19,7 @@ import com.infaithlife.android.data.repository.UserPreferencesRepositoryImpl
 import com.infaithlife.android.data.repository.UserActivityRepositoryImpl
 import com.infaithlife.android.data.repository.UploadRepositoryImpl
 import com.infaithlife.android.domain.repository.AlarmRepository
+import com.infaithlife.android.domain.repository.FcmRepository
 import com.infaithlife.android.domain.repository.BibleRepository
 import com.infaithlife.android.domain.repository.AuthRepository
 import com.infaithlife.android.domain.repository.CalendarRepository
@@ -111,5 +113,9 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindNotificationsRepository(impl: NotificationsRepositoryImpl): NotificationsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFcmRepository(impl: FcmRepositoryImpl): FcmRepository
 }
 

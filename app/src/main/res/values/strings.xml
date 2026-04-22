@@ -227,6 +227,8 @@
     <string name="calendar_event_feb_25_description">Music teams prepare songs for Sunday while the church prays for the week ahead. Visitors are welcome to listen or join in singing.</string>
 
     <string name="home_good_morning">GOOD MORNING</string>
+    <string name="home_good_afternoon">GOOD AFTERNOON</string>
+    <string name="home_good_evening">GOOD EVENING</string>
     <string name="home_notifications_content_description">Notifications</string>
     <string name="home_daily_promise_title">Daily Promise</string>
     <string name="home_daily_promise_reference">Hebrews 11:1 KJV</string>

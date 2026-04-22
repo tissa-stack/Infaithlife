@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "1079890407413",
+    "project_id": "infaith-e6bc9",
+    "storage_bucket": "infaith-e6bc9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1079890407413:android:08e95182b3648ade4a7abc",
+        "android_client_info": {
+          "package_name": "com.infaithlife.android"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1079890407413-pngopl6dg2od7gminvdnbpkeit3pmna8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCaL4X0o2eX_x96cH6bRe2lhHbNbIgG2C4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1079890407413-pngopl6dg2od7gminvdnbpkeit3pmna8.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1079890407413-nmflnecho59ksrfjfm7jjo3av0d8qlv4.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.infaithlife.InfaithlifeApp"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

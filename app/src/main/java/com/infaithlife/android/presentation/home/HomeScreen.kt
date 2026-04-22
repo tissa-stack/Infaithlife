@@ -3,6 +3,7 @@ package com.infaithlife.android.presentation.home
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -52,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.SubcomposeAsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import com.infaithlife.android.R
 import com.infaithlife.android.domain.model.DailyVerse
 import com.infaithlife.android.presentation.common.NetworkErrorState
@@ -59,6 +63,7 @@ import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
 import com.infaithlife.android.presentation.profile.ShimmerBox
 import com.infaithlife.android.ui.theme.InFaithTheme
+import java.util.Calendar
 
 private val CardCorner = 16.dp
 private val CardInnerPadding = 16.dp
@@ -157,6 +162,15 @@ private fun HomeTopBar(
     unreadNotificationCount: Int,
     modifier: Modifier = Modifier
 ) {
+    val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+    val (greetingRes, iconRes) = remember(hour) {
+        when {
+            hour < 12 -> Pair(R.string.home_good_morning, R.drawable.ic_sunrise)
+            hour < 17 -> Pair(R.string.home_good_afternoon, R.drawable.ic_sunshine_fill)
+            else -> Pair(R.string.home_good_evening, R.drawable.ic_moon)
+        }
+    }
+
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -166,14 +180,14 @@ private fun HomeTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Image(
-                painter = painterResource(R.drawable.ic_sunrise),
+            Icon(
+                painter = painterResource(iconRes),
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
-                contentScale = ContentScale.Fit
+                tint = MaterialTheme.colorScheme.primary
             )
             Text(
-                text = stringResource(R.string.home_good_morning),
+                text = stringResource(greetingRes),
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = OnboardingInter,
                     fontWeight = FontWeight.SemiBold,
@@ -248,7 +262,10 @@ private fun DailyPromiseCard(
         elevation = CardDefaults.cardElevation(defaultElevation = cardElevation)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            val fallbackImage = painterResource(R.drawable.img_default_daily_promise)
+            val placeholderBg = if (isDark)
+                primary.copy(alpha = 0.12f)
+            else
+                primary.copy(alpha = 0.08f)
             val imageModifier = Modifier
                 .fillMaxWidth()
                 .height(180.dp)
@@ -258,7 +275,12 @@ private fun DailyPromiseCard(
 
             if (imageUrl != null) {
                 SubcomposeAsyncImage(
-                    model = imageUrl,
+                    model = ImageRequest.Builder(context)
+                        .data(imageUrl)
+                        .memoryCachePolicy(CachePolicy.ENABLED)
+                        .diskCachePolicy(CachePolicy.ENABLED)
+                        .crossfade(300)
+                        .build(),
                     contentDescription = null,
                     modifier = imageModifier,
                     contentScale = ContentScale.Crop,
@@ -269,20 +291,18 @@ private fun DailyPromiseCard(
                         )
                     },
                     error = {
-                        Image(
-                            painter = fallbackImage,
-                            contentDescription = null,
+                        DailyPromisePlaceholder(
                             modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop,
+                            background = placeholderBg,
+                            iconTint = primary,
                         )
                     },
                 )
             } else {
-                Image(
-                    painter = fallbackImage,
-                    contentDescription = null,
+                DailyPromisePlaceholder(
                     modifier = imageModifier,
-                    contentScale = ContentScale.Crop
+                    background = placeholderBg,
+                    iconTint = primary,
                 )
             }
             Column(
@@ -435,6 +455,26 @@ private fun DailyPromiseCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DailyPromisePlaceholder(
+    modifier: Modifier = Modifier,
+    background: Color = Color.Transparent,
+    iconTint: Color = Color.Unspecified,
+) {
+    Box(
+        modifier = modifier
+            .background(color = background, shape = RoundedCornerShape(8.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_bible),
+            contentDescription = null,
+            modifier = Modifier.size(48.dp),
+            tint = iconTint,
+        )
     }
 }
 

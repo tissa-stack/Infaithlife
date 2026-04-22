@@ -26,6 +26,8 @@ import com.infaithlife.android.data.remote.dto.NotificationDto
 import com.infaithlife.android.data.remote.dto.NotificationPatchResponseDto
 import com.infaithlife.android.data.remote.dto.NotificationsListResponseDto
 import com.infaithlife.android.data.remote.dto.UnreadNotificationCountDto
+import com.infaithlife.android.data.remote.dto.RegisterDeviceRequest
+import com.infaithlife.android.data.remote.dto.RegisterDeviceResponse
 import com.infaithlife.android.data.remote.dto.SupportTicketCreateRequestDto
 import com.infaithlife.android.data.remote.dto.SupportTicketResponseDto
 import okhttp3.ResponseBody
@@ -133,6 +135,9 @@ interface InFaithApiService {
     suspend fun getNotification(
         @Path("notification_id") notificationId: String,
     ): NotificationDto
+
+    @POST("api/v1/users/me/devices")
+    suspend fun registerDevice(@Body body: RegisterDeviceRequest): RegisterDeviceResponse
 
     /** Optional connectivity probe. */
     @GET("/")
