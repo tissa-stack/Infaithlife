@@ -154,24 +154,47 @@ fun TestamentToggle(
     onOldSelected: () -> Unit,
     onNewSelected: () -> Unit
 ) {
-    // Always render as a side-by-side Row. weight(1f) guarantees a strict 50/50 split
-    // regardless of display size or font scale, so the buttons never stack vertically.
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        TestamentPill(
-            text = stringResource(R.string.bible_old_testament),
-            selected = oldSelected,
-            onClick = onOldSelected,
-            modifier = Modifier.weight(1f),
-        )
-        TestamentPill(
-            text = stringResource(R.string.bible_new_testament),
-            selected = !oldSelected,
-            onClick = onNewSelected,
-            modifier = Modifier.weight(1f),
-        )
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        // Stack vertically only on truly large displays (tablet-class width). On phones in
+        // landscape, keep side-by-side so the book/chapter list still has enough vertical room.
+        val stackVertically = maxWidth >= 700.dp
+        if (stackVertically) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TestamentPill(
+                    text = stringResource(R.string.bible_old_testament),
+                    selected = oldSelected,
+                    onClick = onOldSelected,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TestamentPill(
+                    text = stringResource(R.string.bible_new_testament),
+                    selected = !oldSelected,
+                    onClick = onNewSelected,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TestamentPill(
+                    text = stringResource(R.string.bible_old_testament),
+                    selected = oldSelected,
+                    onClick = onOldSelected,
+                    modifier = Modifier.weight(1f),
+                )
+                TestamentPill(
+                    text = stringResource(R.string.bible_new_testament),
+                    selected = !oldSelected,
+                    onClick = onNewSelected,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
     }
 }
 

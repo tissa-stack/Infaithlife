@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,7 +24,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -111,10 +114,17 @@ private fun CalendarContent(
     val cardShape = RoundedCornerShape(18.dp)
     val dashAlpha = if (isDark) 0.7f else 0.45f
 
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    val compactHeight = maxHeight < 560.dp
+    val scroll = rememberScrollState()
+    val horizontalPad = if (maxWidth < 360.dp) 16.dp else 20.dp
+    val topGap = if (compactHeight) 14.dp else 24.dp
+
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .verticalScroll(scroll)
+            .padding(horizontal = horizontalPad, vertical = 16.dp)
     ) {
         Text(
             text = stringResource(R.string.calendar_title),
@@ -132,7 +142,7 @@ private fun CalendarContent(
             color = onBackground.copy(alpha = if (isDark) 0.75f else 0.55f),
             fontSize = 13.sp,
         )
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(topGap))
 
         Surface(
             shape = cardShape,
@@ -200,7 +210,7 @@ private fun CalendarContent(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(if (compactHeight) 14.dp else 20.dp))
 
                 // Weekday header row
                 Row(
@@ -220,7 +230,7 @@ private fun CalendarContent(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(if (compactHeight) 16.dp else 24.dp))
 
                 // Day grid — shimmer while loading, real grid otherwise
                 if (uiState.isLoadingMonth) {
@@ -243,6 +253,7 @@ private fun CalendarContent(
                 }
             }
         }
+    }
     }
 }
 

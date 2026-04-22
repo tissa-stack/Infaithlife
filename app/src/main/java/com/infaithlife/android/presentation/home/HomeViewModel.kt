@@ -6,12 +6,16 @@ import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.domain.model.DailyVerse
 import com.infaithlife.android.domain.repository.DailyVerseRepository
 import com.infaithlife.android.domain.repository.EngagementRepository
+import com.infaithlife.android.domain.repository.SessionRepository
 import com.infaithlife.android.util.userMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -21,12 +25,15 @@ data class HomeUiState(
     val isLoading: Boolean = true,
     val verse: DailyVerse? = null,
     val loadError: String? = null,
+    val isGuest: Boolean = true,
+    val greetingName: String = "",
 )
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val dailyVerseRepository: DailyVerseRepository,
     private val engagementRepository: EngagementRepository,
+    sessionRepository: SessionRepository,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -34,6 +41,33 @@ class HomeViewModel @Inject constructor(
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     init {
+        combine(
+            sessionRepository.observeIsGuest(),
+            sessionRepository.observeUserProfile(),
+        ) { isGuest, profile ->
+            val name = if (isGuest) {
+                ""
+            } else {
+                profile.headerDisplayName()
+                    .substringBefore(" ")
+                    .trim()
+                    .uppercase(Locale.getDefault())
+            }
+            isGuest to name
+        }.onEach { (isGuest, name) ->
+            _uiState.update { current ->
+                current.copy(
+                    isGuest = isGuest,
+                    // Keep the last known non-blank signed-in name to avoid flicker when profile
+                    // stream emits an empty snapshot transiently.
+                    greetingName = when {
+                        isGuest -> ""
+                        name.isNotBlank() -> name
+                        else -> current.greetingName
+                    },
+                )
+            }
+        }.launchIn(viewModelScope)
         refresh()
     }
 
@@ -45,13 +79,17 @@ class HomeViewModel @Inject constructor(
             dailyVerseRepository.getTodayVerse(langParam).fold(
                 onSuccess = { verse ->
                     // null = API explicitly has no verse today (e.g. 404); use placeholder UI, not an error.
-                    _uiState.update {
-                        HomeUiState(isLoading = false, verse = verse, loadError = null)
+                    _uiState.update { current ->
+                        current.copy(
+                            isLoading = false,
+                            verse = verse,
+                            loadError = null,
+                        )
                     }
                 },
                 onFailure = { e ->
-                    _uiState.update {
-                        HomeUiState(
+                    _uiState.update { current ->
+                        current.copy(
                             isLoading = false,
                             verse = null,
                             loadError = e.userMessage(appContext),

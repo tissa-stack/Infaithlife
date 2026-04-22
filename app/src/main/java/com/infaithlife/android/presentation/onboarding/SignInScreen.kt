@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -118,74 +121,85 @@ fun SignInScreen(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp)
         ) {
-            Spacer(modifier = Modifier.height(40.dp))
+            val compactHeight = maxHeight < 560.dp
+            val scroll = rememberScrollState()
+            val topGap = if (compactHeight) 16.dp else 40.dp
+            val logoHeight = if (compactHeight) 124.dp else 175.dp
+            val betweenLogoAndButtons = if (compactHeight) 12.dp else 40.dp
+            val buttonGap = if (compactHeight) 16.dp else 25.dp
+            val footerTopGap = if (compactHeight) 16.dp else 30.dp
 
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scroll)
+                    .padding(horizontal = 24.dp)
             ) {
+                Spacer(modifier = Modifier.height(topGap))
 
-                Image(
-                    painter = painterResource(logoRes),
-                    contentDescription = stringResource(R.string.onboarding_logo_content_description),
-                    modifier = Modifier
-                        .width(165.dp)
-                        .height(175.dp),
-                    contentScale = ContentScale.Fit
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Image(
+                        painter = painterResource(logoRes),
+                        contentDescription = stringResource(R.string.onboarding_logo_content_description),
+                        modifier = Modifier
+                            .width(165.dp)
+                            .height(logoHeight),
+                        contentScale = ContentScale.Fit
+                    )
+                }
 
-                Spacer(modifier = Modifier.height(36.dp))
-            }
-
-            Spacer(modifier = Modifier.height(40.dp))
-
-            AuthOutlineButton(
-                onClick = onSignInWithGoogle,
-                enabled = !isGoogleLoading && !isGuestLoading,
-                isLoading = isGoogleLoading,
-                text = stringResource(R.string.onboarding2_sign_in_google),
-                iconRes = R.drawable.ic_google,
-                iconContentDescription = stringResource(R.string.onboarding2_google_icon_content_description),
-                contentColor = primary
-            )
-
-            if (showGuestOption) {
-                Spacer(modifier = Modifier.height(25.dp))
+                Spacer(modifier = Modifier.height(betweenLogoAndButtons))
 
                 AuthOutlineButton(
-                    onClick = onContinueAsGuest,
+                    onClick = onSignInWithGoogle,
                     enabled = !isGoogleLoading && !isGuestLoading,
-                    isLoading = isGuestLoading,
-                    text = stringResource(R.string.onboarding2_continue_guest),
-                    iconRes = R.drawable.ic_guest,
-                    iconContentDescription = stringResource(R.string.onboarding2_guest_icon_content_description),
+                    isLoading = isGoogleLoading,
+                    text = stringResource(R.string.onboarding2_sign_in_google),
+                    iconRes = R.drawable.ic_google,
+                    iconContentDescription = stringResource(R.string.onboarding2_google_icon_content_description),
                     contentColor = primary
                 )
+
+                if (showGuestOption) {
+                    Spacer(modifier = Modifier.height(buttonGap))
+                    AuthOutlineButton(
+                        onClick = onContinueAsGuest,
+                        enabled = !isGoogleLoading && !isGuestLoading,
+                        isLoading = isGuestLoading,
+                        text = stringResource(R.string.onboarding2_continue_guest),
+                        iconRes = R.drawable.ic_guest,
+                        iconContentDescription = stringResource(R.string.onboarding2_guest_icon_content_description),
+                        contentColor = primary
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(footerTopGap))
+                if (!compactHeight) Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = stringResource(R.string.onboarding2_legal),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = OnboardingInter,
+                        fontWeight = FontWeight.Normal,
+                        lineHeight = 18.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    fontSize = 12.sp
+                )
+                Spacer(modifier = Modifier.height(16.dp))
             }
-            Spacer(modifier = Modifier.height(30.dp))
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                text = stringResource(R.string.onboarding2_legal),
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = OnboardingInter,
-                    fontWeight = FontWeight.Normal,
-                    lineHeight = 18.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Start,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                fontSize = 12.sp
-            )
-            Spacer(modifier = Modifier.height(30.dp))
         }
     }
 }

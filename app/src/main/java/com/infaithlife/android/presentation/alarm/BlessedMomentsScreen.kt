@@ -9,11 +9,13 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -29,6 +31,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import com.infaithlife.android.R
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
@@ -71,6 +75,7 @@ fun BlessedMomentsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
                 .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
         if (alarms.isEmpty()) {
@@ -99,62 +104,65 @@ fun BlessedMomentsScreen(
                 onClick = onAddBlessedMoment
             )
         } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .widthIn(min = 0.dp)
-                        .padding(end = 8.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.blessed_moments_title),
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = OnboardingPlayfairDisplay,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = onBackground,
-                        fontSize = 20.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.blessed_moments_subtitle),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
-                        color = onBackground.copy(alpha = if (isDark) 0.75f else 0.55f),
-                        fontSize = 13.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(
-                            width = 1.dp,
-                            color = primary,
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        .clickable(onClick = onAddBlessedMoment),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_plus),
-                        contentDescription = stringResource(R.string.blessed_moments_add_label),
-                        tint = primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(20.dp))
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(bottom = 12.dp),
             ) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .widthIn(min = 0.dp)
+                                .padding(end = 8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.blessed_moments_title),
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = OnboardingPlayfairDisplay,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = onBackground,
+                                fontSize = 20.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(R.string.blessed_moments_subtitle),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
+                                color = onBackground.copy(alpha = if (isDark) 0.75f else 0.55f),
+                                fontSize = 13.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(
+                                    width = 1.dp,
+                                    color = primary,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .clickable(onClick = onAddBlessedMoment),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_plus),
+                                contentDescription = stringResource(R.string.blessed_moments_add_label),
+                                tint = primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
                 items(alarms, key = { it.id }) { alarm ->
                     BlessedMomentAlarmCard(
                         alarm = alarm,

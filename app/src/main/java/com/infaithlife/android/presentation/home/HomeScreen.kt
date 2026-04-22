@@ -1,12 +1,15 @@
 package com.infaithlife.android.presentation.home
 
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,8 +36,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -82,6 +88,8 @@ fun HomeScreen(
         HomeScreenContent(
             dailyVerse = state.verse,
             loadError = state.loadError,
+            isGuest = state.isGuest,
+            greetingName = state.greetingName,
             onRetry = viewModel::refresh,
             onOpenNotifications = onOpenNotifications,
             unreadNotificationCount = unreadNotificationCount,
@@ -95,6 +103,8 @@ fun HomeScreen(
 fun HomeScreenContent(
     dailyVerse: DailyVerse?,
     loadError: String?,
+    isGuest: Boolean,
+    greetingName: String,
     onRetry: () -> Unit,
     onOpenNotifications: () -> Unit,
     unreadNotificationCount: Int = 0,
@@ -106,52 +116,61 @@ fun HomeScreenContent(
     val onPrimary = MaterialTheme.colorScheme.onPrimary
     val cardElevation = if (isDark) 0.dp else 4.dp
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-    ) {
-        HomeTopBar(
-            onOpenNotifications = onOpenNotifications,
-            unreadNotificationCount = unreadNotificationCount,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp)
-        )
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val compactHeight = maxHeight < 560.dp
+        val horizontalPadding = if (maxWidth < 360.dp) 16.dp else 20.dp
+        val sectionSpacing = if (compactHeight) 14.dp else 20.dp
+        val topPadding = if (compactHeight) 4.dp else 8.dp
 
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    start = 20.dp,
-                    end = 20.dp,
-                    top = 8.dp,
-                    bottom = 24.dp
-                ),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
         ) {
-            if (loadError != null) {
-                NetworkErrorState(
-                    onRetry = onRetry,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 4.dp),
+            HomeTopBar(
+                onOpenNotifications = onOpenNotifications,
+                unreadNotificationCount = unreadNotificationCount,
+                isGuest = isGuest,
+                greetingName = greetingName,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = horizontalPadding, vertical = 12.dp)
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = horizontalPadding,
+                        end = horizontalPadding,
+                        top = topPadding,
+                        bottom = 24.dp
+                    ),
+                verticalArrangement = Arrangement.spacedBy(sectionSpacing)
+            ) {
+                if (loadError != null) {
+                    NetworkErrorState(
+                        onRetry = onRetry,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp, bottom = 4.dp),
+                    )
+                }
+                DailyPromiseCard(
+                    verse = dailyVerse,
+                    cardElevation = cardElevation,
+                    primary = primary,
+                    onPrimary = onPrimary,
+                    isDark = isDark,
+                    onShareRecorded = onDailyVerseShareRecorded,
+                )
+                ShareInfaithCard(
+                    cardElevation = cardElevation,
+                    primary = primary,
+                    onPrimary = onPrimary,
+                    isDark = isDark
                 )
             }
-            DailyPromiseCard(
-                verse = dailyVerse,
-                cardElevation = cardElevation,
-                primary = primary,
-                onPrimary = onPrimary,
-                isDark = isDark,
-                onShareRecorded = onDailyVerseShareRecorded,
-            )
-            ShareInfaithCard(
-                cardElevation = cardElevation,
-                primary = primary,
-                onPrimary = onPrimary,
-                isDark = isDark
-            )
         }
     }
 }
@@ -160,6 +179,8 @@ fun HomeScreenContent(
 private fun HomeTopBar(
     onOpenNotifications: () -> Unit,
     unreadNotificationCount: Int,
+    isGuest: Boolean,
+    greetingName: String,
     modifier: Modifier = Modifier
 ) {
     val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
@@ -186,8 +207,14 @@ private fun HomeTopBar(
                 modifier = Modifier.size(24.dp),
                 tint = MaterialTheme.colorScheme.primary
             )
+            val baseGreeting = stringResource(greetingRes)
+            val greeting = if (!isGuest && greetingName.isNotBlank()) {
+                "$baseGreeting, $greetingName"
+            } else {
+                baseGreeting
+            }
             Text(
-                text = stringResource(greetingRes),
+                text = greeting,
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = OnboardingInter,
                     fontWeight = FontWeight.SemiBold,
@@ -254,6 +281,37 @@ private fun DailyPromiseCard(
     val explanationBody = verse?.explanation?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.home_daily_promise_explanation_body)
     val hasAudio = !verse?.audioUrl.isNullOrBlank()
+    var isAudioPlaying by remember(verse?.audioUrl) { mutableStateOf(false) }
+    val mediaPlayer = remember(verse?.audioUrl) {
+        verse?.audioUrl?.takeIf { it.isNotBlank() }?.let { url ->
+            runCatching {
+                MediaPlayer().apply {
+                    setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .build()
+                    )
+                    setDataSource(url)
+                    prepareAsync()
+                }
+            }.getOrNull()
+        }
+    }
+
+    DisposableEffect(mediaPlayer) {
+        mediaPlayer?.setOnCompletionListener { isAudioPlaying = false }
+        mediaPlayer?.setOnErrorListener { _, _, _ ->
+            isAudioPlaying = false
+            true
+        }
+        onDispose {
+            mediaPlayer?.runCatching {
+                stop()
+            }
+            mediaPlayer?.release()
+        }
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -378,7 +436,16 @@ private fun DailyPromiseCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Button(
-                        onClick = { /* TODO: play audio */ },
+                        onClick = {
+                            val player = mediaPlayer ?: return@Button
+                            if (isAudioPlaying) {
+                                player.pause()
+                                isAudioPlaying = false
+                            } else {
+                                player.start()
+                                isAudioPlaying = true
+                            }
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .widthIn(min = 0.dp)
@@ -394,14 +461,14 @@ private fun DailyPromiseCard(
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_play),
+                            painter = painterResource(if (isAudioPlaying) R.drawable.ic_pause else R.drawable.ic_play),
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                             tint = onPrimary
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = stringResource(R.string.home_play),
+                            text = if (isAudioPlaying) stringResource(R.string.home_pause) else stringResource(R.string.home_play),
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontFamily = OnboardingInter,
                                 fontWeight = FontWeight.Bold
@@ -578,6 +645,8 @@ private fun HomeScreenPreviewLight() {
             HomeScreenContent(
                 dailyVerse = null,
                 loadError = null,
+                isGuest = false,
+                greetingName = "User",
                 onRetry = {},
                 onOpenNotifications = {},
                 onDailyVerseShareRecorded = {},
@@ -594,6 +663,8 @@ private fun HomeScreenPreviewDark() {
             HomeScreenContent(
                 dailyVerse = null,
                 loadError = null,
+                isGuest = false,
+                greetingName = "User",
                 onRetry = {},
                 onOpenNotifications = {},
                 onDailyVerseShareRecorded = {},

@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -89,14 +90,21 @@ private fun SelectInterestScreenContent(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp)
         ) {
-            Spacer(modifier = Modifier.height(73.dp))
+            val compactHeight = maxHeight < 560.dp
+            val topGap = if (compactHeight) 20.dp else 73.dp
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp)
+            ) {
+            Spacer(modifier = Modifier.height(topGap))
 
             Text(
                 text = stringResource(R.string.interest_brand_title),
@@ -245,6 +253,7 @@ private fun SelectInterestScreenContent(
                         )
                     )
                 }
+            }
             }
         }
     }

@@ -159,7 +159,9 @@ fun AppBottomNavScreen(
             null -> BottomTab.Home
         }
     }
-    var selectedTab by remember { mutableStateOf(initialBottomTab) }
+    // Persist current tab across configuration changes (e.g. rotation).
+    // Using rememberSaveable prevents resetting to Home when the activity is recreated.
+    var selectedTab by rememberSaveable { mutableStateOf(initialBottomTab) }
     var showNotifications by remember { mutableStateOf(false) }
     var notificationDetailId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedBibleVersion by rememberSaveable { mutableStateOf<String?>(null) }
@@ -193,6 +195,7 @@ fun AppBottomNavScreen(
     var guestResumeApply by remember { mutableStateOf<GuestLoginReturn?>(null) }
     var openNotificationsAfterSignIn by remember { mutableStateOf(false) }
     var pendingBibleAutoDownloadId by rememberSaveable { mutableStateOf<String?>(null) }
+    var previousIsGuest by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val isDark = isSystemInDarkTheme()
     val context = LocalContext.current
 
@@ -200,7 +203,15 @@ fun AppBottomNavScreen(
         contract = ActivityResultContracts.RequestPermission(),
     ) { /* User made their choice; result is stored by the system. */ }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(isGuest) {
+        val previous = previousIsGuest
+        previousIsGuest = isGuest
+
+        // Ask only when the user transitions from guest -> signed-in (Google login success).
+        // Do not ask on initial composition because isGuest may briefly be false before session
+        // hydration finishes, which causes a false prompt for guest users.
+        if (previous != true || isGuest) return@LaunchedEffect
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val status = ContextCompat.checkSelfPermission(
                 context,

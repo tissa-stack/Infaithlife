@@ -36,6 +36,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -80,6 +82,22 @@ import com.infaithlife.android.presentation.common.NetworkErrorState
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
 
+private val bibleBookUiSaver: Saver<BibleBookUi?, Any> = mapSaver(
+    save = { book ->
+        if (book == null) emptyMap()
+        else mapOf("i" to book.index, "t" to book.title, "id" to book.id, "c" to book.chapterCount)
+    },
+    restore = { map ->
+        if (map.isEmpty()) null
+        else BibleBookUi(
+            index = map["i"] as Int,
+            title = map["t"] as String,
+            id = map["id"] as String,
+            chapterCount = map["c"] as Int,
+        )
+    }
+)
+
 @Composable
 fun BibleScreen(
     bibleBooksViewModel: BibleBooksViewModel,
@@ -112,7 +130,12 @@ fun BibleScreen(
 
     var oldTestamentSelected by rememberSaveable { mutableStateOf(true) }
     var uiMode by rememberSaveable { mutableStateOf(BibleUiMode.BOOKS) }
-    var selectedBook by remember { mutableStateOf<BibleBookUi?>(null) }
+    // rememberSaveable with a mapSaver so selectedBook survives navigation to/from the
+    // Google Sign-In screen (Compose Navigation removes and reconstructs the back-stack
+    // entry's composition, wiping plain `remember` state but preserving `rememberSaveable`).
+    var selectedBook by rememberSaveable(stateSaver = bibleBookUiSaver) {
+        mutableStateOf<BibleBookUi?>(null)
+    }
     var selectedChapter by rememberSaveable { mutableStateOf<Int?>(null) }
     var selectedVerse by rememberSaveable { mutableStateOf<Int?>(null) }
     var showVerseActions by rememberSaveable { mutableStateOf(false) }
@@ -508,10 +531,15 @@ fun BibleScreen(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val horizontalPad =
                 if (maxWidth < 360.dp) 16.dp else BibleUiTokens.ScreenHorizontalPadding
+            val compactHeight = maxHeight < 560.dp
+            val verticalPad = if (compactHeight) 10.dp else 20.dp
+            val topSectionGap = if (compactHeight) 10.dp else 16.dp
+            val betweenSearchAndToggleGap = if (compactHeight) 12.dp else 20.dp
+            val afterToggleGap = if (compactHeight) 14.dp else 24.dp
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = horizontalPad, vertical = 20.dp)
+                    .padding(horizontal = horizontalPad, vertical = verticalPad)
             ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -561,22 +589,7 @@ fun BibleScreen(
                 )
             }
 
-            if (uiMode == BibleUiMode.BOOKS) {
-                Spacer(modifier = Modifier.height(16.dp))
-                SearchCard(
-                    showBorder = !isDark,
-                    onClick = { showSearchOverlay = true },
-                )
-                Spacer(modifier = Modifier.height(20.dp))
-                TestamentToggle(
-                    oldTestamentSelected,
-                    onOldSelected = { oldTestamentSelected = true },
-                    onNewSelected = { oldTestamentSelected = false }
-                )
-                Spacer(modifier = Modifier.height(24.dp))
-            } else {
-                Spacer(modifier = Modifier.height(16.dp))
-            }
+            Spacer(modifier = Modifier.height(topSectionGap))
 
             when (uiMode) {
                 BibleUiMode.BOOKS -> {
@@ -601,8 +614,27 @@ fun BibleScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
+                                item {
+                                    SearchCard(
+                                        showBorder = !isDark,
+                                        onClick = { showSearchOverlay = true },
+                                    )
+                                }
+                                item {
+                                    Spacer(modifier = Modifier.height(betweenSearchAndToggleGap))
+                                }
+                                item {
+                                    TestamentToggle(
+                                        oldTestamentSelected,
+                                        onOldSelected = { oldTestamentSelected = true },
+                                        onNewSelected = { oldTestamentSelected = false }
+                                    )
+                                }
+                                item {
+                                    Spacer(modifier = Modifier.height(afterToggleGap))
+                                }
                                 items(visibleBooks, key = { it.id.ifEmpty { it.title + it.index } }) { book ->
                                     BookCard(
                                         book = book,
