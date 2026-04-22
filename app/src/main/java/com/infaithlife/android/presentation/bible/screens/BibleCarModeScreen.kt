@@ -160,6 +160,7 @@ fun BibleCarModeScreen(
                         .fillMaxWidth()
                         .height(verseViewportHeight)
                         .clip(RoundedCornerShape(16.dp))
+                        .padding(5.dp)
                         .background(verseCardColor),
                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 20.dp),
                 ) {

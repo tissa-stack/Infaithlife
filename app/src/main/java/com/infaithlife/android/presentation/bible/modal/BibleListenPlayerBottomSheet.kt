@@ -1,5 +1,6 @@
 package com.infaithlife.android.presentation.bible.modal
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -93,6 +94,10 @@ fun BibleListenPlayerBottomSheet(
             dragHandle = { BibleBottomSheetDragHandle() },
             shape = RoundedCornerShape(0.dp)
         ) {
+            val subPanelOpen = showSpeedPanel || showTimerPanel || showSavePanel
+            BackHandler(enabled = subPanelOpen) {
+                onExitSubPanel()
+            }
             when {
                 showSpeedPanel -> BiblePlaybackSpeedSheetContent(
                     speed = playbackSpeed,

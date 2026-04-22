@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -955,6 +956,16 @@ fun BibleScreen(
                 bibleBooksViewModel.seekTo((fraction * listenUiDurationMs).toLong())
             },
         )
+
+        BackHandler(
+            enabled = showListenPlayer &&
+                uiMode == BibleUiMode.VERSE_OVERVIEW &&
+                (showSpeedSheet || showTimerSheet || showSavePanel),
+        ) {
+            showSpeedSheet = false
+            showTimerSheet = false
+            showSavePanel = false
+        }
 
         BibleSaveToCollectionBottomSheet(
             visible = showSavePanel && !showListenPlayer && uiMode == BibleUiMode.VERSE_OVERVIEW,
