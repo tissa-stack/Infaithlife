@@ -10,6 +10,7 @@ import com.google.gson.reflect.TypeToken
 data class BibleCollectionSummaryDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("name") val name: String? = null,
+    @SerializedName("verse_count") val verseCount: Int? = null,
 )
 
 data class ParsedCollectionsPage(

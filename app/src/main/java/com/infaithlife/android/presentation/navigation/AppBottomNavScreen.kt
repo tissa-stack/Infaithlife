@@ -189,6 +189,8 @@ fun AppBottomNavScreen(
     LaunchedEffect(showSavedVerses) {
         if (!showSavedVerses) {
             profileViewModel.closeCollectionDetail()
+        } else {
+            profileViewModel.refreshSavedContentFromServer()
         }
     }
     var guestLoginGate by remember { mutableStateOf<GuestLoginReturn?>(null) }
@@ -231,10 +233,10 @@ fun AppBottomNavScreen(
     DisposableEffect(lifecycleOwner, shellViewModel, selectedTab, isGuest) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                shellViewModel.consumeGuestLoginReturn()?.let { guestResumeApply = it }
-                shellViewModel.refreshUnreadNotificationCount(isGuest)
-                if (selectedTab == BottomTab.Profile && !isGuest) {
-                    lifecycleOwner.lifecycleScope.launch {
+                lifecycleOwner.lifecycleScope.launch {
+                    shellViewModel.consumeGuestLoginReturn()?.let { guestResumeApply = it }
+                    shellViewModel.refreshSessionThenUnreadCount(isGuest)
+                    if (selectedTab == BottomTab.Profile && !isGuest) {
                         bibleBooksViewModel.awaitPendingEngagementViewUploads()
                         profileViewModel.refreshActivityStats()
                     }
@@ -274,7 +276,7 @@ fun AppBottomNavScreen(
             if (!isGuest) {
                 notificationsViewModel.loadInitial()
             }
-            shellViewModel.refreshUnreadNotificationCount(isGuest)
+            shellViewModel.refreshSessionThenUnreadCount(isGuest)
         } else {
             notificationDetailId = null
         }

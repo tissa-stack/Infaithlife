@@ -35,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -63,9 +64,16 @@ import com.infaithlife.android.ui.theme.InFaithTheme
 fun SelectInterestScreen(
     viewModel: SelectInterestsViewModel,
     onContinue: () -> Unit,
+    onSkipToMainBecauseAlreadyConfigured: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(ui.skipToMainBecauseAlreadyConfigured) {
+        if (ui.skipToMainBecauseAlreadyConfigured) {
+            onSkipToMainBecauseAlreadyConfigured()
+            viewModel.consumeSkipToMain()
+        }
+    }
     SelectInterestScreenContent(
         uiState = ui,
         onToggleSlug = viewModel::toggleSlug,

@@ -24,7 +24,8 @@ interface SessionRepository {
     suspend fun resolveStartDestination(): AppStartDestination
 
     /**
-     * @param resetOnboardingProgress When false, keeps [markInterestsCompleted] as-is (e.g. guest upgraded via Google from main).
+     * @param resetOnboardingProgress Reserved for future use; interest completion is tracked per account
+     *   in offline storage and is not reset on each OAuth sign-in.
      */
     suspend fun persistOAuthSession(
         accessToken: String,
@@ -55,7 +56,7 @@ interface SessionRepository {
         expiresInSeconds: Long? = null,
     )
 
-    /** Refresh failed or theft detection — clear auth tokens locally; keeps onboarding/interests flags. */
+    /** Refresh failed or theft detection — clear auth tokens locally (interest completion lives in offline identity). */
     suspend fun clearAuthAfterRefreshFailure()
 
     suspend fun clearAll()

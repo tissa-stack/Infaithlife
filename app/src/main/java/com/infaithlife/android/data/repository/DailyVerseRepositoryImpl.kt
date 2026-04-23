@@ -1,11 +1,18 @@
 package com.infaithlife.android.data.repository
 
+import android.content.Context
 import com.infaithlife.android.data.local.dao.DailyVerseDao
 import com.infaithlife.android.data.local.entity.DailyVerseEntity
 import com.infaithlife.android.data.remote.api.InFaithApiService
 import com.infaithlife.android.domain.model.DailyVerse
 import com.infaithlife.android.domain.repository.DailyVerseRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import retrofit2.HttpException
+import java.io.File
+import java.io.FileOutputStream
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -16,26 +23,28 @@ import javax.inject.Singleton
 class DailyVerseRepositoryImpl @Inject constructor(
     private val api: InFaithApiService,
     private val dailyVerseDao: DailyVerseDao,
+    @ApplicationContext private val appContext: Context,
 ) : DailyVerseRepository {
 
     override suspend fun getTodayVerse(languageCode: String): Result<DailyVerse?> {
         val today = todayIso()
 
-        // Prune stale entries (older than 7 days) silently
         val weekAgo = System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1_000L
         runCatching { dailyVerseDao.deleteOlderThan(weekAgo) }
 
-        // Serve from cache if today's entry exists
         val cached = dailyVerseDao.getForDate(today, languageCode)
         if (cached != null) {
-            return Result.success(cached.toDomain())
+            val withAudio = ensureOfflineAudio(cached)
+            if (withAudio.localAudioPath != cached.localAudioPath) {
+                dailyVerseDao.upsert(withAudio)
+            }
+            return Result.success(withAudio.toDomain())
         }
 
-        // Fetch from network, cache, return
         return try {
             val dto = api.getTodayDailyVerse(lang = languageCode)
             val scheduledDate = dto.scheduledDate?.takeIf { it.isNotBlank() }?.take(10) ?: today
-            val entity = DailyVerseEntity(
+            val base = DailyVerseEntity(
                 scheduledDate = scheduledDate,
                 languageCode = dto.languageCode?.takeIf { it.isNotBlank() } ?: languageCode,
                 id = dto.id.orEmpty(),
@@ -47,16 +56,52 @@ class DailyVerseRepositoryImpl @Inject constructor(
                 imageUrl = dto.imageUrl?.takeIf { it.isNotBlank() },
                 audioUrl = dto.audioUrl?.takeIf { it.isNotBlank() },
                 audioStatus = dto.audioStatus,
+                localAudioPath = null,
                 cachedAt = System.currentTimeMillis(),
             )
-            dailyVerseDao.upsert(entity)
-            Result.success(entity.toDomain())
+            val withAudio = ensureOfflineAudio(base)
+            dailyVerseDao.upsert(withAudio)
+            Result.success(withAudio.toDomain())
         } catch (e: HttpException) {
             if (e.code() == 404) Result.success(null) else Result.failure(e)
         } catch (e: Throwable) {
             Result.failure(e)
         }
     }
+
+    private suspend fun ensureOfflineAudio(entity: DailyVerseEntity): DailyVerseEntity {
+        val remote = entity.audioUrl?.takeIf { it.isNotBlank() } ?: return entity
+        val existing = entity.localAudioPath?.trim().orEmpty()
+        if (existing.isNotEmpty() && File(existing).exists()) return entity
+        return withContext(Dispatchers.IO) {
+            val dir = File(appContext.filesDir, "daily_verse_audio").apply { mkdirs() }
+            val ext = extensionForAudioUrl(remote)
+            val dest = File(dir, "${entity.scheduledDate}_${entity.languageCode}$ext")
+            if (downloadToFile(remote, dest)) {
+                entity.copy(localAudioPath = dest.absolutePath)
+            } else {
+                entity
+            }
+        }
+    }
+
+    private fun extensionForAudioUrl(url: String): String {
+        val path = runCatching { URL(url).path }.getOrNull().orEmpty()
+        val dot = path.lastIndexOf('.')
+        if (dot in 1 until path.lastIndex) {
+            val ext = path.substring(dot).take(8).lowercase(Locale.US)
+            if (ext.length in 4..8 && ext.all { it == '.' || it.isLetterOrDigit() }) return ext
+        }
+        return ".audio"
+    }
+
+    private fun downloadToFile(url: String, dest: File): Boolean =
+        runCatching {
+            URL(url).openStream().use { input ->
+                FileOutputStream(dest).use { output -> input.copyTo(output) }
+            }
+            dest.exists() && dest.length() > 0L
+        }.getOrDefault(false)
 
     private fun todayIso(): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())

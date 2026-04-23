@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -61,6 +62,25 @@ class OfflineDownloadOwnerResolver @Inject constructor(
         return newId
     }
 
+    /**
+     * Persists per signed-in account (JWT `sub` or guest id) so interest selection is not shown again
+     * after logout for the same user.
+     */
+    suspend fun isInterestsSelectionDone(): Boolean {
+        val owner = currentOwnerKey() ?: return false
+        val done = offlineIdentityDataStore.data.first()[KEY_INTERESTS_DONE_OWNERS].orEmpty()
+        return owner in done
+    }
+
+    suspend fun markInterestsSelectionDone() {
+        val owner = currentOwnerKey() ?: return
+        offlineIdentityDataStore.edit { prefs ->
+            val cur = prefs[KEY_INTERESTS_DONE_OWNERS].orEmpty().toMutableSet()
+            cur.add(owner)
+            prefs[KEY_INTERESTS_DONE_OWNERS] = cur
+        }
+    }
+
     private fun decodeJwtSub(jwt: String): String? = runCatching {
         val parts = jwt.split('.')
         if (parts.size < 2) return@runCatching null
@@ -76,5 +96,6 @@ class OfflineDownloadOwnerResolver @Inject constructor(
         val KEY_SESSION_ACCESS = stringPreferencesKey("access_token")
         val KEY_SESSION_GUEST = booleanPreferencesKey("is_guest")
         val KEY_GUEST_LOCAL_ID = stringPreferencesKey("guest_offline_local_id")
+        val KEY_INTERESTS_DONE_OWNERS = stringSetPreferencesKey("interests_done_owner_keys")
     }
 }

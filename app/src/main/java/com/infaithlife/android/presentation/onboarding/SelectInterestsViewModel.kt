@@ -24,6 +24,8 @@ data class SelectInterestsUiState(
     val catalogError: String? = null,
     val saveError: String? = null,
     val isSaving: Boolean = false,
+    /** Server already has enough interests — navigate to main without blocking the user. */
+    val skipToMainBecauseAlreadyConfigured: Boolean = false,
 ) {
     val canContinue: Boolean get() = selectedSlugs.size in 2..4
 }
@@ -56,6 +58,10 @@ class SelectInterestsViewModel @Inject constructor(
             }
             state.copy(selectedSlugs = next, saveError = null)
         }
+    }
+
+    fun consumeSkipToMain() {
+        _uiState.update { it.copy(skipToMainBecauseAlreadyConfigured = false) }
     }
 
     fun completeInterestsThen(onDone: () -> Unit) {
@@ -110,12 +116,26 @@ class SelectInterestsViewModel @Inject constructor(
                 .filter { it in userSlugs }
                 .take(4)
                 .toSet()
+            if (userSlugs.size >= 2) {
+                sessionRepository.markInterestsCompleted()
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        catalog = catalog,
+                        selectedSlugs = orderedSelected,
+                        catalogError = null,
+                        skipToMainBecauseAlreadyConfigured = true,
+                    )
+                }
+                return@launch
+            }
             _uiState.update {
                 it.copy(
                     isLoading = false,
                     catalog = catalog,
                     selectedSlugs = orderedSelected,
                     catalogError = null,
+                    skipToMainBecauseAlreadyConfigured = false,
                 )
             }
         }

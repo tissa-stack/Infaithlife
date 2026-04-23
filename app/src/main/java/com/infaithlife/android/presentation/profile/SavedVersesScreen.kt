@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -184,7 +185,7 @@ fun SavedVersesScreen(
             showVerseShimmer -> {
                 SavedVerseCardShimmer()
             }
-            !loadError.isNullOrBlank() -> {
+            !loadError.isNullOrBlank() && latestVerse == null -> {
                 NetworkErrorState(
                     onRetry = onRetryLoad,
                     modifier = Modifier.fillMaxWidth(),
@@ -279,6 +280,12 @@ fun SavedVersesScreen(
                 writeLog("Collections - Loading: $collections")
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     collections.forEach { item ->
+                        val count = item.verseCount
+                        val countLabel = if (count != null && count > 0) {
+                            pluralStringResource(R.plurals.profile_collection_row_verse_count, count, count)
+                        } else {
+                            null
+                        }
                         BibleCollectionListRow(
                             collectionName = item.name,
                             previewVerseText = item.previewVerseText,
@@ -286,7 +293,8 @@ fun SavedVersesScreen(
                             selected = false,
                             onClick = { onCollectionClick(item) },
                             bookmarkIconRes = R.drawable.ic_saved,
-                            darkBg = MaterialTheme.colorScheme.surfaceVariant
+                            darkBg = MaterialTheme.colorScheme.surfaceVariant,
+                            subtitle = countLabel,
                         )
                     }
                 }

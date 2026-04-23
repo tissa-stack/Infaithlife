@@ -8,6 +8,10 @@ import com.infaithlife.android.data.remote.dto.CalendarDayDto
 import com.infaithlife.android.data.remote.dto.CalendarDaysResponseDto
 import com.infaithlife.android.data.remote.dto.CalendarItemDto
 import com.infaithlife.android.domain.repository.CalendarRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.Calendar
+import java.util.GregorianCalendar
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -54,6 +58,28 @@ class CalendarRepositoryImpl @Inject constructor(
 
     override suspend fun getDayDetail(dayId: String): Result<CalendarDayDto> =
         runCatching { api.getDayDetail(dayId) }
+
+    override suspend fun prefetchSurroundingMonths() {
+        withContext(Dispatchers.IO) {
+            val cal: Calendar = GregorianCalendar()
+            val month = cal.get(Calendar.MONTH) + 1
+            val year = cal.get(Calendar.YEAR)
+            val triples = listOf(
+                addCalendarMonths(month, year, -1),
+                month to year,
+                addCalendarMonths(month, year, 1),
+            )
+            for ((m, y) in triples) {
+                runCatching { getMonthCalendar(m, y) }
+            }
+        }
+    }
+
+    private fun addCalendarMonths(month: Int, year: Int, deltaMonths: Int): Pair<Int, Int> {
+        val cal: Calendar = GregorianCalendar(year, month - 1, 1)
+        cal.add(Calendar.MONTH, deltaMonths)
+        return cal.get(Calendar.MONTH) + 1 to cal.get(Calendar.YEAR)
+    }
 
     private fun isFresh(cachedAt: Long): Boolean =
         System.currentTimeMillis() - cachedAt < CacheConfig.CALENDAR_MONTH_TTL_MS

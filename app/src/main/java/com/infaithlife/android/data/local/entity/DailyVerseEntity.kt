@@ -2,6 +2,7 @@ package com.infaithlife.android.data.local.entity
 
 import androidx.room.Entity
 import com.infaithlife.android.domain.model.DailyVerse
+import java.io.File
 
 /**
  * Cached daily verse keyed by `(scheduledDate, languageCode)`.
@@ -23,6 +24,8 @@ data class DailyVerseEntity(
     val imageUrl: String?,
     val audioUrl: String?,
     val audioStatus: String?,
+    /** Downloaded audio for offline playback; [toDomain] prefers this over [audioUrl] when the file exists. */
+    val localAudioPath: String? = null,
     val cachedAt: Long,
 ) {
     fun toDomain() = DailyVerse(
@@ -34,7 +37,15 @@ data class DailyVerseEntity(
         versionName = versionName,
         languageCode = languageCode,
         imageUrl = imageUrl,
-        audioUrl = audioUrl,
+        audioUrl = resolvedPlaybackAudioUri(),
         audioStatus = audioStatus,
     )
+
+    private fun resolvedPlaybackAudioUri(): String? {
+        val local = localAudioPath?.trim().orEmpty()
+        if (local.isNotEmpty() && File(local).exists()) {
+            return File(local).toURI().toString()
+        }
+        return audioUrl?.takeIf { it.isNotBlank() }
+    }
 }

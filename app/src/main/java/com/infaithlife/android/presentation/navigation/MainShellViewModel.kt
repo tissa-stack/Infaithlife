@@ -19,7 +19,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class MainShellViewModel @Inject constructor(
-    sessionRepository: SessionRepository,
+    private val sessionRepository: SessionRepository,
     private val guestLoginReturnCoordinator: GuestLoginReturnCoordinator,
     private val notificationsRepository: NotificationsRepository,
 ) : ViewModel() {
@@ -42,9 +42,24 @@ class MainShellViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            notificationsRepository.unreadCount()
-                .onSuccess { _unreadNotificationCount.value = it }
+            refreshSessionThenUnreadCount(isGuest = false)
         }
+    }
+
+    /**
+     * Runs [SessionRepository.proactiveRefresh] before notification API so the access token is
+     * valid — avoids a 401 + second concurrent refresh (refresh-token reuse).
+     */
+    suspend fun refreshSessionThenUnreadCount(isGuest: Boolean) {
+        if (!isGuest) {
+            sessionRepository.proactiveRefresh()
+        }
+        if (isGuest) {
+            _unreadNotificationCount.value = 0
+            return
+        }
+        notificationsRepository.unreadCount()
+            .onSuccess { _unreadNotificationCount.value = it }
     }
 
     fun setGuestLoginReturn(target: GuestLoginReturn) {

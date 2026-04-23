@@ -10,6 +10,8 @@ import com.infaithlife.android.data.models.BibleVerseAudio
 import com.infaithlife.android.data.models.BibleCollection
 import com.infaithlife.android.data.models.BibleSearchPage
 import com.infaithlife.android.data.models.SavedVersesPage
+import com.infaithlife.android.data.models.UserSavedContentSnapshot
+import kotlinx.coroutines.flow.Flow
 
 interface BibleRepository {
 
@@ -72,6 +74,9 @@ interface BibleRepository {
 
     suspend fun getCollectionDetail(collectionId: String): Result<BibleCollection>
 
+    /** In-memory/DB cache only — for instant UI before network (offline collection screen). */
+    suspend fun peekCachedCollectionDetail(collectionId: String): BibleCollection?
+
     suspend fun addVerseToCollection(
         collectionId: String,
         verseId: String,
@@ -92,5 +97,20 @@ interface BibleRepository {
      * Safe to call concurrently; errors are swallowed silently.
      */
     suspend fun prefetchDefaultBible()
+
+    /**
+     * Pulls all saved verses (`per_page` 100, all pages) and collection summaries into Room for the
+     * current session owner. Safe to call repeatedly; serialized with an internal lock.
+     */
+    suspend fun syncUserSavedBibleContentToLocal(): Result<Unit>
+
+    fun observeUserSavedContentSnapshot(): Flow<UserSavedContentSnapshot>
+
+    /** Collection list rows from Room (verses empty; [BibleCollection.verseCount] from list API). */
+    fun observeUserCollectionSummariesForCache(): Flow<List<BibleCollection>>
+
+    suspend fun getCachedCollectionIdsOrdered(): List<String>
+
+    suspend fun removeCachedSavedVerse(verseId: String)
 }
 

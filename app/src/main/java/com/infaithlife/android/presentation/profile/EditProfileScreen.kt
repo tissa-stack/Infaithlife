@@ -381,228 +381,271 @@ fun EditProfileScreen(
         )
     }
 
+    val scrollState = rememberScrollState()
+    val shouldShimmer = !isGuest && !profileLoadSettled
+
     Box(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .imePadding()
-                .padding(horizontal = 20.dp, vertical = 14.dp)
-        ) {
-            val shouldShimmer = !isGuest && !profileLoadSettled
-            if (shouldShimmer) {
-                EditProfileScreenShimmer(modifier = Modifier.fillMaxSize())
-            } else {
-                TopRow(
-                    onBack = onBack,
-                    onSave = { onSaveClicked() },
-                    saveEnabled = !editUi.saving,
-                    saving = editUi.saving,
-                    primary = primary,
-                    onBackground = onBackground,
-                    subtitleColor = subtitleColor
-                )
-
-                Spacer(modifier = Modifier.height(28.dp))
-
-                Card(
-                    shape = EditProfileCardShape,
-                    colors = CardDefaults.cardColors(containerColor = cardColor),
-                    elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 1.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        ProfileAvatarImage(
-                            photoUrl = if (isGuest) null else (avatarPreviewUriStr?.takeIf { it.isNotBlank() } ?: avatarUrl),
-                            contentDescription = stringResource(R.string.profile_avatar_content_description),
-                            size = 92.dp,
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Button(
-                            onClick = {
-                                if (!editUi.saving) {
-                                    showPhotoSourceDialog = true
-                                    onChangePhoto()
-                                }
-                            },
-                            shape = ChangePhotoButtonShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            ),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                horizontal = 16.dp,
-                                vertical = 8.dp
-                            )
-                        ) {
-                            Text(
-                                text = stringResource(R.string.profile_edit_change_photo),
-                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Card(
-            shape = EditProfileCardShape,
-            colors = CardDefaults.cardColors(containerColor = cardColor),
-            elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 1.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        Column(Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 14.dp)
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.profile_edit_personal_information),
-                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = OnboardingInter),
-                    color = onBackground,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 19.sp
-                )
-                Spacer(modifier = Modifier.height(16.dp))
+                if (shouldShimmer) {
+                    EditProfileScreenShimmer(modifier = Modifier.fillMaxWidth())
+                } else {
+                    TopRow(
+                        onBack = onBack,
+                        onSave = { onSaveClicked() },
+                        saveEnabled = !editUi.saving,
+                        saving = editUi.saving,
+                        primary = primary,
+                        onBackground = onBackground,
+                        subtitleColor = subtitleColor,
+                    )
 
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val stackNames = maxWidth < 400.dp
-                    if (stackNames) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            ProfileEditField(
-                                value = firstName,
-                                onValueChange = {
-                                    firstName = it
-                                    isFormDirty = true
-                                },
-                                label = stringResource(R.string.profile_edit_first_name),
-                                borderColor = borderColor,
-                                labelColor = labelColor,
-                                modifier = Modifier.fillMaxWidth(),
+                    Spacer(modifier = Modifier.height(28.dp))
+
+                    Card(
+                        shape = EditProfileCardShape,
+                        colors = CardDefaults.cardColors(containerColor = cardColor),
+                        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 1.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            ProfileAvatarImage(
+                                photoUrl = if (isGuest) null else (avatarPreviewUriStr?.takeIf { it.isNotBlank() } ?: avatarUrl),
+                                contentDescription = stringResource(R.string.profile_avatar_content_description),
+                                size = 92.dp,
                             )
-                            ProfileEditField(
-                                value = lastName,
-                                onValueChange = {
-                                    lastName = it
-                                    isFormDirty = true
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Button(
+                                onClick = {
+                                    if (!editUi.saving) {
+                                        showPhotoSourceDialog = true
+                                        onChangePhoto()
+                                    }
                                 },
-                                label = stringResource(R.string.profile_edit_last_name),
-                                borderColor = borderColor,
-                                labelColor = labelColor,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                                shape = ChangePhotoButtonShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                    horizontal = 16.dp,
+                                    vertical = 8.dp,
+                                ),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.profile_edit_change_photo),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
-                    } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            ProfileEditField(
-                                value = firstName,
-                                onValueChange = {
-                                    firstName = it
-                                    isFormDirty = true
-                                },
-                                label = stringResource(R.string.profile_edit_first_name),
-                                borderColor = borderColor,
-                                labelColor = labelColor,
-                                modifier = Modifier.weight(1f),
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    Card(
+                        shape = EditProfileCardShape,
+                        colors = CardDefaults.cardColors(containerColor = cardColor),
+                        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 1.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 14.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.profile_edit_personal_information),
+                                style = MaterialTheme.typography.titleMedium.copy(fontFamily = OnboardingInter),
+                                color = onBackground,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 19.sp,
                             )
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                val stackNames = maxWidth < 400.dp
+                                if (stackNames) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        ProfileEditField(
+                                            value = firstName,
+                                            onValueChange = {
+                                                firstName = it
+                                                isFormDirty = true
+                                            },
+                                            label = stringResource(R.string.profile_edit_first_name),
+                                            borderColor = borderColor,
+                                            labelColor = labelColor,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        ProfileEditField(
+                                            value = lastName,
+                                            onValueChange = {
+                                                lastName = it
+                                                isFormDirty = true
+                                            },
+                                            label = stringResource(R.string.profile_edit_last_name),
+                                            borderColor = borderColor,
+                                            labelColor = labelColor,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+                                } else {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        ProfileEditField(
+                                            value = firstName,
+                                            onValueChange = {
+                                                firstName = it
+                                                isFormDirty = true
+                                            },
+                                            label = stringResource(R.string.profile_edit_first_name),
+                                            borderColor = borderColor,
+                                            labelColor = labelColor,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        ProfileEditField(
+                                            value = lastName,
+                                            onValueChange = {
+                                                lastName = it
+                                                isFormDirty = true
+                                            },
+                                            label = stringResource(R.string.profile_edit_last_name),
+                                            borderColor = borderColor,
+                                            labelColor = labelColor,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
                             ProfileEditField(
-                                value = lastName,
+                                value = email,
                                 onValueChange = {
-                                    lastName = it
+                                    val cleaned = it.replace('\n', ' ').replace('\r', ' ')
+                                    email = cleaned
                                     isFormDirty = true
                                 },
-                                label = stringResource(R.string.profile_edit_last_name),
+                                label = stringResource(R.string.profile_edit_email),
                                 borderColor = borderColor,
                                 labelColor = labelColor,
-                                modifier = Modifier.weight(1f),
+                                keyboardType = KeyboardType.Email,
+                                showVerification = emailVerified,
+                                maxLines = 4,
+                            )
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            ProfileEditField(
+                                value = phone,
+                                onValueChange = { phone = it },
+                                label = stringResource(R.string.profile_edit_phone),
+                                borderColor = borderColor,
+                                labelColor = labelColor,
+                                keyboardType = KeyboardType.Phone,
+                                showVerification = phoneVerified,
+                                enabled = false,
+                            )
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            ProfileDropdownField(
+                                value = selectedAgeGroup,
+                                label = stringResource(R.string.profile_edit_age_group),
+                                options = demoAgeGroups,
+                                onSelect = {
+                                    selectedAgeGroup = it
+                                    isFormDirty = true
+                                },
+                                borderColor = borderColor,
+                                labelColor = labelColor,
+                                optionLabel = ::ageGroupLabel,
+                            )
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            ProfileDropdownField(
+                                value = selectedCountry,
+                                label = stringResource(R.string.profile_edit_country),
+                                options = demoCountries,
+                                onSelect = {
+                                    selectedCountry = it
+                                    isFormDirty = true
+                                },
+                                borderColor = borderColor,
+                                labelColor = labelColor,
+                            )
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            ProfileEditField(
+                                value = zipcode,
+                                onValueChange = {
+                                    zipcode = it
+                                    isFormDirty = true
+                                },
+                                label = stringResource(R.string.profile_edit_zipcode),
+                                borderColor = borderColor,
+                                labelColor = labelColor,
+                                keyboardType = KeyboardType.Number,
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                ProfileEditField(
-                    value = email,
-                    onValueChange = {
-                        val cleaned = it.replace('\n', ' ').replace('\r', ' ')
-                        email = cleaned
-                        isFormDirty = true
-                    },
-                    label = stringResource(R.string.profile_edit_email),
-                    borderColor = borderColor,
-                    labelColor = labelColor,
-                    keyboardType = KeyboardType.Email,
-                    showVerification = emailVerified,
-                    maxLines = 4,
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                ProfileEditField(
-                    value = phone,
-                    onValueChange = { phone = it },
-                    label = stringResource(R.string.profile_edit_phone),
-                    borderColor = borderColor,
-                    labelColor = labelColor,
-                    keyboardType = KeyboardType.Phone,
-                    showVerification = phoneVerified,
-                    enabled = false,
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                ProfileDropdownField(
-                    value = selectedAgeGroup,
-                    label = stringResource(R.string.profile_edit_age_group),
-                    options = demoAgeGroups,
-                    onSelect = {
-                        selectedAgeGroup = it
-                        isFormDirty = true
-                    },
-                    borderColor = borderColor,
-                    labelColor = labelColor,
-                    optionLabel = ::ageGroupLabel
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                ProfileDropdownField(
-                    value = selectedCountry,
-                    label = stringResource(R.string.profile_edit_country),
-                    options = demoCountries,
-                    onSelect = {
-                        selectedCountry = it
-                        isFormDirty = true
-                    },
-                    borderColor = borderColor,
-                    labelColor = labelColor
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                ProfileEditField(
-                    value = zipcode,
-                    onValueChange = {
-                        zipcode = it
-                        isFormDirty = true
-                    },
-                    label = stringResource(R.string.profile_edit_zipcode),
-                    borderColor = borderColor,
-                    labelColor = labelColor,
-                    keyboardType = KeyboardType.Number
-                )
             }
-        }
 
-                Spacer(modifier = Modifier.height(18.dp))
-                Spacer(modifier = Modifier.height(8.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                tonalElevation = 3.dp,
+                shadowElevation = 8.dp,
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .imePadding()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                ) {
+                    Button(
+                        onClick = { onSaveClicked() },
+                        enabled = !editUi.saving && !shouldShimmer,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    ) {
+                        if (editUi.saving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                        }
+                        Text(
+                            text = stringResource(R.string.profile_edit_save),
+                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
             }
         }
 
@@ -610,8 +653,8 @@ fun EditProfileScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(bottom = 88.dp)
+                .padding(horizontal = 16.dp),
         )
     }
 

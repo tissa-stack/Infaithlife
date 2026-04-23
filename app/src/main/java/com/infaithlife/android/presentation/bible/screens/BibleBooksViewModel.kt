@@ -411,6 +411,8 @@ class BibleBooksViewModel @Inject constructor(
     fun startTimer(
         option: BibleTimerOption,
         chaptersCount: Int = 1,
+        /** Used when [option] is [BibleTimerOption.CUSTOM]; clamped 1…1440 minutes. */
+        customMinutes: Int? = null,
         advanceChapterForEndTimer: (() -> Unit)? = null,
     ) {
         timerJob?.cancel()
@@ -435,6 +437,10 @@ class BibleBooksViewModel @Inject constructor(
             BibleTimerOption.MIN_20 -> 20 * 60_000L
             BibleTimerOption.MIN_45 -> 45 * 60_000L
             BibleTimerOption.HOUR_1 -> 60 * 60_000L
+            BibleTimerOption.CUSTOM -> {
+                val m = (customMinutes ?: 30).coerceIn(1, 24 * 60)
+                m * 60_000L
+            }
             else -> null
         }
 

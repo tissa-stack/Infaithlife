@@ -46,6 +46,8 @@ fun BibleListenPlayerBottomSheet(
     onTimerOptionSelected: (BibleTimerOption) -> Unit,
     timerEndOfChapterCount: Int,
     onTimerEndOfChapterCountChange: (Int) -> Unit,
+    timerCustomMinutesText: String,
+    onTimerCustomMinutesTextChange: (String) -> Unit,
     onTimerStart: () -> Unit,
     saveVerseText: String,
     saveVerseReference: String,
@@ -110,6 +112,8 @@ fun BibleListenPlayerBottomSheet(
                     endOfChapterCount = timerEndOfChapterCount,
                     endOfChapterCountMax = timerEndOfChapterCountMax,
                     onEndOfChapterCountChange = onTimerEndOfChapterCountChange,
+                    customMinutesText = timerCustomMinutesText,
+                    onCustomMinutesTextChange = onTimerCustomMinutesTextChange,
                     onStart = onTimerStart
                 )
                 showSavePanel -> BibleSaveToCollectionSheetContent(

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.data.auth.SessionEventBus
 import com.infaithlife.android.domain.model.AppStartDestination
 import com.infaithlife.android.domain.repository.BibleRepository
+import com.infaithlife.android.domain.repository.CalendarRepository
 import com.infaithlife.android.domain.repository.SessionRepository
 import com.infaithlife.android.util.writeLog
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,6 +23,7 @@ class RootNavViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val sessionEventBus: SessionEventBus,
     private val bibleRepository: BibleRepository,
+    private val calendarRepository: CalendarRepository,
 ) : ViewModel() {
     @Volatile
     private var hydrated = false
@@ -60,6 +62,9 @@ class RootNavViewModel @Inject constructor(
             // 4. Fire-and-forget background prefetch: warm up the Bible cache so the Bible screen
             //    has instant book data the very first time it is opened.
             launch { bibleRepository.prefetchDefaultBible() }
+            launch { calendarRepository.prefetchSurroundingMonths() }
+            // 5. Sync saved verses + collection summaries into Room for offline-capable profile lists.
+            launch { bibleRepository.syncUserSavedBibleContentToLocal() }
         }
     }
 

@@ -14,4 +14,7 @@ interface CalendarRepository {
 
     /** Single holiday detail by UUID. */
     suspend fun getDayDetail(dayId: String): Result<CalendarDayDto>
+
+    /** Prefetch previous, current, and next month into Room for offline calendar. Errors ignored. */
+    suspend fun prefetchSurroundingMonths()
 }

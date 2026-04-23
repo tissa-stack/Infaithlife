@@ -7,11 +7,14 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.infaithlife.android.data.auth.AuthRefreshCoordinator
 import com.infaithlife.android.data.auth.AuthTokenStore
+import com.infaithlife.android.data.offline.OfflineDownloadOwnerResolver
 import com.infaithlife.android.data.remote.api.TokenRefreshApi
 import com.infaithlife.android.data.remote.dto.TokenRefreshRequest
 import com.infaithlife.android.domain.model.AppStartDestination
 import com.infaithlife.android.domain.model.GoogleProfileSnapshot
+import com.infaithlife.android.domain.repository.InterestsRepository
 import com.infaithlife.android.domain.repository.SessionRepository
 import com.infaithlife.android.util.writeLog
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,10 +32,10 @@ class SessionRepositoryImpl @Inject constructor(
     private val dataStore: DataStore<Preferences>,
     private val authTokenStore: AuthTokenStore,
     private val tokenRefreshApi: TokenRefreshApi,
+    private val offlineDownloadOwnerResolver: OfflineDownloadOwnerResolver,
+    private val authRefreshCoordinator: AuthRefreshCoordinator,
+    private val interestsRepository: InterestsRepository,
 ) : SessionRepository {
-    private val proactiveRefreshLock = Any()
-    @Volatile
-    private var proactiveRefreshInFlight = false
 
     override suspend fun hydrateAuthFromDisk() {
         val prefs = dataStore.data.first()
@@ -45,100 +49,119 @@ class SessionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun proactiveRefresh(): Boolean {
-        synchronized(proactiveRefreshLock) {
-            if (proactiveRefreshInFlight) {
-                writeLog("SessionRepository: proactiveRefresh join existing run")
-                return false
-            }
-            proactiveRefreshInFlight = true
+        val prefs = dataStore.data.first()
+        val storedRefresh = prefs[KEY_REFRESH].orEmpty()
+        // Guests have no refresh token — nothing to do.
+        if (storedRefresh.isBlank()) {
+            writeLog("SessionRepository: proactiveRefresh skipped (no refresh token)")
+            return false
         }
-        try {
-            val prefs = dataStore.data.first()
-            val storedRefresh = prefs[KEY_REFRESH].orEmpty()
-            // Guests have no refresh token — nothing to do.
-            if (storedRefresh.isBlank()) {
-                writeLog("SessionRepository: proactiveRefresh skipped (no refresh token)")
-                return false
-            }
-            writeLog("SessionRepository: proactiveRefresh started")
+        writeLog("SessionRepository: proactiveRefresh started")
 
-            val result = try {
-                withContext(Dispatchers.IO) {
+        return withContext(Dispatchers.IO) {
+            val slot = authRefreshCoordinator.runSerializedRefresh {
+                val result = try {
                     tokenRefreshApi.refreshToken(TokenRefreshRequest(refreshToken = storedRefresh)).execute()
+                } catch (_: Exception) {
+                    writeLog("SessionRepository: proactiveRefresh transient network failure")
+                    return@runSerializedRefresh AuthRefreshCoordinator.SerializedRefreshResult.Failure(
+                        unrecoverable = false,
+                    )
                 }
-            } catch (_: Exception) {
-                // Network unavailable at launch — keep the old token; the reactive interceptor will
-                // handle the first 401 once connectivity is restored.
-                writeLog("SessionRepository: proactiveRefresh transient network failure")
-                return false
-            }
 
-            if (!result.isSuccessful || result.body() == null) {
-                // Server explicitly rejected the refresh token — the session is dead.
-                if (result.code() == 401 || result.code() == 403) {
-                    writeLog("SessionRepository: proactiveRefresh rejected (${result.code()}); clearing auth")
-                    clearAuthAfterRefreshFailure()
-                } else {
-                    writeLog("SessionRepository: proactiveRefresh transient http=${result.code()}")
+                if (!result.isSuccessful || result.body() == null) {
+                    val code = result.code()
+                    result.errorBody()?.close()
+                    if (code == 401 || code == 403) {
+                        writeLog("SessionRepository: proactiveRefresh rejected ($code); clearing auth")
+                        return@runSerializedRefresh AuthRefreshCoordinator.SerializedRefreshResult.Failure(
+                            unrecoverable = true,
+                        )
+                    }
+                    writeLog("SessionRepository: proactiveRefresh transient http=$code")
+                    return@runSerializedRefresh AuthRefreshCoordinator.SerializedRefreshResult.Failure(
+                        unrecoverable = false,
+                    )
                 }
-                result.errorBody()?.close()
-                return false
+
+                val body = result.body()!!
+                val newAccess = body.accessToken?.trim().orEmpty()
+                val newRefresh = body.refreshToken?.trim().orEmpty()
+
+                if (newAccess.isBlank()) {
+                    writeLog("SessionRepository: proactiveRefresh invalid body (blank access); clearing auth")
+                    return@runSerializedRefresh AuthRefreshCoordinator.SerializedRefreshResult.Failure(
+                        unrecoverable = true,
+                    )
+                }
+
+                val resolvedRefresh = newRefresh.ifBlank { storedRefresh }
+                runBlocking(Dispatchers.IO) {
+                    applyRefreshedTokens(
+                        accessToken = newAccess,
+                        refreshToken = resolvedRefresh,
+                        expiresInSeconds = body.expiresIn?.toLong(),
+                    )
+                }
+                authTokenStore.setSession(newAccess, resolvedRefresh)
+                writeLog("SessionRepository: proactiveRefresh succeeded")
+                AuthRefreshCoordinator.SerializedRefreshResult.Success(Unit)
             }
-
-            val body = result.body()!!
-            val newAccess = body.accessToken?.trim().orEmpty()
-            val newRefresh = body.refreshToken?.trim().orEmpty()
-
-            if (newAccess.isBlank()) {
-                writeLog("SessionRepository: proactiveRefresh invalid body (blank access); clearing auth")
-                clearAuthAfterRefreshFailure()
-                return false
-            }
-
-            val resolvedRefresh = newRefresh.ifBlank { storedRefresh }
-            applyRefreshedTokens(
-                accessToken = newAccess,
-                refreshToken = resolvedRefresh,
-                expiresInSeconds = body.expiresIn?.toLong(),
-            )
-            // applyRefreshedTokens already calls authTokenStore.setSession, but set it
-            // again explicitly to guarantee the in-memory store is always up to date.
-            authTokenStore.setSession(newAccess, resolvedRefresh)
-            writeLog("SessionRepository: proactiveRefresh succeeded")
-            return true
-        } finally {
-            synchronized(proactiveRefreshLock) {
-                proactiveRefreshInFlight = false
+            when (slot) {
+                is AuthRefreshCoordinator.RefreshSlot.Follower -> {
+                    val ok = slot.peerSucceeded && authTokenStore.peekToken().orEmpty().isNotBlank()
+                    if (ok) writeLog("SessionRepository: proactiveRefresh joined peer success")
+                    ok
+                }
+                is AuthRefreshCoordinator.RefreshSlot.Leader -> when (val r = slot.result) {
+                    is AuthRefreshCoordinator.SerializedRefreshResult.Success -> true
+                    is AuthRefreshCoordinator.SerializedRefreshResult.Failure -> {
+                        if (r.unrecoverable) clearAuthAfterRefreshFailure()
+                        false
+                    }
+                }
             }
         }
     }
 
     override suspend fun resolveStartDestination(): AppStartDestination {
         val prefs = dataStore.data.first()
-        val interestsDone = prefs[KEY_INTERESTS_COMPLETED] == true
-        if (interestsDone) return AppStartDestination.Main
-
         val hasAccess = !prefs[KEY_ACCESS].isNullOrEmpty()
         if (!hasAccess) return AppStartDestination.Onboarding
+
+        // Legacy single-device flag → per-account set in offline identity (survives logout).
+        if (prefs[KEY_INTERESTS_COMPLETED] == true) {
+            offlineDownloadOwnerResolver.markInterestsSelectionDone()
+            dataStore.edit { it.remove(KEY_INTERESTS_COMPLETED) }
+        }
+
         val isGuest = prefs[KEY_GUEST] == true
         // Guest tokens cannot call /users/me/interests; skip that screen and open main.
         if (isGuest) return AppStartDestination.Main
+        if (offlineDownloadOwnerResolver.isInterestsSelectionDone()) {
+            return AppStartDestination.Main
+        }
+        // Avoid flashing Select Interests when the account already has 2+ topics on the server.
+        runCatching {
+            val slugs = interestsRepository.getMyInterestSlugs().getOrElse { emptySet() }
+            if (slugs.size >= 2) {
+                offlineDownloadOwnerResolver.markInterestsSelectionDone()
+                return AppStartDestination.Main
+            }
+        }
         return AppStartDestination.SelectInterests
     }
 
     override suspend fun persistOAuthSession(
         accessToken: String,
         refreshToken: String,
-        resetOnboardingProgress: Boolean,
+        @Suppress("UNUSED_PARAMETER") resetOnboardingProgress: Boolean,
     ) {
         dataStore.edit { p ->
             p[KEY_ACCESS] = accessToken
             p[KEY_REFRESH] = refreshToken
             p[KEY_GUEST] = false
             p.remove(KEY_GUEST_EXPIRES_AT)
-            if (resetOnboardingProgress) {
-                p[KEY_INTERESTS_COMPLETED] = false
-            }
         }
         authTokenStore.setSession(accessToken, refreshToken)
     }
@@ -149,7 +172,6 @@ class SessionRepositoryImpl @Inject constructor(
             p.remove(KEY_REFRESH)
             p[KEY_GUEST] = true
             p[KEY_GUEST_EXPIRES_AT] = expiresInSeconds
-            p[KEY_INTERESTS_COMPLETED] = false
             p.clearUserProfile()
         }
         authTokenStore.setSession(accessToken, "")
@@ -186,7 +208,7 @@ class SessionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun markInterestsCompleted() {
-        dataStore.edit { it[KEY_INTERESTS_COMPLETED] = true }
+        offlineDownloadOwnerResolver.markInterestsSelectionDone()
     }
 
     override suspend fun applyRefreshedTokens(

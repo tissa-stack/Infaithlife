@@ -65,6 +65,8 @@ data class BibleCollectionItem(
     /** Preview snippet for list rows; from first verse in scripture order when loaded from API. */
     val previewVerseText: String? = null,
     val previewVerseReference: String? = null,
+    /** From `GET /bible/collections` when list rows are driven by Room sync. */
+    val verseCount: Int? = null,
 )
 
 /**
@@ -79,7 +81,8 @@ fun BibleCollectionListRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     bookmarkIconRes: Int = R.drawable.ic_saved,
-    darkBg: Color
+    darkBg: Color,
+    subtitle: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val primary = scheme.primary
@@ -111,13 +114,12 @@ fun BibleCollectionListRow(
     ) {
 
         // LEFT SECTION
-        Row(
+        Column(
             modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Start
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Start,
             ) {
                 Text(
                     text = collectionName,
@@ -129,7 +131,7 @@ fun BibleCollectionListRow(
                     color = titleColor,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 Spacer(modifier = Modifier.width(4.dp))
@@ -138,7 +140,20 @@ fun BibleCollectionListRow(
                     painter = painterResource(bookmarkIconRes),
                     contentDescription = null,
                     modifier = Modifier.height(18.dp),
-                    colorFilter = ColorFilter.tint(titleColor)
+                    colorFilter = ColorFilter.tint(titleColor),
+                )
+            }
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle.trim(),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = OnboardingInter,
+                        fontSize = 12.sp,
+                    ),
+                    color = if (selected) scheme.onPrimary.copy(alpha = 0.85f) else scheme.onSurface.copy(alpha = 0.65f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

@@ -11,25 +11,33 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,12 +67,16 @@ fun BibleListenTimerSheetContent(
     onOptionSelected: (BibleTimerOption) -> Unit,
     /** Used when [selectedOption] is [BibleTimerOption.END_OF_CHAPTERS]; 1 = "End of chapter", 2+ = "End of N chapters". */
     endOfChapterCount: Int,
-    /** Upper bound (e.g. 5, or fewer chapters left in the current book). */
+    /** Upper bound: chapters remaining in the current book (including current). */
     endOfChapterCountMax: Int = 5,
     onEndOfChapterCountChange: (Int) -> Unit,
+    /** Digits-only minutes when [BibleTimerOption.CUSTOM] is selected (validated on Start). */
+    customMinutesText: String,
+    onCustomMinutesTextChange: (String) -> Unit,
     onStart: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val focusManager = LocalFocusManager.current
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
@@ -74,6 +86,7 @@ fun BibleListenTimerSheetContent(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .navigationBarsPadding()
             .padding(horizontal = 25.dp)
             .padding(top = 8.dp, bottom = 28.dp)
@@ -157,15 +170,54 @@ fun BibleListenTimerSheetContent(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        TimerOutlinedRow(
-            label = stringResource(R.string.bible_timer_custom_time),
-            selected = selectedOption == BibleTimerOption.CUSTOM,
-            primary = primary,
-            onSurface = onSurface,
-            surface = surface,
-            isDark = isDark,
-            onClick = { onOptionSelected(BibleTimerOption.CUSTOM) }
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            TimerOutlinedRow(
+                label = stringResource(R.string.bible_timer_custom_time),
+                selected = selectedOption == BibleTimerOption.CUSTOM,
+                primary = primary,
+                onSurface = onSurface,
+                surface = surface,
+                isDark = isDark,
+                onClick = { onOptionSelected(BibleTimerOption.CUSTOM) },
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = customMinutesText,
+                onValueChange = { s ->
+                    onCustomMinutesTextChange(s.filter { it.isDigit() }.take(4))
+                },
+                modifier = Modifier.widthIn(min = 72.dp, max = 100.dp),
+                singleLine = true,
+                label = {
+                    Text(
+                        text = stringResource(R.string.bible_timer_custom_minutes_hint),
+                        fontFamily = OnboardingInter,
+                        fontSize = 12.sp,
+                    )
+                },
+                enabled = selectedOption == BibleTimerOption.CUSTOM,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = { focusManager.clearFocus() },
+                ),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                    fontFamily = OnboardingInter,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = primary,
+                    unfocusedBorderColor = primary.copy(alpha = 0.5f),
+                ),
+                shape = RoundedCornerShape(12.dp),
+            )
+        }
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -291,11 +343,12 @@ private fun TimerOutlinedRow(
     onSurface: Color,
     surface: Color,
     isDark: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(14.dp)
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .then(
@@ -447,6 +500,8 @@ private fun BibleListenTimerSheetContentPreview() {
             onOptionSelected = {},
             endOfChapterCount = 2,
             onEndOfChapterCountChange = {},
+            customMinutesText = "30",
+            onCustomMinutesTextChange = {},
             onStart = {}
         )
     }

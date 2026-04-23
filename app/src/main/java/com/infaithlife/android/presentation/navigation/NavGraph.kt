@@ -103,7 +103,8 @@ fun InFaithNavHost(
                     interestsVm.completeInterestsThen {
                         navController.navigateToMain()
                     }
-                }
+                },
+                onSkipToMainBecauseAlreadyConfigured = { navController.navigateToMain() },
             )
         }
         composable(Routes.APP_BOTTOM_NAV) { entry ->

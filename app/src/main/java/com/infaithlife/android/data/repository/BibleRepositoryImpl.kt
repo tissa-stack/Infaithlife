@@ -6,11 +6,18 @@ import com.infaithlife.android.data.local.dao.BibleChapterDao
 import com.infaithlife.android.data.local.dao.BibleChapterDetailDao
 import com.infaithlife.android.data.local.dao.BibleLanguageDao
 import com.infaithlife.android.data.local.dao.BibleVersionDao
+import com.infaithlife.android.data.local.dao.UserSavedContentDao
 import com.infaithlife.android.data.local.entity.BibleBookEntity
 import com.infaithlife.android.data.local.entity.BibleChapterDetailEntity
 import com.infaithlife.android.data.local.entity.BibleChapterEntity
 import com.infaithlife.android.data.local.entity.BibleLanguageEntity
 import com.infaithlife.android.data.local.entity.BibleVersionEntity
+import com.infaithlife.android.data.local.entity.UserCollectionSummaryEntity
+import com.infaithlife.android.data.local.entity.UserSavedContentMetaEntity
+import com.infaithlife.android.data.offline.OfflineDownloadOwnerResolver
+import com.infaithlife.android.data.local.toBibleCollection
+import com.infaithlife.android.data.local.toEntity
+import com.infaithlife.android.data.local.toSavedVerse
 import com.infaithlife.android.data.models.Bible
 import com.infaithlife.android.data.models.BibleBook
 import com.infaithlife.android.data.models.BibleChapter
@@ -25,6 +32,7 @@ import com.infaithlife.android.data.models.BibleVerseTiming
 import com.infaithlife.android.data.models.BibleVerseAudio
 import com.infaithlife.android.data.models.SavedVerse
 import com.infaithlife.android.data.models.SavedVersesPage
+import com.infaithlife.android.data.models.UserSavedContentSnapshot
 import com.infaithlife.android.data.remote.api.BibleApiService
 import com.infaithlife.android.data.remote.dto.BibleBookDto
 import com.infaithlife.android.data.remote.dto.BibleChapterAudioDto
@@ -47,7 +55,22 @@ import com.infaithlife.android.domain.repository.BibleRepository
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 class BibleRepositoryImpl @Inject constructor(
     private val bibleApi: BibleApiService,
@@ -58,12 +81,16 @@ class BibleRepositoryImpl @Inject constructor(
     private val chapterDao: BibleChapterDao,
     private val chapterDetailDao: BibleChapterDetailDao,
     private val offlineBibleRepository: OfflineBibleRepository,
+    private val userSavedContentDao: UserSavedContentDao,
+    private val offlineDownloadOwnerResolver: OfflineDownloadOwnerResolver,
 ) : BibleRepository {
 
     companion object {
         private const val BOOKS_PER_PAGE = 66
         private const val MAX_PAGES_SAFETY = 500
     }
+
+    private val userSavedSyncLock = Mutex()
 
     // ─────────────────────────────────────────────────────────────────────────
     // Versions
@@ -142,10 +169,16 @@ class BibleRepositoryImpl @Inject constructor(
         }
 
         return runCatching {
-            val fresh = fetchAllBooks(code)
-            val now = System.currentTimeMillis()
-            bookDao.deleteByVersion(code)
-            bookDao.upsertAll(fresh.map { book ->
+            refreshBooksFromNetwork(code)
+        }.recoverWith(cached) { it.toSortedBooks() }
+    }
+
+    private suspend fun refreshBooksFromNetwork(code: String): List<BibleBook> {
+        val fresh = fetchAllBooks(code)
+        val now = System.currentTimeMillis()
+        bookDao.deleteByVersion(code)
+        bookDao.upsertAll(
+            fresh.map { book ->
                 BibleBookEntity(
                     id = book.id,
                     versionCode = code,
@@ -156,9 +189,9 @@ class BibleRepositoryImpl @Inject constructor(
                     chapterCount = book.chapterCount,
                     cachedAt = now,
                 )
-            })
-            bookDao.getByVersion(code).toSortedBooks()
-        }.recoverWith(cached) { it.toSortedBooks() }
+            },
+        )
+        return bookDao.getByVersion(code).toSortedBooks()
     }
 
     private suspend fun fetchAllBooks(versionCode: String): List<BibleBook> {
@@ -324,7 +357,7 @@ class BibleRepositoryImpl @Inject constructor(
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // Saved verses / collections — server-of-record, no local cache
+    // Saved verses / collections — server-of-record; Room cache via syncUserSavedBibleContentToLocal
     // ─────────────────────────────────────────────────────────────────────────
 
     override suspend fun saveVerse(verseId: String, note: String): Result<Unit> = runCatching {
@@ -372,45 +405,7 @@ class BibleRepositoryImpl @Inject constructor(
     }
 
     override suspend fun listMyCollections(): Result<List<BibleCollection>> = runCatching {
-        val accumulated = mutableListOf<BibleCollection>()
-        var page = 1
-        var totalPages = 1
-        val perPage = 100
-        while (page <= totalPages && page <= 500) {
-            val http = bibleApi.listCollections(page = page, perPage = perPage)
-            if (!http.isSuccessful) {
-                error(
-                    http.errorBody()?.string()?.takeIf { it.isNotBlank() }
-                        ?: "Collections list HTTP ${http.code()}",
-                )
-            }
-            val raw = http.body()?.string().orEmpty()
-            val parsed = BibleCollectionsListParser.parse(gson, raw)
-            val chunk = parsed.items.mapNotNull { s ->
-                val id = s.id?.trim().orEmpty()
-                if (id.isEmpty()) return@mapNotNull null
-                BibleCollection(
-                    id = id,
-                    name = s.name?.trim().orEmpty().ifBlank { "Collection" },
-                    description = "",
-                    verseCount = 0,
-                    createdAt = "",
-                    updatedAt = "",
-                    verses = emptyList(),
-                )
-            }
-            accumulated += chunk
-            totalPages = parsed.totalPages
-            val done = when {
-                chunk.isEmpty() -> true
-                page >= totalPages -> true
-                totalPages == 1 && chunk.size < perPage -> true
-                else -> false
-            }
-            if (done) break
-            page++
-        }
-        accumulated.distinctBy { it.id }
+        fetchAllCollectionsFromApi()
     }
 
     override suspend fun createCollection(name: String, description: String): Result<BibleCollection> = runCatching {
@@ -421,10 +416,29 @@ class BibleRepositoryImpl @Inject constructor(
         ).toDomainModel(gson)
     }
 
-    override suspend fun getCollectionDetail(collectionId: String): Result<BibleCollection> = runCatching {
+    override suspend fun getCollectionDetail(collectionId: String): Result<BibleCollection> {
         val id = collectionId.trim()
-        require(id.isNotEmpty()) { "collection_id required" }
-        bibleApi.getCollectionDetail(id).toDomainModel(gson)
+        if (id.isEmpty()) return Result.failure(IllegalArgumentException("collection_id required"))
+        val owner = offlineDownloadOwnerResolver.currentOwnerKey()
+        val network = runCatching { bibleApi.getCollectionDetail(id).toDomainModel(gson) }
+        if (network.isSuccess) {
+            val detail = network.getOrThrow()
+            owner?.let { persistCollectionDetailAfterNetworkFetch(it, detail) }
+            return network
+        }
+        val cached = owner?.let { o -> userSavedContentDao.getCollectionSummary(o, id)?.toBibleCollection() }
+        return if (cached != null) {
+            Result.success(cached)
+        } else {
+            network
+        }
+    }
+
+    override suspend fun peekCachedCollectionDetail(collectionId: String): BibleCollection? {
+        val id = collectionId.trim()
+        if (id.isEmpty()) return null
+        val owner = offlineDownloadOwnerResolver.currentOwnerKey() ?: return null
+        return userSavedContentDao.getCollectionSummary(owner, id)?.toBibleCollection()
     }
 
     override suspend fun addVerseToCollection(
@@ -463,21 +477,216 @@ class BibleRepositoryImpl @Inject constructor(
     }
 
     // ─────────────────────────────────────────────────────────────────────────
+    // Saved verses / collections — Room cache keyed by offline owner
+    // ─────────────────────────────────────────────────────────────────────────
+
+    override suspend fun syncUserSavedBibleContentToLocal(): Result<Unit> = runCatching {
+        userSavedSyncLock.withLock {
+            val owner = offlineDownloadOwnerResolver.currentOwnerKey()
+                ?: error("No owner key; cannot sync saved Bible content")
+            val allVerses = ArrayList<SavedVerse>(256)
+            var page = 1
+            var totalPages = 1
+            var serverTotal = 0
+            val perPage = 100
+            while (page <= totalPages && page <= MAX_PAGES_SAFETY) {
+                val body = bibleApi.listSavedVerses(
+                    page = page,
+                    perPage = perPage,
+                    search = null,
+                    languageCode = null,
+                    versionCode = null,
+                    bookNumber = null,
+                    chapterNumber = null,
+                    sort = "newest",
+                ).toDomainPage()
+                if (page == 1) serverTotal = body.total
+                allVerses.addAll(body.items)
+                totalPages = body.totalPages.coerceAtLeast(1)
+                val done = page >= totalPages || body.items.isEmpty()
+                if (done) break
+                page++
+            }
+            val collections = fetchAllCollectionsFromApi()
+            val collectionEntities = hydrateCollectionRowsWithDetails(owner, collections)
+            val verseEntities = allVerses.map { it.toEntity(owner) }
+            val meta = UserSavedContentMetaEntity(
+                ownerKey = owner,
+                savedVersesServerTotal = serverTotal.coerceAtLeast(allVerses.size),
+                lastSyncedAtEpochMs = System.currentTimeMillis(),
+            )
+            userSavedContentDao.replaceAllForOwner(owner, verseEntities, collectionEntities, meta)
+        }
+    }
+
+    override fun observeUserSavedContentSnapshot(): Flow<UserSavedContentSnapshot> =
+        offlineDownloadOwnerResolver.observeOwnerKey()
+            .flatMapLatest { owner ->
+                if (owner.isNullOrBlank()) {
+                    flowOf(UserSavedContentSnapshot(emptyList(), 0))
+                } else {
+                    combine(
+                        userSavedContentDao.observeSavedVerses(owner),
+                        userSavedContentDao.observeMeta(owner),
+                    ) { rows, meta ->
+                        val verses = rows.map { it.toSavedVerse() }
+                        UserSavedContentSnapshot(
+                            verses = verses,
+                            serverTotal = meta?.savedVersesServerTotal?.takeIf { it > 0 } ?: verses.size,
+                        )
+                    }
+                }
+            }
+
+    override fun observeUserCollectionSummariesForCache(): Flow<List<BibleCollection>> =
+        offlineDownloadOwnerResolver.observeOwnerKey()
+            .flatMapLatest { owner ->
+                if (owner.isNullOrBlank()) {
+                    flowOf(emptyList())
+                } else {
+                    userSavedContentDao.observeCollectionSummaries(owner).map { rows ->
+                        rows.map { it.toBibleCollection() }
+                    }
+                }
+            }
+
+    override suspend fun getCachedCollectionIdsOrdered(): List<String> {
+        val owner = offlineDownloadOwnerResolver.currentOwnerKey() ?: return emptyList()
+        return userSavedContentDao.getCollectionIdsOrdered(owner)
+    }
+
+    override suspend fun removeCachedSavedVerse(verseId: String) {
+        val owner = offlineDownloadOwnerResolver.currentOwnerKey() ?: return
+        val id = verseId.trim()
+        if (id.isEmpty()) return
+        userSavedContentDao.deleteSavedVerse(owner, id)
+    }
+
+    private suspend fun fetchAllCollectionsFromApi(): List<BibleCollection> {
+        val accumulated = mutableListOf<BibleCollection>()
+        var page = 1
+        var totalPages = 1
+        val perPage = 100
+        while (page <= totalPages && page <= MAX_PAGES_SAFETY) {
+            val http = bibleApi.listCollections(page = page, perPage = perPage)
+            if (!http.isSuccessful) {
+                error(
+                    http.errorBody()?.string()?.takeIf { it.isNotBlank() }
+                        ?: "Collections list HTTP ${http.code()}",
+                )
+            }
+            val raw = http.body()?.string().orEmpty()
+            val parsed = BibleCollectionsListParser.parse(gson, raw)
+            val chunk = parsed.items.mapNotNull { s ->
+                val id = s.id?.trim().orEmpty()
+                if (id.isEmpty()) return@mapNotNull null
+                BibleCollection(
+                    id = id,
+                    name = s.name?.trim().orEmpty().ifBlank { "Collection" },
+                    description = "",
+                    verseCount = s.verseCount ?: 0,
+                    createdAt = "",
+                    updatedAt = "",
+                    verses = emptyList(),
+                )
+            }
+            accumulated += chunk
+            totalPages = parsed.totalPages
+            val done = when {
+                chunk.isEmpty() -> true
+                page >= totalPages -> true
+                totalPages == 1 && chunk.size < perPage -> true
+                else -> false
+            }
+            if (done) break
+            page++
+        }
+        return accumulated.distinctBy { it.id }
+    }
+
+    private suspend fun hydrateCollectionRowsWithDetails(
+        owner: String,
+        summaries: List<BibleCollection>,
+    ): List<UserCollectionSummaryEntity> = coroutineScope {
+        if (summaries.isEmpty()) return@coroutineScope emptyList()
+        val sem = Semaphore(5)
+        summaries.mapIndexed { index, summary ->
+            async(Dispatchers.IO) {
+                sem.withPermit {
+                    val detail = runCatching {
+                        bibleApi.getCollectionDetail(summary.id).toDomainModel(gson)
+                    }.getOrNull()
+                    collectionEntityFromListAndDetail(owner, index, summary, detail)
+                }
+            }
+        }.awaitAll()
+    }
+
+    private fun collectionEntityFromListAndDetail(
+        owner: String,
+        index: Int,
+        listRow: BibleCollection,
+        detail: BibleCollection?,
+    ): UserCollectionSummaryEntity {
+        val mergedName = detail?.name?.trim()?.takeIf { it.isNotBlank() } ?: listRow.name
+        val mergedCount = when {
+            detail != null && detail.verseCount > 0 -> detail.verseCount
+            listRow.verseCount > 0 -> listRow.verseCount
+            detail != null -> detail.verses.size
+            else -> listRow.verseCount
+        }
+        val verses = detail?.verses.orEmpty()
+        val (pt, pr) = if (detail != null) previewPair(detail) else null to null
+        return UserCollectionSummaryEntity(
+            ownerKey = owner,
+            collectionId = listRow.id,
+            name = mergedName,
+            verseCount = mergedCount,
+            listOrdinal = index,
+            previewVerseText = pt,
+            previewVerseReference = pr,
+            cachedVerses = verses,
+        )
+    }
+
+    private fun previewPair(collection: BibleCollection): Pair<String?, String?> {
+        val verses = collection.verses
+        if (verses.isEmpty()) return null to null
+        val v = verses.maxWithOrNull(compareBy<SavedVerse>({ it.createdAt }, { it.id }))!!
+        val text = v.text.trim().takeIf { it.isNotBlank() }
+        val ref = v.verseReference.trim().takeIf { it.isNotBlank() }
+        return text to ref
+    }
+
+    private suspend fun persistCollectionDetailAfterNetworkFetch(owner: String, detail: BibleCollection) {
+        val existing = userSavedContentDao.getCollectionSummary(owner, detail.id)
+        val (pt, pr) = previewPair(detail)
+        userSavedContentDao.upsertCollectionSummary(
+            UserCollectionSummaryEntity(
+                ownerKey = owner,
+                collectionId = detail.id,
+                name = detail.name,
+                verseCount = detail.verseCount.takeIf { it > 0 } ?: detail.verses.size,
+                listOrdinal = existing?.listOrdinal ?: Int.MAX_VALUE,
+                previewVerseText = pt,
+                previewVerseReference = pr,
+                cachedVerses = detail.verses,
+            ),
+        )
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
     // Prefetch — runs silently in background at app startup
     // ─────────────────────────────────────────────────────────────────────────
 
     override suspend fun prefetchDefaultBible() {
         try {
-            // Ensure versions are cached
             val versions = listVersions().getOrNull() ?: return
             val default = versions.minByOrNull { it.sortOrder } ?: return
-
-            // Ensure books for the default version are cached
-            val booksAlreadyCached = bookDao.getByVersion(default.shortName)
-            val oldestAt = bookDao.oldestCachedAt(default.shortName) ?: 0L
-            if (booksAlreadyCached.isNotEmpty() && isFresh(oldestAt, CacheConfig.BIBLE_BOOKS_TTL_MS)) return
-
-            listBooks(default.shortName) // will cache internally
+            val code = default.shortName
+            if (offlineBibleRepository.hasFullOffline(code)) return
+            // Bypass TTL: always try to refresh the default version's book list at launch (Room fallback if offline).
+            runCatching { refreshBooksFromNetwork(code) }
         } catch (_: Exception) {
             // Prefetch failures are silent — the user can still load data on demand
         }
@@ -546,7 +755,13 @@ private fun BibleCollectionBodyDto.toDomain(gson: Gson): BibleCollection {
     val rid = id?.trim().orEmpty()
     val rname = name?.trim().orEmpty().ifBlank { "Collection" }
     require(rid.isNotEmpty()) { "collection id required" }
-    val verseList = parseCollectionVerses(items ?: verses, gson)
+    val verseJson = when {
+        items != null -> items
+        verses != null -> verses
+        previewVerses != null -> previewVerses
+        else -> null
+    }
+    val verseList = parseCollectionVerses(verseJson, gson)
     return BibleCollection(
         id = rid,
         name = rname,

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import android.content.Context
 import android.net.Uri
+import com.infaithlife.android.data.local.ProfileOfflineContentCache
 import com.infaithlife.android.data.remote.dto.UpdateMyProfileRequestDto
 import com.infaithlife.android.data.remote.dto.UserProfileResponseDto
 import com.infaithlife.android.domain.model.GoogleProfileSnapshot
@@ -41,6 +42,7 @@ class EditProfileViewModel @Inject constructor(
     private val userProfileRepository: UserProfileRepository,
     private val sessionRepository: SessionRepository,
     private val uploadRepository: UploadRepository,
+    private val profileOfflineContentCache: ProfileOfflineContentCache,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -61,9 +63,18 @@ class EditProfileViewModel @Inject constructor(
             result
                 .onSuccess { profile ->
                     _uiState.update { it.copy(loading = false, profile = profile, isVerified = profile.isVerified) }
+                    profileOfflineContentCache.writeEditProfile(profile, profile.isVerified)
                 }
                 .onFailure { e ->
-                    _uiState.update { it.copy(loading = false, errorMessage = e.userMessage(appContext)) }
+                    val cached = profileOfflineContentCache.readEditProfile()
+                    if (cached != null) {
+                        val (p, verified) = cached
+                        _uiState.update {
+                            it.copy(loading = false, profile = p, isVerified = verified, errorMessage = null)
+                        }
+                    } else {
+                        _uiState.update { it.copy(loading = false, errorMessage = e.userMessage(appContext)) }
+                    }
                 }
         }
     }
@@ -77,6 +88,7 @@ class EditProfileViewModel @Inject constructor(
             result
                 .onSuccess { profile ->
                     _uiState.update { it.copy(saving = false, profile = profile, isVerified = profile.isVerified) }
+                    profileOfflineContentCache.writeEditProfile(profile, profile.isVerified)
                     // Keep the rest of the app consistent (Profile header uses GoogleProfileSnapshot from DataStore).
                     val fullName: String? = profile.fullName
                     val firstName: String? = profile.firstName
@@ -150,6 +162,7 @@ class EditProfileViewModel @Inject constructor(
             result
                 .onSuccess { profile ->
                     _uiState.update { it.copy(saving = false, profile = profile, isVerified = profile.isVerified) }
+                    profileOfflineContentCache.writeEditProfile(profile, profile.isVerified)
                     val fullName: String? = profile.fullName
                     val firstName: String? = profile.firstName
                     val lastName: String? = profile.lastName

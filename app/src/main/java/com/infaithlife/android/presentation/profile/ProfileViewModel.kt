@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.R
 import com.infaithlife.android.domain.model.GoogleProfileSnapshot
+import com.infaithlife.android.data.local.ProfileOfflineContentCache
 import com.infaithlife.android.data.local.UserActivityCache
 import com.infaithlife.android.data.local.VerseCollectionsLocalStore
 import com.infaithlife.android.domain.model.UserActivityStats
@@ -51,6 +52,7 @@ class ProfileViewModel @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val userProfileRepository: UserProfileRepository,
     private val verseCollectionsLocalStore: VerseCollectionsLocalStore,
+    private val profileOfflineContentCache: ProfileOfflineContentCache,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -127,6 +129,7 @@ class ProfileViewModel @Inject constructor(
                         serverProfileJob?.cancel()
                         serverProfileJob = viewModelScope.launch { refreshServerProfileSnapshot(profile) }
                         loadPrivacyPreferences()
+                        viewModelScope.launch { restoreActivityStatsFromOfflineCache() }
                     }
                     syncVerseCollectionIdsFromServer()
                 }
@@ -147,11 +150,56 @@ class ProfileViewModel @Inject constructor(
             }.collect { _savedVersePlayback.value = it }
         }
         viewModelScope.launch {
-            verseCollectionsLocalStore.collectionIds.collectLatest { ids ->
-                refreshVerseCollectionsFromIds(ids)
-            }
+            combine(
+                sessionRepository.observeIsGuest(),
+                bibleRepository.observeUserSavedContentSnapshot(),
+                uiState.map { it.savedVersesSearchQuery to it.savedVersesFilters }.distinctUntilChanged(),
+            ) { guest, snap, filters -> Triple(guest, snap, filters) }
+                .collectLatest { (guest, snap, filters) ->
+                    if (guest) return@collectLatest
+                    val (q, f) = filters
+                    if (q.isNotBlank() || f.hasAnySelection) return@collectLatest
+                    val entries = snap.verses.map { it.toListEntry() }
+                    _uiState.update {
+                        it.copy(
+                            allSavedVerses = entries,
+                            savedVersesTotalCount = snap.serverTotal.coerceAtLeast(entries.size),
+                            allSavedVersesLoading = false,
+                            savedVersesError = null,
+                        )
+                    }
+                }
+        }
+        viewModelScope.launch {
+            combine(
+                sessionRepository.observeIsGuest(),
+                bibleRepository.observeUserCollectionSummariesForCache(),
+            ) { guest, cols -> guest to cols }
+                .collectLatest { (guest, cols) ->
+                    if (guest) return@collectLatest
+                    val items = cols.map { c ->
+                        val (pt, pr) = latestVersePreviewForList(c)
+                        BibleCollectionItem(
+                            id = c.id,
+                            name = c.name,
+                            previewVerseText = pt,
+                            previewVerseReference = pr,
+                            verseCount = c.verseCount.takeIf { it > 0 },
+                        )
+                    }
+                    _uiState.update {
+                        it.copy(verseCollections = items, collectionsLoading = false)
+                    }
+                }
         }
         refreshSavedVersesPreview()
+    }
+
+    fun refreshSavedContentFromServer() {
+        if (_uiState.value.isGuest) return
+        viewModelScope.launch {
+            bibleRepository.syncUserSavedBibleContentToLocal()
+        }
     }
 
     /**
@@ -160,11 +208,23 @@ class ProfileViewModel @Inject constructor(
      * Also runs when the session/profile updates (e.g. OAuth from the main graph).
      */
     private suspend fun syncVerseCollectionIdsFromServer() {
-        bibleRepository.listMyCollections().onSuccess { collections ->
-            val serverIds = collections.map { it.id }.toSet()
-            val existing = verseCollectionsLocalStore.collectionIds.first()
-            verseCollectionsLocalStore.replaceCollectionIds(serverIds.union(existing.toSet()))
-        }
+        bibleRepository.syncUserSavedBibleContentToLocal()
+            .onSuccess {
+                val fromRoom = bibleRepository.getCachedCollectionIdsOrdered()
+                val existing = verseCollectionsLocalStore.collectionIds.first()
+                verseCollectionsLocalStore.replaceCollectionIds(fromRoom.toSet().union(existing.toSet()))
+            }
+            .onFailure {
+                restoreVerseCollectionIdsFromOfflineCacheIfSessionEmpty()
+            }
+    }
+
+    /** Session store loses collection ids on logout; offline cache can repopulate them when the network list fails. */
+    private suspend fun restoreVerseCollectionIdsFromOfflineCacheIfSessionEmpty() {
+        if (verseCollectionsLocalStore.collectionIds.first().isNotEmpty()) return
+        val cached = profileOfflineContentCache.readCollections().orEmpty()
+        if (cached.isEmpty()) return
+        verseCollectionsLocalStore.replaceCollectionIds(cached.map { it.id })
     }
 
     private suspend fun fetchAndCacheActivityStats(initialSync: Boolean) {
@@ -172,6 +232,16 @@ class ProfileViewModel @Inject constructor(
             .onSuccess { stats ->
                 applyRemoteStatsIfChanged(stats, shimmerIfChanged = !initialSync)
             }
+            .onFailure {
+                restoreActivityStatsFromOfflineCache()
+            }
+    }
+
+    private suspend fun restoreActivityStatsFromOfflineCache() {
+        if (_uiState.value.isGuest) return
+        if (userActivityCache.read() != null) return
+        val disk = profileOfflineContentCache.readActivityStats() ?: return
+        userActivityCache.write(disk)
     }
 
     /**
@@ -194,6 +264,7 @@ class ProfileViewModel @Inject constructor(
         }
         try {
             userActivityCache.write(remote)
+            profileOfflineContentCache.writeActivityStats(remote)
             if (showShimmer) {
                 delay(ACTIVITY_SHIMMER_MIN_MS)
             }
@@ -217,12 +288,14 @@ class ProfileViewModel @Inject constructor(
                 if (_uiState.value.isGuest) return@launch
                 userActivityRepository.getMyActivityStats()
                     .onSuccess { applyRemoteStatsIfChanged(it, shimmerIfChanged = true) }
+                    .onFailure { restoreActivityStatsFromOfflineCache() }
 
                 delay(ACTIVITY_RECONCILE_MS)
                 ensureActive()
                 if (_uiState.value.isGuest) return@launch
                 userActivityRepository.getMyActivityStats()
                     .onSuccess { applyRemoteStatsIfChanged(it, shimmerIfChanged = true) }
+                    .onFailure { restoreActivityStatsFromOfflineCache() }
             } catch (e: CancellationException) {
                 _uiState.update { it.copy(activityStatsLoading = false) }
                 throw e
@@ -313,12 +386,12 @@ class ProfileViewModel @Inject constructor(
                         )
                     }
                 }
-                .onFailure { e ->
+                .onFailure {
                     _uiState.update {
                         it.copy(
                             preferencesLoaded = true,
                             preferencesLoading = false,
-                            preferencesError = e.userMessage(appContext),
+                            preferencesError = null,
                         )
                     }
                 }
@@ -406,7 +479,20 @@ class ProfileViewModel @Inject constructor(
 
     fun refreshSavedVersesPreview() {
         viewModelScope.launch {
-            _uiState.update { it.copy(savedVersesPreviewLoading = true, savedVersesError = null) }
+            val seed = profileOfflineContentCache.readSavedVerses()
+            if (seed != null) {
+                val (verses, total) = seed
+                _uiState.update {
+                    it.copy(
+                        latestSavedVerse = verses.firstOrNull(),
+                        savedVersesTotalCount = total.coerceAtLeast(verses.size),
+                        savedVersesPreviewLoading = true,
+                        savedVersesError = null,
+                    )
+                }
+            } else {
+                _uiState.update { it.copy(savedVersesPreviewLoading = true, savedVersesError = null) }
+            }
             bibleRepository.listSavedVerses(page = 1, perPage = 1, sort = "newest")
                 .onSuccess { page ->
                     _uiState.update {
@@ -419,11 +505,24 @@ class ProfileViewModel @Inject constructor(
                     }
                 }
                 .onFailure { e ->
-                    _uiState.update {
-                        it.copy(
-                            savedVersesPreviewLoading = false,
-                            savedVersesError = e.userMessage(appContext),
-                        )
+                    val cached = profileOfflineContentCache.readSavedVerses()
+                    if (cached != null) {
+                        val (verses, total) = cached
+                        _uiState.update {
+                            it.copy(
+                                savedVersesPreviewLoading = false,
+                                savedVersesError = null,
+                                latestSavedVerse = verses.firstOrNull(),
+                                savedVersesTotalCount = total,
+                            )
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                savedVersesPreviewLoading = false,
+                                savedVersesError = e.userMessage(appContext),
+                            )
+                        }
                     }
                 }
         }
@@ -517,6 +616,7 @@ class ProfileViewModel @Inject constructor(
             val result = bibleRepository.createCollection(name = name, description = "")
             result.onSuccess { created ->
                 verseCollectionsLocalStore.rememberCollectionId(created.id)
+                launch { bibleRepository.syncUserSavedBibleContentToLocal() }
             }
             _uiState.update { it.copy(collectionsMutating = false) }
             onResult(result.map { it.id })
@@ -539,9 +639,7 @@ class ProfileViewModel @Inject constructor(
             _uiState.update { it.copy(collectionsMutating = false) }
             if (r.isSuccess) {
                 onResult(r)
-                launch {
-                    refreshVerseCollectionsFromIds(verseCollectionsLocalStore.collectionIds.first())
-                }
+                launch { bibleRepository.syncUserSavedBibleContentToLocal() }
                 return@launch
             }
             onResult(r)
@@ -550,10 +648,26 @@ class ProfileViewModel @Inject constructor(
 
     fun openCollectionDetail(collection: BibleCollectionItem) {
         viewModelScope.launch {
-            val cached = collectionDetailCache[collection.id]
+            val roomDetail = bibleRepository.peekCachedCollectionDetail(collection.id)
+            val roomVerses = roomDetail?.verses?.map { v -> v.toListEntry() }
+            val mem = collectionDetailCache[collection.id]
+            val disk = profileOfflineContentCache.readCollectionVerses(collection.id)
+            val cached = mem ?: disk ?: roomVerses
+            val header = if (roomDetail != null) {
+                val (pt, pr) = latestVersePreviewForList(roomDetail)
+                BibleCollectionItem(
+                    id = roomDetail.id,
+                    name = roomDetail.name,
+                    previewVerseText = pt,
+                    previewVerseReference = pr,
+                    verseCount = roomDetail.verseCount.takeIf { it > 0 },
+                )
+            } else {
+                collection
+            }
             _uiState.update {
                 it.copy(
-                    openCollectionDetail = collection,
+                    openCollectionDetail = header,
                     collectionDetailLoading = cached == null,
                     collectionDetailError = null,
                     collectionDetailVerses = cached ?: emptyList(),
@@ -563,6 +677,7 @@ class ProfileViewModel @Inject constructor(
                 onSuccess = { detail ->
                     val mapped = detail.verses.map { v -> v.toListEntry() }
                     collectionDetailCache[collection.id] = mapped
+                    profileOfflineContentCache.writeCollectionVerses(collection.id, mapped)
                     _uiState.update {
                         it.copy(
                             openCollectionDetail = BibleCollectionItem(
@@ -570,6 +685,7 @@ class ProfileViewModel @Inject constructor(
                                 name = detail.name,
                                 previewVerseText = latestVersePreviewForList(detail).first,
                                 previewVerseReference = latestVersePreviewForList(detail).second,
+                                verseCount = detail.verseCount.takeIf { it > 0 },
                             ),
                             collectionDetailVerses = mapped,
                             collectionDetailLoading = false,
@@ -578,11 +694,20 @@ class ProfileViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    _uiState.update {
-                        it.copy(
-                            collectionDetailLoading = false,
-                            collectionDetailError = e.userMessage(appContext),
-                        )
+                    if (cached != null) {
+                        _uiState.update {
+                            it.copy(
+                                collectionDetailLoading = false,
+                                collectionDetailError = null,
+                            )
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                collectionDetailLoading = false,
+                                collectionDetailError = e.userMessage(appContext),
+                            )
+                        }
                     }
                 },
             )
@@ -643,6 +768,8 @@ class ProfileViewModel @Inject constructor(
                         )
                     }
                     collectionDetailCache[collectionId] = updatedDetailVerses
+                    profileOfflineContentCache.writeCollectionVerses(collectionId, updatedDetailVerses)
+                    launch { bibleRepository.syncUserSavedBibleContentToLocal() }
                 },
                 onFailure = { e ->
                     _uiState.update {
@@ -664,6 +791,7 @@ class ProfileViewModel @Inject constructor(
             bibleRepository.deleteCollection(id).fold(
                 onSuccess = {
                     collectionDetailCache.remove(id)
+                    profileOfflineContentCache.removeCollectionFromCache(id)
                     verseCollectionsLocalStore.removeCollectionId(id)
                     _uiState.update {
                         it.copy(
@@ -674,6 +802,7 @@ class ProfileViewModel @Inject constructor(
                             verseCollections = it.verseCollections.filterNot { c -> c.id == id },
                         )
                     }
+                    launch { bibleRepository.syncUserSavedBibleContentToLocal() }
                 },
                 onFailure = { e ->
                     _uiState.update {
@@ -708,45 +837,8 @@ class ProfileViewModel @Inject constructor(
                 }
             }
             _uiState.update { it.copy(collectionsMutating = false) }
-            refreshVerseCollectionsFromIds(verseCollectionsLocalStore.collectionIds.first())
+            bibleRepository.syncUserSavedBibleContentToLocal()
             onResult(Result.success(Unit))
-        }
-    }
-
-    private suspend fun refreshVerseCollectionsFromIds(ids: List<String>) {
-        if (ids.isEmpty()) {
-            _uiState.update {
-                it.copy(
-                    verseCollections = emptyList(),
-                    collectionsLoading = false,
-                )
-            }
-            return
-        }
-        _uiState.update { it.copy(collectionsLoading = true) }
-        val rows = mutableListOf<Pair<BibleCollectionItem, String>>()
-        for (id in ids) {
-            bibleRepository.getCollectionDetail(id).fold(
-                onSuccess = { c ->
-                    val (previewText, previewRef) = latestVersePreviewForList(c)
-                    rows += BibleCollectionItem(
-                        id = c.id,
-                        name = c.name,
-                        previewVerseText = previewText,
-                        previewVerseReference = previewRef,
-                    ) to c.updatedAt
-                },
-                onFailure = {
-                    rows += BibleCollectionItem(
-                        id = id,
-                        name = appContext.getString(R.string.profile_collection_list_placeholder),
-                    ) to ""
-                },
-            )
-        }
-        val sorted = rows.sortedByDescending { it.second }.map { it.first }
-        _uiState.update {
-            it.copy(verseCollections = sorted, collectionsLoading = false)
         }
     }
 
@@ -785,6 +877,7 @@ class ProfileViewModel @Inject constructor(
                 refreshSavedVersesPreview()
             } else {
                 _uiState.update { it.copy(savedVersesMutating = false) }
+                bibleRepository.removeCachedSavedVerse(verseId)
                 refreshSavedVersesPreview()
             }
         }
@@ -792,10 +885,44 @@ class ProfileViewModel @Inject constructor(
 
     private fun loadSavedVersesWithFilters(search: String, filters: SavedVersesFilters) {
         viewModelScope.launch {
-            _uiState.update { it.copy(allSavedVersesLoading = true, savedVersesError = null) }
+            val defaultFilters = search.isBlank() && !filters.hasAnySelection
+            if (defaultFilters) {
+                _uiState.update {
+                    it.copy(
+                        allSavedVersesLoading = true,
+                        savedVersesError = null,
+                    )
+                }
+                bibleRepository.syncUserSavedBibleContentToLocal()
+                    .onFailure { e ->
+                        _uiState.update {
+                            it.copy(
+                                allSavedVersesLoading = false,
+                                savedVersesError = e.userMessage(appContext)
+                                    ?: appContext.getString(R.string.bible_verses_load_error),
+                            )
+                        }
+                    }
+                    .onSuccess {
+                        _uiState.update {
+                            it.copy(
+                                allSavedVersesLoading = false,
+                                savedVersesError = null,
+                            )
+                        }
+                    }
+                return@launch
+            }
+            _uiState.update {
+                it.copy(
+                    allSavedVersesLoading = true,
+                    savedVersesError = null,
+                )
+            }
             val collected = mutableListOf<SavedVerseListEntry>()
             var pageNumber = 1
             var totalPages = 1
+            var serverTotalCount = 0
             while (pageNumber <= totalPages) {
                 val result = bibleRepository.listSavedVerses(
                     page = pageNumber,
@@ -818,14 +945,17 @@ class ProfileViewModel @Inject constructor(
                 }
                 val page = result.getOrThrow()
                 totalPages = page.totalPages.coerceAtLeast(1)
+                serverTotalCount = page.total.coerceAtLeast(0)
                 collected += page.items.map { it.toListEntry() }
                 pageNumber++
             }
+            profileOfflineContentCache.writeSavedVerses(collected, serverTotalCount.coerceAtLeast(collected.size))
             _uiState.update {
                 it.copy(
                     allSavedVerses = collected,
                     allSavedVersesLoading = false,
                     savedVersesError = null,
+                    savedVersesTotalCount = serverTotalCount.coerceAtLeast(collected.size),
                 )
             }
         }

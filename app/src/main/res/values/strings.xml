@@ -178,6 +178,10 @@
     <string name="profile_saved_verses_empty">No saved verses</string>
     <string name="profile_saved_collections_loading">Loading collections…</string>
     <string name="profile_saved_collections_empty">No collections yet</string>
+    <plurals name="profile_collection_row_verse_count">
+        <item quantity="one">%d verse</item>
+        <item quantity="other">%d verses</item>
+    </plurals>
     <string name="profile_collection_list_placeholder">Collection</string>
     <string name="profile_collection_action_failed">Couldn\'t complete that. Try again.</string>
     <string name="profile_collection_added_toast">Added to %1$s</string>
@@ -375,6 +379,11 @@
     <string name="bible_timer_45_min">45 min</string>
     <string name="bible_timer_1_hr">1 hr</string>
     <string name="bible_timer_custom_time">Custom time</string>
+    <string name="bible_timer_custom_minutes_hint">Minutes</string>
+    <string name="bible_timer_started_minutes">Playback will pause in %1$d minutes.</string>
+    <string name="bible_timer_started_chapters">Playback will pause after %1$d chapter(s).</string>
+    <string name="bible_timer_custom_minutes_invalid">Enter a number of minutes between 1 and 1440.</string>
+    <string name="bible_timer_stopped_message">Timer off — playback won\'t pause automatically.</string>
     <string name="bible_timer_end_of_chapter">End of chapter</string>
     <string name="bible_timer_end_of_n_chapters">End of %1$d chapters</string>
     <string name="bible_timer_includes_current_chapter">Includes your current chapter</string>

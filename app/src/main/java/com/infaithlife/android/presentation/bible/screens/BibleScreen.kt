@@ -147,6 +147,7 @@ fun BibleScreen(
     var showTimerSheet by rememberSaveable { mutableStateOf(false) }
     var bibleTimerOptionName by rememberSaveable { mutableStateOf(BibleTimerOption.MIN_45.name) }
     var bibleTimerChapterCount by rememberSaveable { mutableStateOf(1) }
+    var bibleTimerCustomMinutesText by rememberSaveable { mutableStateOf("30") }
     var playbackSpeed by rememberSaveable { mutableStateOf(1f) }
     var showCarMode by rememberSaveable { mutableStateOf(false) }
     var showSavePanel by rememberSaveable { mutableStateOf(false) }
@@ -342,7 +343,7 @@ fun BibleScreen(
 
     val timerEndOfChapterCountMax = remember(selectedChapter, maxChapterForNav) {
         val sc = selectedChapter ?: 1
-        minOf(5, maxChapterForNav - sc + 1).coerceAtLeast(1)
+        (maxChapterForNav - sc + 1).coerceAtLeast(1)
     }
 
     val chapterContentLoading = chapterContentAligned && booksState.chapterContentLoading
@@ -448,7 +449,7 @@ fun BibleScreen(
     LaunchedEffect(maxChapterForNav, selectedChapter, bibleTimerOptionName) {
         if (bibleTimerOptionName != BibleTimerOption.END_OF_CHAPTERS.name) return@LaunchedEffect
         val sc = selectedChapter ?: return@LaunchedEffect
-        val cap = minOf(5, maxChapterForNav - sc + 1).coerceAtLeast(1)
+        val cap = (maxChapterForNav - sc + 1).coerceAtLeast(1)
         if (bibleTimerChapterCount > cap) {
             bibleTimerChapterCount = cap
         }
@@ -903,20 +904,28 @@ fun BibleScreen(
             onTimerOptionSelected = { bibleTimerOptionName = it.name },
             timerEndOfChapterCount = bibleTimerChapterCount,
             onTimerEndOfChapterCountChange = { bibleTimerChapterCount = it },
+            timerCustomMinutesText = bibleTimerCustomMinutesText,
+            onTimerCustomMinutesTextChange = { bibleTimerCustomMinutesText = it },
             onTimerStart = {
+                var closeTimerSheet = true
                 when (bibleTimerOption) {
                     BibleTimerOption.OFF, BibleTimerOption.ON -> {
                         bibleBooksViewModel.startTimer(BibleTimerOption.OFF)
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.bible_timer_stopped_message),
+                            Toast.LENGTH_SHORT,
+                        ).show()
                     }
                     BibleTimerOption.END_OF_CHAPTERS -> {
                         val bn = selectedBookNumber
                         val sc = selectedChapter
                         if (bn != null && sc != null) {
                             val remainingInBook = (maxChapterForNav - sc + 1).coerceAtLeast(1)
-                            val n = minOf(bibleTimerChapterCount, 5, remainingInBook)
+                            val n = minOf(bibleTimerChapterCount, remainingInBook)
                             bibleBooksViewModel.startTimer(
                                 BibleTimerOption.END_OF_CHAPTERS,
-                                n,
+                                chaptersCount = n,
                             ) {
                                 val c = selectedChapter
                                 if (c != null && c < maxChapterForNav) {
@@ -932,13 +941,53 @@ fun BibleScreen(
                                     bibleBooksViewModel.startTimer(BibleTimerOption.OFF)
                                 }
                             }
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.bible_timer_started_chapters, n),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }
+                    BibleTimerOption.CUSTOM -> {
+                        val m = bibleTimerCustomMinutesText.toIntOrNull()
+                        if (m == null || m !in 1..24 * 60) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.bible_timer_custom_minutes_invalid),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                            closeTimerSheet = false
+                        } else {
+                            bibleBooksViewModel.startTimer(
+                                BibleTimerOption.CUSTOM,
+                                customMinutes = m,
+                            )
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.bible_timer_started_minutes, m),
+                                Toast.LENGTH_SHORT,
+                            ).show()
                         }
                     }
                     else -> {
                         bibleBooksViewModel.startTimer(bibleTimerOption)
+                        val presetMins = when (bibleTimerOption) {
+                            BibleTimerOption.MIN_15 -> 15
+                            BibleTimerOption.MIN_20 -> 20
+                            BibleTimerOption.MIN_45 -> 45
+                            BibleTimerOption.HOUR_1 -> 60
+                            else -> null
+                        }
+                        if (presetMins != null) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.bible_timer_started_minutes, presetMins),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
                     }
                 }
-                showTimerSheet = false
+                if (closeTimerSheet) showTimerSheet = false
             },
             showMainPlayerShimmer = listenMainPlayerShimmer,
             timerEndOfChapterCountMax = timerEndOfChapterCountMax,
