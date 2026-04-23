@@ -1,6 +1,7 @@
 package com.infaithlife.android.data.alarm
 
 import android.app.NotificationChannel
+import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -79,12 +80,22 @@ class AlarmRingService : Service() {
         createNotificationChannel()
         startForeground(AlarmRingNotificationIds.NOTIFICATION_ID, buildNotification(title, b))
 
-        val ringUiIntent = Intent(this, AlarmRingActivity::class.java)
-        ringUiIntent.setFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP,
-        )
-        ringUiIntent.putExtras(Bundle(b))
-        startActivity(ringUiIntent)
+        val keyguard = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
+        val isLocked = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            keyguard.isDeviceLocked
+        } else {
+            @Suppress("DEPRECATION")
+            keyguard.isKeyguardLocked
+        }
+        if (isLocked) {
+            val ringUiIntent = Intent(this, AlarmRingActivity::class.java)
+            ringUiIntent.setFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP,
+            )
+            ringUiIntent.addFlags(Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or Intent.FLAG_ACTIVITY_NO_HISTORY)
+            ringUiIntent.putExtras(Bundle(b))
+            startActivity(ringUiIntent)
+        }
 
         val mediaUri = resolveAlarmMediaUri(localPath, trackUrl)
         if (mediaUri != null) {
@@ -132,6 +143,7 @@ class AlarmRingService : Service() {
                 }
             } finally {
                 alarmRingSessionStore.clear()
+                sendBroadcast(Intent(ACTION_RING_SESSION_ENDED))
                 withContext(Dispatchers.Main) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
@@ -163,6 +175,7 @@ class AlarmRingService : Service() {
                 alarm?.let { alarmScheduler.schedule(it) }
             } finally {
                 alarmRingSessionStore.clear()
+                sendBroadcast(Intent(ACTION_RING_SESSION_ENDED))
                 withContext(Dispatchers.Main) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
@@ -267,6 +280,7 @@ class AlarmRingService : Service() {
     companion object {
         const val ACTION_STOP = "com.infaithlife.ALARM_STOP"
         const val ACTION_SNOOZE = "com.infaithlife.ALARM_SNOOZE"
+        const val ACTION_RING_SESSION_ENDED = "com.infaithlife.ALARM_RING_SESSION_ENDED"
     }
 }
 

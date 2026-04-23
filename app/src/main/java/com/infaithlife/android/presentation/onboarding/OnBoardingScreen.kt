@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,103 +62,125 @@ fun OnBoardingScreen(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .verticalScroll(scroll)
-                .padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(38.dp))
+            val compactHeight = maxHeight < 720.dp
+            val veryCompactHeight = maxHeight < 640.dp
+            val needsScroll = maxHeight < 760.dp
+            val horizontalPadding = if (maxWidth < 360.dp) 16.dp else 24.dp
+            val logoW = if (compactHeight) 150.dp else 175.dp
+            val logoH = if (compactHeight) 140.dp else 165.dp
+            val titleSize = if (compactHeight) 24.sp else 26.sp
+            val topGap = if (veryCompactHeight) 12.dp else 20.dp
+            val afterLogoGap = if (compactHeight) 10.dp else 40.dp
+            val sectionGap = if (compactHeight) 10.dp else 13.dp
+            val ctaTopGap = if (compactHeight) 18.dp else 20.dp
+            val bottomGap = if (compactHeight) 12.dp else 20.dp
 
-            Image(
-                painter = painterResource(logoRes),
-                contentDescription = stringResource(R.string.onboarding_logo_content_description),
+            Column(
                 modifier = Modifier
-                    .width(175.dp)
-                    .height(165.dp),
-                contentScale = ContentScale.Fit
-            )
-
-            Spacer(modifier = Modifier.height(50.dp))
-
-            Text(
-                text = stringResource(R.string.onboarding_welcome_title),
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontFamily = OnboardingPlayfairDisplay,
-                    fontWeight = FontWeight.Bold
-                ),
-                fontSize = 30.sp,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = stringResource(R.string.onboarding_welcome_subtitle),
-                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = OnboardingInter),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(36.dp))
-
-            OnboardingFeatureCard(
-                iconRes = R.drawable.ic_book,
-                title = stringResource(R.string.onboarding_feature_daily_title),
-                body = stringResource(R.string.onboarding_feature_daily_body)
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            OnboardingFeatureCard(
-                iconRes = R.drawable.ic_calendar,
-                title = stringResource(R.string.onboarding_feature_calendar_title),
-                body = stringResource(R.string.onboarding_feature_calendar_body)
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            OnboardingFeatureCard(
-                iconRes = R.drawable.ic_heart,
-                title = stringResource(R.string.onboarding_feature_alarm_title),
-                body = stringResource(R.string.onboarding_feature_alarm_body)
-            )
-
-            Spacer(modifier = Modifier.height(36.dp))
-
-            Button(
-                onClick = onNext,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+                    .fillMaxSize()
+                    .then(if (needsScroll) Modifier.verticalScroll(scroll) else Modifier)
+                    .padding(horizontal = horizontalPadding),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = stringResource(R.string.onboarding_next),
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = OnboardingInter,
-                        fontWeight = FontWeight.Bold
-                    )
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Icon(
-                    painter = painterResource(R.drawable.ic_arrow_next),
-                    contentDescription = stringResource(R.string.onboarding_next_content_description),
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+                Spacer(modifier = Modifier.height(topGap))
 
-            Spacer(modifier = Modifier.height(24.dp))
+                Image(
+                    painter = painterResource(logoRes),
+                    contentDescription = stringResource(R.string.onboarding_logo_content_description),
+                    modifier = Modifier
+                        .width(logoW)
+                        .height(logoH),
+                    contentScale = ContentScale.Fit
+                )
+
+                Spacer(modifier = Modifier.height(afterLogoGap))
+
+                Text(
+                    text = stringResource(R.string.onboarding_welcome_title),
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontFamily = OnboardingPlayfairDisplay,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    fontSize = titleSize,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(sectionGap))
+
+                Text(
+                    text = stringResource(R.string.onboarding_welcome_subtitle),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = OnboardingInter),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(if (compactHeight) 16.dp else 36.dp))
+
+                OnboardingFeatureCard(
+                    iconRes = R.drawable.ic_book,
+                    title = stringResource(R.string.onboarding_feature_daily_title),
+                    body = stringResource(R.string.onboarding_feature_daily_body)
+                )
+
+                Spacer(modifier = Modifier.height(sectionGap))
+
+                OnboardingFeatureCard(
+                    iconRes = R.drawable.ic_calendar,
+                    title = stringResource(R.string.onboarding_feature_calendar_title),
+                    body = stringResource(R.string.onboarding_feature_calendar_body)
+                )
+
+                Spacer(modifier = Modifier.height(sectionGap))
+
+                OnboardingFeatureCard(
+                    iconRes = R.drawable.ic_heart,
+                    title = stringResource(R.string.onboarding_feature_alarm_title),
+                    body = stringResource(R.string.onboarding_feature_alarm_body)
+                )
+
+                if (!needsScroll) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+
+                Spacer(modifier = Modifier.height(ctaTopGap))
+
+                Button(
+                    onClick = onNext,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.onboarding_next),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = OnboardingInter,
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_next),
+                        contentDescription = stringResource(R.string.onboarding_next_content_description),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(bottomGap))
+            }
         }
     }
 }

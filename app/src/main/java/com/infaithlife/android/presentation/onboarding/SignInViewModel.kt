@@ -61,11 +61,7 @@ class SignInViewModel @Inject constructor(
                 onSuccess = {
                     _uiState.update { it.copy(isGoogleLoading = false) }
                     launch { fcmRepository.uploadCurrentToken() }
-                    if (googleOnly) {
-                        _events.send(SignInEvent.CompletedFromMain)
-                    } else {
-                        _events.send(SignInEvent.NavigateToInterests)
-                    }
+                    _events.send(SignInEvent.NavigateToInterests)
                 },
                 onFailure = { e ->
                     _uiState.update {

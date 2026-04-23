@@ -2,6 +2,7 @@ package com.infaithlife.android.presentation.bible.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,9 +34,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -64,9 +71,16 @@ fun BibleSearchOverlay(
     val onBackground = MaterialTheme.colorScheme.onBackground
     val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
     val borderColor = primary.copy(alpha = if (isDark) 0.45f else 0.5f)
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(versionCode) {
         viewModel.setVersionCode(versionCode)
+    }
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+        keyboardController?.show()
     }
 
     val listState = rememberLazyListState()
@@ -93,6 +107,12 @@ fun BibleSearchOverlay(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTapGestures(onTap = {
+                        focusManager.clearFocus(force = true)
+                        keyboardController?.hide()
+                    })
+                }
                 .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
             Row(
@@ -122,7 +142,9 @@ fun BibleSearchOverlay(
             OutlinedTextField(
                 value = ui.queryInput,
                 onValueChange = viewModel::onQueryChange,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester),
                 singleLine = false,
                 maxLines = 3,
                 placeholder = {
@@ -221,6 +243,18 @@ private fun BibleSearchHitRow(
     primary: androidx.compose.ui.graphics.Color,
     onClick: () -> Unit,
 ) {
+    val isBookResult = hit.verseId.startsWith("book_")
+    val isChapterResult = hit.verseId.startsWith("chapter_")
+    val titleText = when {
+        isBookResult -> "${hit.bookName} · ${hit.versionCode}"
+        isChapterResult -> "Chapter-${hit.chapterNumber} ${hit.bookName} · ${hit.versionCode}"
+        else -> "${hit.bookName} ${hit.chapterNumber}:${hit.verseNumber} · ${hit.versionCode}"
+    }
+    val bodyText = when {
+        isBookResult -> "Open book"
+        isChapterResult -> "Open chapter"
+        else -> hit.text
+    }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -232,7 +266,7 @@ private fun BibleSearchHitRow(
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             Text(
-                text = "${hit.bookName} ${hit.chapterNumber}:${hit.verseNumber} · ${hit.versionCode}",
+                text = titleText,
                 style = MaterialTheme.typography.titleSmall.copy(fontFamily = OnboardingInter),
                 color = primary,
                 fontWeight = FontWeight.SemiBold,
@@ -242,7 +276,7 @@ private fun BibleSearchHitRow(
             HorizontalDivider(color = onBackground.copy(alpha = 0.08f))
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = hit.text,
+                text = bodyText,
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
                 color = onBackground,
                 fontSize = 14.sp,

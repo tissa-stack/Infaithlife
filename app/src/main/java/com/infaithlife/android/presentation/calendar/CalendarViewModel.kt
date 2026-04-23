@@ -35,6 +35,8 @@ class CalendarViewModel @Inject constructor(
     private val calendarRepository: CalendarRepository,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
+    private val monthCache = linkedMapOf<Pair<Int, Int>, List<CalendarItemDto>>()
+    private val maxCachedMonths = 13
 
     private val _uiState = MutableStateFlow(
         Calendar.getInstance().let { now ->
@@ -58,12 +60,10 @@ class CalendarViewModel @Inject constructor(
         cal.add(Calendar.MONTH, -1)
         val newYear = cal.get(Calendar.YEAR)
         val newMonth = cal.get(Calendar.MONTH)
-        // Clear stale items immediately so the shimmer fills the grid right away.
         _uiState.update {
             it.copy(
                 displayYear = newYear,
                 displayMonth = newMonth,
-                monthItems = emptyList(),
                 isLoadingMonth = true,
                 monthError = null,
                 selectedDate = null,
@@ -82,7 +82,6 @@ class CalendarViewModel @Inject constructor(
             it.copy(
                 displayYear = newYear,
                 displayMonth = newMonth,
-                monthItems = emptyList(),
                 isLoadingMonth = true,
                 monthError = null,
                 selectedDate = null,
@@ -116,6 +115,17 @@ class CalendarViewModel @Inject constructor(
      * stale state from a previous coroutine still in the queue.
      */
     private fun loadMonthCalendar(month: Int, year: Int) {
+        val key = year to month
+        monthCache[key]?.let { cached ->
+            _uiState.update {
+                it.copy(
+                    monthItems = cached,
+                    isLoadingMonth = false,
+                    monthError = null,
+                )
+            }
+            return
+        }
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoadingMonth = true, monthError = null) }
@@ -123,7 +133,9 @@ class CalendarViewModel @Inject constructor(
                 month = month + 1,   // API is 1-based; Calendar.MONTH is 0-based
                 year = year,
             ).onSuccess { items ->
+                cacheMonth(year = year, month = month, items = items)
                 _uiState.update { it.copy(monthItems = items, isLoadingMonth = false) }
+                prefetchAdjacentMonths(year = year, month = month)
             }.onFailure { error ->
                 _uiState.update {
                     it.copy(
@@ -131,6 +143,31 @@ class CalendarViewModel @Inject constructor(
                         isLoadingMonth = false,
                         monthError = error.userMessage(appContext),
                     )
+                }
+            }
+        }
+    }
+
+    private fun cacheMonth(year: Int, month: Int, items: List<CalendarItemDto>) {
+        monthCache[year to month] = items
+        while (monthCache.size > maxCachedMonths) {
+            val firstKey = monthCache.keys.firstOrNull() ?: break
+            monthCache.remove(firstKey)
+        }
+    }
+
+    private fun prefetchAdjacentMonths(year: Int, month: Int) {
+        val offsets = listOf(-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6)
+        offsets.forEach { offset ->
+            val cal = calendarOf(year, month)
+            cal.add(Calendar.MONTH, offset)
+            val y = cal.get(Calendar.YEAR)
+            val m = cal.get(Calendar.MONTH)
+            val key = y to m
+            if (monthCache.containsKey(key)) return@forEach
+            viewModelScope.launch {
+                calendarRepository.getMonthCalendar(month = m + 1, year = y).onSuccess { items ->
+                    cacheMonth(year = y, month = m, items = items)
                 }
             }
         }

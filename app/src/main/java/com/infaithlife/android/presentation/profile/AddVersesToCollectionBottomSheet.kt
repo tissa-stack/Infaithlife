@@ -237,8 +237,8 @@ fun AddVersesToCollectionSheetContent(
                     items(collections, key = { it.id }) { collection ->
                         AddVersesCollectionPickRow(
                             collectionName = collection.name,
-                            previewVerseText = previewVerseText,
-                            previewVerseReference = previewVerseReference,
+                            previewVerseText = collection.previewVerseText,
+                            previewVerseReference = collection.previewVerseReference,
                             themeColors = themeColors,
                             primaryAccent = primary,
                             onClick = {
@@ -597,8 +597,8 @@ fun CreateVerseCollectionNameBottomSheet(
 @Composable
 private fun AddVersesCollectionPickRow(
     collectionName: String,
-    previewVerseText: String,
-    previewVerseReference: String,
+    previewVerseText: String?,
+    previewVerseReference: String?,
     themeColors: AddVersesSheetThemeColors,
     primaryAccent: Color,
     onClick: () -> Unit,
@@ -631,33 +631,36 @@ private fun AddVersesCollectionPickRow(
             )
         }
         Spacer(modifier = Modifier.width(10.dp))
-        Box(
-            modifier = Modifier
-                .width(120.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(themeColors.previewBg)
-                .padding(horizontal = 8.dp, vertical = 6.dp)
-        ) {
-            Column {
-                Text(
-                    text = previewVerseText,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = OnboardingPlayfairDisplay),
-                    color = themeColors.previewVerseText,
-                    maxLines = 3,
-                    fontSize = 10.sp,
-                    lineHeight = 14.sp
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
+        val hasPreview = !previewVerseText.isNullOrBlank() || !previewVerseReference.isNullOrBlank()
+        if (hasPreview) {
+            Box(
+                modifier = Modifier
+                    .width(120.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(themeColors.previewBg)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            ) {
+                Column {
                     Text(
-                        text = previewVerseReference,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = OnboardingInter),
-                        color = themeColors.previewReference,
-                        fontSize = 10.sp
+                        text = previewVerseText.orEmpty(),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = OnboardingPlayfairDisplay),
+                        color = themeColors.previewVerseText,
+                        maxLines = 3,
+                        fontSize = 10.sp,
+                        lineHeight = 14.sp
                     )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        Text(
+                            text = previewVerseReference.orEmpty(),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = OnboardingInter),
+                            color = themeColors.previewReference,
+                            fontSize = 10.sp
+                        )
+                    }
                 }
             }
         }

@@ -145,7 +145,7 @@ fun PrivacySettingsScreen(
                 subtitle = stringResource(R.string.profile_privacy_activity_tracking_subtitle),
                 checked = privacyData,
                 onCheckedChange = onPrivacyDataChanged,
-                enabled = !saving && !deleteInProgress,
+                enabled = !deleteInProgress,
                 primary = primary,
                 onBackground = onBackground
             )
@@ -155,7 +155,7 @@ fun PrivacySettingsScreen(
                 subtitle = stringResource(R.string.profile_privacy_location_access_subtitle),
                 checked = privacyLocation,
                 onCheckedChange = onPrivacyLocationChanged,
-                enabled = !saving && !deleteInProgress,
+                enabled = !deleteInProgress,
                 primary = primary,
                 onBackground = onBackground
             )
@@ -174,7 +174,7 @@ fun PrivacySettingsScreen(
                     subtitle = stringResource(R.string.profile_privacy_marketing_emails_subtitle),
                     checked = privacyMarketing,
                     onCheckedChange = onPrivacyMarketingChanged,
-                    enabled = !saving && !deleteInProgress,
+                    enabled = !deleteInProgress,
                     primary = primary,
                     onBackground = onBackground
                 )

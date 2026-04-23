@@ -161,18 +161,21 @@ class BibleBooksViewModel @Inject constructor(
     fun loadBooks(versionCode: String) {
         viewModelScope.launch {
             val v = versionCode.trim()
+            val snap = _uiState.value
+            if (booksCacheVersion == v && snap.books.isNotEmpty() && snap.loadError == null) {
+                return@launch
+            }
             booksCacheVersion = v
-            _uiState.update {
-                BibleBooksUiState(
+            _uiState.update { s ->
+                s.copy(
                     isLoading = true,
                     loadError = null,
-                    books = emptyList(),
                 )
             }
             bibleRepository.listBooks(v).fold(
                 onSuccess = { books ->
-                    _uiState.update {
-                        BibleBooksUiState(
+                    _uiState.update { s ->
+                        s.copy(
                             isLoading = false,
                             loadError = null,
                             books = books,
@@ -180,11 +183,10 @@ class BibleBooksViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    _uiState.update {
-                        BibleBooksUiState(
+                    _uiState.update { s ->
+                        s.copy(
                             isLoading = false,
                             loadError = e.userMessage(appContext),
-                            books = emptyList(),
                         )
                     }
                 },
@@ -206,6 +208,12 @@ class BibleBooksViewModel @Inject constructor(
         viewModelScope.launch {
             val targetBook = bookNumber
             val before = _uiState.value
+            if (before.chaptersBookNumber == targetBook &&
+                before.chapters.isNotEmpty() &&
+                before.chaptersError == null
+            ) {
+                return@launch
+            }
             if (preserveChapterContent &&
                 before.chaptersBookNumber == targetBook &&
                 before.chapters.isNotEmpty() &&
@@ -218,7 +226,6 @@ class BibleBooksViewModel @Inject constructor(
                     chaptersBookNumber = targetBook,
                     chaptersLoading = true,
                     chaptersError = null,
-                    chapters = emptyList(),
                 )
                 if (preserveChapterContent) {
                     cleared
@@ -249,7 +256,6 @@ class BibleBooksViewModel @Inject constructor(
                         s.copy(
                             chaptersLoading = false,
                             chaptersError = e.userMessage(appContext),
-                            chapters = emptyList(),
                         )
                     }
                 },
@@ -261,13 +267,20 @@ class BibleBooksViewModel @Inject constructor(
         viewModelScope.launch {
             val targetBook = bookNumber
             val targetChapter = chapterNumber
+            val before = _uiState.value
+            if (before.chapterContentBookNumber == targetBook &&
+                before.chapterContentChapterNumber == targetChapter &&
+                before.chapterContentDetail != null &&
+                before.chapterContentError == null
+            ) {
+                return@launch
+            }
             _uiState.update { s ->
                 s.copy(
                     chapterContentBookNumber = targetBook,
                     chapterContentChapterNumber = targetChapter,
                     chapterContentLoading = true,
                     chapterContentError = null,
-                    chapterContentDetail = null,
                 )
             }
             bibleRepository.getChapter(

@@ -97,7 +97,7 @@ private fun SelectInterestScreenContent(
                 .navigationBarsPadding()
         ) {
             val compactHeight = maxHeight < 560.dp
-            val topGap = if (compactHeight) 20.dp else 73.dp
+            val topGap = if (compactHeight) 20.dp else 50.dp
 
             Column(
                 modifier = Modifier

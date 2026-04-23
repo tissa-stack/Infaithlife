@@ -141,7 +141,9 @@ fun InFaithNavHost(
         ) {
             SignInRoute(
                 showGuestOption = false,
-                onNavigateToInterests = {},
+                onNavigateToInterests = {
+                    navController.navigate(Routes.SELECT_INTERESTS)
+                },
                 onNavigateToMain = {},
                 onCompletedFromMain = { navController.navigateToMain() },
             )

@@ -342,7 +342,11 @@
     <string name="bible_home_subtitle">Read, listen and discover</string>
     <string name="bible_home_search_hint">Search Book, Chapter, Verse</string>
     <string name="bible_verse_search_title">Search the Bible</string>
-    <string name="bible_verse_search_field_hint">Type at least 2 characters…</string>
+    <string name="bible_verse_search_field_hint">Search books, chapters, or verses…</string>
+    <string name="bible_verse_copied_toast">Verse copied</string>
+    <string name="bible_verse_saved_to_collection_toast">Saved to collection</string>
+    <string name="blessed_moments_delete_confirm_title">Delete this alarm?</string>
+    <string name="blessed_moments_delete_confirm_message">This alarm will be removed from your schedule.</string>
     <string name="bible_verse_search_empty">No verses matched your search.</string>
     <string name="bible_old_testament">Old Testament</string>
     <string name="bible_new_testament">New Testament</string>

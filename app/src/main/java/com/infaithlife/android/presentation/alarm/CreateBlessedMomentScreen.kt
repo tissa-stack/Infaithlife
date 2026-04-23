@@ -64,6 +64,7 @@ import java.util.UUID
 import com.infaithlife.android.R
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
+import com.infaithlife.android.presentation.popup.DestructiveConfirmationDialog
 import com.infaithlife.android.presentation.profile.ShimmerBox
 import com.infaithlife.android.ui.theme.InFaithTheme
 
@@ -232,6 +233,7 @@ fun CreateBlessedMomentScreen(
     var alarmNameValue by rememberSaveable(saveKey) {
         mutableStateOf(initialAlarm?.title ?: "Healthy sleep")
     }
+    var showDeleteConfirm by rememberSaveable(saveKey) { mutableStateOf(false) }
 
     LaunchedEffect(initialAlarm?.id, alarmSoundViewModel) {
         if (initialAlarm != null) return@LaunchedEffect
@@ -657,7 +659,7 @@ fun CreateBlessedMomentScreen(
                                 .widthIn(max = 400.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(Color(0xFFB71C1C))
-                                .clickable(enabled = !mutationLoading) { onDelete() }
+                                .clickable(enabled = !mutationLoading) { showDeleteConfirm = true }
                                 .padding(vertical = 14.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
@@ -684,6 +686,18 @@ fun CreateBlessedMomentScreen(
                 }
             }
         }
+
+        DestructiveConfirmationDialog(
+            visible = showDeleteConfirm,
+            onDismissRequest = { if (!mutationLoading) showDeleteConfirm = false },
+            title = stringResource(R.string.blessed_moments_delete_confirm_title),
+            message = stringResource(R.string.blessed_moments_delete_confirm_message),
+            confirmButtonLabel = stringResource(R.string.profile_dialog_delete),
+            onConfirm = {
+                showDeleteConfirm = false
+                onDelete?.invoke()
+            },
+        )
 
         if (alarmSoundViewModel != null) {
             BlessedMomentOptionBottomSheet(

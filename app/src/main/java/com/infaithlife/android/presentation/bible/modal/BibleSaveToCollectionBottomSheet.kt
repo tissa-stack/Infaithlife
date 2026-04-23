@@ -343,7 +343,14 @@ fun BibleSaveToCollectionSheetContent(
                                         onSaveToCollection(newId) { saveResult ->
                                             saving = false
                                             saveResult.fold(
-                                                onSuccess = { onDone() },
+                                                onSuccess = {
+                                                    Toast.makeText(
+                                                        context,
+                                                        context.getString(R.string.bible_verse_saved_to_collection_toast),
+                                                        Toast.LENGTH_SHORT,
+                                                    ).show()
+                                                    onDone()
+                                                },
                                                 onFailure = { e ->
                                                     Toast.makeText(
                                                         context,
@@ -398,7 +405,14 @@ fun BibleSaveToCollectionSheetContent(
                                 onSaveToCollection(chosenId) { result ->
                                     saving = false
                                     result.fold(
-                                        onSuccess = { onDone() },
+                                        onSuccess = {
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.bible_verse_saved_to_collection_toast),
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                            onDone()
+                                        },
                                         onFailure = { e ->
                                             Toast.makeText(
                                                 context,
@@ -434,8 +448,8 @@ fun BibleSaveToCollectionSheetContent(
                         val selected = selectedCollectionId == collection.id
                         BibleCollectionListRow(
                             collectionName = collection.name,
-                            previewVerseText = verseText,
-                            previewVerseReference = verseReference,
+                            previewVerseText = collection.previewVerseText,
+                            previewVerseReference = collection.previewVerseReference,
                             selected = selected,
                             onClick = {
                                 selectedCollectionId =

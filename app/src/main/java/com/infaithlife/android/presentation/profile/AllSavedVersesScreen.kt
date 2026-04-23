@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -98,6 +102,8 @@ fun AllSavedVersesScreen(
     val subtitleColor = onBackground.copy(alpha = if (isDark) 0.85f else 0.55f)
     val fieldBg =
         if (isDark) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var showAddToCollectionSheet by remember { mutableStateOf(false) }
@@ -113,7 +119,7 @@ fun AllSavedVersesScreen(
     val previewRef = previewEntry?.reference.orEmpty()
 
     val hasSelection = selectedIds.isNotEmpty()
-    val showShimmer = loading || mutating
+    val showShimmer = (loading && verses.isEmpty()) || mutating
 
     val configuration = LocalConfiguration.current
     val tightVertical =
@@ -129,7 +135,16 @@ fun AllSavedVersesScreen(
     val filterChipScrollState = rememberScrollState()
 
     Box(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTapGestures(onTap = {
+                        focusManager.clearFocus(force = true)
+                        keyboardController?.hide()
+                    })
+                }
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -17,10 +17,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 
 private const val SEARCH_DEBOUNCE_MS = 300L
 private const val PER_PAGE = 20
+private const val PREFIX_BOOK = "book_"
+private const val PREFIX_CHAPTER = "chapter_"
 
 data class BibleSearchUiState(
     val queryInput: String = "",
@@ -167,12 +170,21 @@ class BibleSearchViewModel @Inject constructor(
             perPage = PER_PAGE,
         ).fold(
             onSuccess = { result ->
+                val localItems = if (page == 1) {
+                    buildLocalSearchItems(trimmedQuery, v)
+                } else {
+                    emptyList()
+                }
                 _uiState.update { prev ->
                     prev.copy(
                         loading = false,
                         loadingMore = false,
                         hasSearched = true,
-                        items = if (append) prev.items + result.items else result.items,
+                        items = if (append) {
+                            prev.items + result.items
+                        } else {
+                            (localItems + result.items).distinctBy { it.verseId }
+                        },
                         currentPage = result.page,
                         totalPages = result.totalPages.coerceAtLeast(1),
                         showOfflineHelp = false,
@@ -205,6 +217,67 @@ class BibleSearchViewModel @Inject constructor(
                 }
             },
         )
+    }
+
+    private suspend fun buildLocalSearchItems(query: String, versionCode: String): List<BibleSearchHit> {
+        val normalized = query.trim().lowercase(Locale.US)
+        if (normalized.length < 2) return emptyList()
+        val books = bibleRepository.listBooks(versionCode).getOrNull().orEmpty()
+        if (books.isEmpty()) return emptyList()
+
+        val chapterQuery = normalized.startsWith("ch")
+        val chapterNumber = extractChapterNumber(normalized) ?: if (chapterQuery) 1 else null
+        val chapterHits = if (chapterNumber != null) {
+            books
+                .filter { it.chapterCount >= chapterNumber }
+                .take(20)
+                .map { book ->
+                    BibleSearchHit(
+                        verseId = "${PREFIX_CHAPTER}${book.sortOrder}_$chapterNumber",
+                        bookName = book.name,
+                        bookNumber = book.sortOrder,
+                        chapterNumber = chapterNumber,
+                        verseNumber = 1,
+                        text = "Chapter $chapterNumber",
+                        versionCode = versionCode,
+                    )
+                }
+        } else {
+            emptyList()
+        }
+
+        val bookHits = books
+            .filter { it.name.lowercase(Locale.US).contains(normalized) }
+            .take(20)
+            .map { book ->
+                BibleSearchHit(
+                    verseId = "${PREFIX_BOOK}${book.sortOrder}",
+                    bookName = book.name,
+                    bookNumber = book.sortOrder,
+                    chapterNumber = 1,
+                    verseNumber = 1,
+                    text = "Book",
+                    versionCode = versionCode,
+                )
+            }
+
+        return if (chapterQuery) {
+            chapterHits.distinctBy { it.verseId }
+        } else {
+            (bookHits + chapterHits).distinctBy { it.verseId }
+        }
+    }
+
+    private fun extractChapterNumber(query: String): Int? {
+        val byChapterToken = Regex("""\b(?:chapter|ch)\s*[-:]?\s*(\d{1,3})\b""")
+            .find(query)
+            ?.groupValues
+            ?.getOrNull(1)
+            ?.toIntOrNull()
+        if (byChapterToken != null) return byChapterToken
+        return Regex("""^\d{1,3}$""").matches(query).let {
+            if (it) query.toIntOrNull() else null
+        }?.takeIf { it > 0 }
     }
 }
 

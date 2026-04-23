@@ -381,7 +381,7 @@ fun BibleScreen(
         audioAligned &&
             booksState.audioError.isNullOrBlank() &&
             audioPlayerError.isNullOrBlank() &&
-            (booksState.audioLoading || audioIsLoading || audioPlayerReportedDurationMs <= 0L)
+            (audioPlayerReportedDurationMs <= 0L)
     /** When true, side bar height follows `start_ms`/`end_ms` linearly (no character re-weighting). */
     val listenBarTracksApiTimings =
         audioAligned && booksState.verseTimings.isNotEmpty()
@@ -595,7 +595,7 @@ fun BibleScreen(
             when (uiMode) {
                 BibleUiMode.BOOKS -> {
                     when {
-                        booksState.isLoading -> {
+                        booksState.isLoading && booksState.books.isEmpty() -> {
                             BibleBooksScreenShimmer(
                                 modifier = Modifier
                                     .weight(1f)
@@ -660,7 +660,7 @@ fun BibleScreen(
                             Box(modifier = Modifier.fillMaxSize())
                         }
 
-                        !aligned || booksState.chaptersLoading -> {
+                        !aligned || (booksState.chaptersLoading && chaptersForUi.isEmpty()) -> {
                             BibleChaptersListShimmer(modifier = Modifier.fillMaxSize())
                         }
 
@@ -827,6 +827,7 @@ fun BibleScreen(
                 val verse = verses.firstOrNull { it.number == selectedVerse }
                 if (verse != null) {
                     clipboard.setText(AnnotatedString("${verse.number}. ${verse.text}"))
+                    Toast.makeText(context, context.getString(R.string.bible_verse_copied_toast), Toast.LENGTH_SHORT).show()
                     showVerseActions = false
                 }
             },
@@ -1070,10 +1071,24 @@ fun BibleScreen(
                             chapterCount = 1,
                         )
                     }
-                    selectedChapter = hit.chapterNumber
-                    selectedVerse = hit.verseNumber
-                    verseScrollToken = verseScrollToken + 1
-                    uiMode = BibleUiMode.VERSE_OVERVIEW
+                    when {
+                        hit.verseId.startsWith("book_") -> {
+                            selectedChapter = null
+                            selectedVerse = null
+                            uiMode = BibleUiMode.CHAPTERS
+                        }
+                        hit.verseId.startsWith("chapter_") -> {
+                            selectedChapter = hit.chapterNumber
+                            selectedVerse = null
+                            uiMode = BibleUiMode.VERSE_OVERVIEW
+                        }
+                        else -> {
+                            selectedChapter = hit.chapterNumber
+                            selectedVerse = hit.verseNumber
+                            verseScrollToken = verseScrollToken + 1
+                            uiMode = BibleUiMode.VERSE_OVERVIEW
+                        }
+                    }
                     showSearchOverlay = false
                     bibleSearchViewModel.resetForClose()
                 },

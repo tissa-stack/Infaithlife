@@ -196,6 +196,7 @@ fun AppBottomNavScreen(
     var openNotificationsAfterSignIn by remember { mutableStateOf(false) }
     var pendingBibleAutoDownloadId by rememberSaveable { mutableStateOf<String?>(null) }
     var previousIsGuest by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var notificationPromptAttempted by rememberSaveable { mutableStateOf(false) }
     val isDark = isSystemInDarkTheme()
     val context = LocalContext.current
 
@@ -207,10 +208,13 @@ fun AppBottomNavScreen(
         val previous = previousIsGuest
         previousIsGuest = isGuest
 
-        // Ask only when the user transitions from guest -> signed-in (Google login success).
-        // Do not ask on initial composition because isGuest may briefly be false before session
-        // hydration finishes, which causes a false prompt for guest users.
-        if (previous != true || isGuest) return@LaunchedEffect
+        if (isGuest) {
+            notificationPromptAttempted = false
+            return@LaunchedEffect
+        }
+        // Ask once after user is signed in. This covers first install + first Google login
+        // and still avoids guest prompt.
+        if (notificationPromptAttempted && previous == false) return@LaunchedEffect
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val status = ContextCompat.checkSelfPermission(
@@ -218,6 +222,7 @@ fun AppBottomNavScreen(
                 Manifest.permission.POST_NOTIFICATIONS,
             )
             if (status != PackageManager.PERMISSION_GRANTED) {
+                notificationPromptAttempted = true
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
@@ -600,7 +605,9 @@ fun AppBottomNavScreen(
                     },
                     onRetryLoad = { profileViewModel.refreshSavedVersesPreview() },
                     onViewAllVerses = {
-                        profileViewModel.loadAllSavedVerses()
+                        if (profileUi.allSavedVerses.isEmpty()) {
+                            profileViewModel.loadAllSavedVerses()
+                        }
                         showAllSavedVerses = true
                     },
                     onUnsaveVerse = { profileViewModel.unsaveVerse(it) },
@@ -635,7 +642,7 @@ fun AppBottomNavScreen(
                     ticketSubmitting = helpSupportUi.ticketSubmitting,
                     ticketError = helpSupportUi.ticketError,
                     ticketSuccessNonce = helpSupportUi.ticketSuccessNonce,
-                    onAppear = { helpSupportViewModel.loadFaqs(force = true) },
+                    onAppear = { helpSupportViewModel.loadFaqs(force = false) },
                     onRetryFaqs = { helpSupportViewModel.loadFaqs(force = true) },
                     onSubmitConcern = { helpSupportViewModel.submitBugReport(it) },
                     onDismissTicketError = { helpSupportViewModel.consumeTicketError() },
@@ -739,7 +746,6 @@ fun AppBottomNavScreen(
                             showSavedVerses = false
                             showAllSavedVerses = false
                         } else if (option == ProfileMenuOption.SavedVerses) {
-                            profileViewModel.refreshSavedVersesPreview()
                             showSavedVerses = true
                             showAllSavedVerses = false
                             showEditProfile = false

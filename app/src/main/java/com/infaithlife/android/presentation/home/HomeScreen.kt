@@ -40,6 +40,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +71,8 @@ import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
 import com.infaithlife.android.presentation.profile.ShimmerBox
 import com.infaithlife.android.ui.theme.InFaithTheme
 import java.util.Calendar
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val CardCorner = 16.dp
 private val CardInnerPadding = 16.dp
@@ -285,6 +288,8 @@ private fun DailyPromiseCard(
         ?: stringResource(R.string.home_daily_promise_explanation_body)
     val hasAudio = !verse?.audioUrl.isNullOrBlank()
     var isAudioPlaying by remember(verse?.audioUrl) { mutableStateOf(false) }
+    var shareInProgress by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val mediaPlayer = remember(verse?.audioUrl) {
         verse?.audioUrl?.takeIf { it.isNotBlank() }?.let { url ->
             runCatching {
@@ -480,6 +485,8 @@ private fun DailyPromiseCard(
                     }
                     OutlinedButton(
                         onClick = {
+                            if (shareInProgress) return@OutlinedButton
+                            shareInProgress = true
                             val explanationLabel =
                                 context.getString(R.string.home_daily_promise_explanation_label)
                             val shareText = buildString {
@@ -503,6 +510,10 @@ private fun DailyPromiseCard(
                             }
                             context.startActivity(Intent.createChooser(send, null))
                             onShareRecorded()
+                            scope.launch {
+                                delay(900)
+                                shareInProgress = false
+                            }
                         },
                         modifier = Modifier
                             .height(41.dp)
@@ -513,7 +524,8 @@ private fun DailyPromiseCard(
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = if (isDark) surface else MaterialTheme.colorScheme.surface,
                             contentColor = primary
-                        )
+                        ),
+                        enabled = !shareInProgress
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_forward),

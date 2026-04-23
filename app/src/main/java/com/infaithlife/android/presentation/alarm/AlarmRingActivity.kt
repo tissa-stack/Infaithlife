@@ -1,33 +1,39 @@
 package com.infaithlife.android.presentation.alarm
 
 import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
-import android.view.Gravity
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.BorderStroke
+import androidx.core.content.ContextCompat
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -43,14 +49,20 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 /**
- * Themed alarm UI: compact banner at the top when the device is unlocked in use;
- * full-screen when the keyguard is showing (typical wake-from-sleep alarm).
+ * Full-screen alarm UI shown on lock/sleep mode.
  */
 @AndroidEntryPoint
 class AlarmRingActivity : ComponentActivity() {
 
     @Inject
     lateinit var alarmRingSessionStore: AlarmRingSessionStore
+    private val sessionEndedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == AlarmRingService.ACTION_RING_SESSION_ENDED) {
+                finish()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,14 +83,6 @@ class AlarmRingActivity : ComponentActivity() {
         } else {
             @Suppress("DEPRECATION")
             keyguard.isKeyguardLocked
-        }
-
-        if (!locked) {
-            window.setLayout(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.WRAP_CONTENT,
-            )
-            window.setGravity(Gravity.TOP)
         }
 
         enableEdgeToEdge()
@@ -128,6 +132,21 @@ class AlarmRingActivity : ComponentActivity() {
         )
         finish()
     }
+
+    override fun onStart() {
+        super.onStart()
+        ContextCompat.registerReceiver(
+            this,
+            sessionEndedReceiver,
+            IntentFilter(AlarmRingService.ACTION_RING_SESSION_ENDED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+    }
+
+    override fun onStop() {
+        runCatching { unregisterReceiver(sessionEndedReceiver) }
+        super.onStop()
+    }
 }
 
 @Composable
@@ -141,88 +160,97 @@ private fun AlarmRingScreen(
     fullScreen: Boolean,
 ) {
     val primary = MaterialTheme.colorScheme.primary
-    val onBg = MaterialTheme.colorScheme.onBackground
-    val surface = MaterialTheme.colorScheme.surface
+    val stopBg = MaterialTheme.colorScheme.surfaceVariant
 
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (fullScreen) Modifier
-                else Modifier.padding(top = 8.dp, start = 12.dp, end = 12.dp),
-            ),
-        color = if (fullScreen) MaterialTheme.colorScheme.background else surface,
-        tonalElevation = if (fullScreen) 0.dp else 6.dp,
-        shadowElevation = if (fullScreen) 0.dp else 4.dp,
-        shape = if (fullScreen) RoundedCornerShape(0.dp) else RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = if (fullScreen) 28.dp else 16.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.alarm_ring_header),
-                style = MaterialTheme.typography.labelMedium.copy(fontFamily = OnboardingInter),
-                color = primary,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge.copy(fontFamily = OnboardingInter),
-                color = onBg,
-                fontWeight = FontWeight.Bold,
-                fontSize = 22.sp,
-            )
-            Text(
-                text = timeLabel,
-                style = MaterialTheme.typography.titleMedium.copy(fontFamily = OnboardingInter),
-                color = onBg.copy(alpha = 0.85f),
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.alarm_ring_message_type, messageType),
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OnboardingInter),
-                color = onBg.copy(alpha = 0.9f),
-            )
-            Text(
-                text = stringResource(R.string.alarm_ring_repeat_interval, repeatInterval),
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
-                color = onBg.copy(alpha = 0.7f),
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            Spacer(modifier = Modifier.height(20.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val compact = maxHeight < 640.dp
+            val topPad = if (compact) 52.dp else 72.dp
+            val timeSize = if (compact) 62.sp else 78.sp
+            val buttonHeight = if (compact) 52.dp else 58.dp
+            val horizontalPad = if (maxWidth < 360.dp) 18.dp else 26.dp
+            val bottomPad = if (compact) 28.dp else 40.dp
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = horizontalPad, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                OutlinedButton(
+                Spacer(modifier = Modifier.height(topPad))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_alarm),
+                        contentDescription = null,
+                        tint = primary,
+                        modifier = Modifier.size(if (compact) 14.dp else 16.dp),
+                    )
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text(
+                        text = stringResource(R.string.alarm_ring_header),
+                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Spacer(modifier = Modifier.height(if (compact) 10.dp else 14.dp))
+                Text(
+                    text = timeLabel,
+                    style = MaterialTheme.typography.displayLarge.copy(fontFamily = OnboardingInter),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = timeSize,
+                    letterSpacing = (-1).sp,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = OnboardingInter),
+                    color = Color.White.copy(alpha = 0.72f),
+                    maxLines = 1,
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Button(
                     onClick = onSnooze,
-                    modifier = Modifier.weight(1f),
-                    border = BorderStroke(1.dp, primary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(buttonHeight),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 ) {
                     Text(
                         text = stringResource(R.string.alarm_action_snooze),
                         fontFamily = OnboardingInter,
                         fontWeight = FontWeight.SemiBold,
-                        color = primary,
+                        fontSize = if (compact) 16.sp else 18.sp,
                     )
                 }
+                Spacer(modifier = Modifier.height(12.dp))
                 Button(
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = primary, contentColor = Color.White),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(buttonHeight),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = stopBg,
+                        contentColor = Color.White.copy(alpha = 0.95f),
+                    ),
                 ) {
                     Text(
                         text = stringResource(R.string.alarm_action_dismiss),
                         fontFamily = OnboardingInter,
                         fontWeight = FontWeight.SemiBold,
+                        fontSize = if (compact) 16.sp else 18.sp,
                     )
                 }
+                Spacer(modifier = Modifier.height(bottomPad))
             }
         }
     }

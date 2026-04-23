@@ -69,6 +69,7 @@ class ProfileViewModel @Inject constructor(
     private var activityStatsJob: Job? = null
     private var serverProfileJob: Job? = null
     private var refreshActivityStatsJob: Job? = null
+    private val collectionDetailCache = mutableMapOf<String, List<SavedVerseListEntry>>()
 
     init {
         viewModelScope.launch {
@@ -363,12 +364,13 @@ class ProfileViewModel @Inject constructor(
                 }
                 .onFailure { e ->
                     _uiState.update {
+                        val current = it
                         it.copy(
-                            // revert optimistic state on failure
                             preferencesSaving = false,
-                            privacyData = before.privacyData,
-                            privacyLocation = before.privacyLocation,
-                            privacyMarketing = before.privacyMarketing,
+                            // Revert only values changed by this request; keep newer user toggles intact.
+                            privacyData = if (privacyData != before.privacyData) before.privacyData else current.privacyData,
+                            privacyLocation = if (privacyLocation != before.privacyLocation) before.privacyLocation else current.privacyLocation,
+                            privacyMarketing = if (privacyMarketing != before.privacyMarketing) before.privacyMarketing else current.privacyMarketing,
                             preferencesError = e.userMessage(appContext),
                         )
                     }
@@ -536,7 +538,11 @@ class ProfileViewModel @Inject constructor(
             )
             _uiState.update { it.copy(collectionsMutating = false) }
             if (r.isSuccess) {
-                refreshVerseCollectionsFromIds(verseCollectionsLocalStore.collectionIds.first())
+                onResult(r)
+                launch {
+                    refreshVerseCollectionsFromIds(verseCollectionsLocalStore.collectionIds.first())
+                }
+                return@launch
             }
             onResult(r)
         }
@@ -544,25 +550,28 @@ class ProfileViewModel @Inject constructor(
 
     fun openCollectionDetail(collection: BibleCollectionItem) {
         viewModelScope.launch {
+            val cached = collectionDetailCache[collection.id]
             _uiState.update {
                 it.copy(
                     openCollectionDetail = collection,
-                    collectionDetailLoading = true,
+                    collectionDetailLoading = cached == null,
                     collectionDetailError = null,
-                    collectionDetailVerses = emptyList(),
+                    collectionDetailVerses = cached ?: emptyList(),
                 )
             }
             bibleRepository.getCollectionDetail(collection.id).fold(
                 onSuccess = { detail ->
+                    val mapped = detail.verses.map { v -> v.toListEntry() }
+                    collectionDetailCache[collection.id] = mapped
                     _uiState.update {
                         it.copy(
                             openCollectionDetail = BibleCollectionItem(
                                 id = detail.id,
                                 name = detail.name,
-                                previewVerseText = collection.previewVerseText,
-                                previewVerseReference = collection.previewVerseReference,
+                                previewVerseText = latestVersePreviewForList(detail).first,
+                                previewVerseReference = latestVersePreviewForList(detail).second,
                             ),
-                            collectionDetailVerses = detail.verses.map { v -> v.toListEntry() },
+                            collectionDetailVerses = mapped,
                             collectionDetailLoading = false,
                             collectionDetailError = null,
                         )
@@ -599,13 +608,41 @@ class ProfileViewModel @Inject constructor(
             _uiState.update { it.copy(collectionDetailMutating = true, collectionDetailError = null) }
             bibleRepository.removeVerseFromCollection(collectionId, verseId).fold(
                 onSuccess = {
+                    val updatedDetailVerses =
+                        _uiState.value.collectionDetailVerses.filterNot { it.verseId == verseId }
                     _uiState.update { s ->
+                        val nextPreview = updatedDetailVerses
+                            .minWithOrNull(
+                                compareBy(
+                                    { it.bookNumber },
+                                    { it.chapterNumber },
+                                    { it.reference },
+                                    { it.id },
+                                ),
+                            )
+                        val nextPreviewText = nextPreview?.body?.trim()?.takeIf { it.isNotBlank() }
+                        val nextPreviewRef = nextPreview?.reference?.trim()?.takeIf { it.isNotBlank() }
                         s.copy(
                             collectionDetailMutating = false,
                             collectionDetailError = null,
-                            collectionDetailVerses = s.collectionDetailVerses.filterNot { it.verseId == verseId },
+                            collectionDetailVerses = updatedDetailVerses,
+                            openCollectionDetail = s.openCollectionDetail?.copy(
+                                previewVerseText = nextPreviewText,
+                                previewVerseReference = nextPreviewRef,
+                            ),
+                            verseCollections = s.verseCollections.map { row ->
+                                if (row.id == collectionId) {
+                                    row.copy(
+                                        previewVerseText = nextPreviewText,
+                                        previewVerseReference = nextPreviewRef,
+                                    )
+                                } else {
+                                    row
+                                }
+                            },
                         )
                     }
+                    collectionDetailCache[collectionId] = updatedDetailVerses
                 },
                 onFailure = { e ->
                     _uiState.update {
@@ -626,6 +663,7 @@ class ProfileViewModel @Inject constructor(
             _uiState.update { it.copy(collectionDetailMutating = true, collectionDetailError = null) }
             bibleRepository.deleteCollection(id).fold(
                 onSuccess = {
+                    collectionDetailCache.remove(id)
                     verseCollectionsLocalStore.removeCollectionId(id)
                     _uiState.update {
                         it.copy(
@@ -690,7 +728,7 @@ class ProfileViewModel @Inject constructor(
         for (id in ids) {
             bibleRepository.getCollectionDetail(id).fold(
                 onSuccess = { c ->
-                    val (previewText, previewRef) = firstVersePreviewForList(c)
+                    val (previewText, previewRef) = latestVersePreviewForList(c)
                     rows += BibleCollectionItem(
                         id = c.id,
                         name = c.name,
@@ -859,11 +897,11 @@ data class SavedVersePlaybackUi(
 )
 
 /** Earliest verse in scripture order in this collection, for list preview. */
-private fun firstVersePreviewForList(collection: BibleCollection): Pair<String?, String?> {
+private fun latestVersePreviewForList(collection: BibleCollection): Pair<String?, String?> {
     val verses = collection.verses
     if (verses.isEmpty()) return null to null
-    val v = verses.minWithOrNull(
-        compareBy({ it.bookNumber }, { it.chapterNumber }, { it.verseNumber }, { it.id }),
+    val v = verses.maxWithOrNull(
+        compareBy<SavedVerse>({ it.createdAt }, { it.id }),
     )!!
     val text = v.text.trim().takeIf { it.isNotBlank() }
     val ref = v.verseReference.trim().takeIf { it.isNotBlank() }

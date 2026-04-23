@@ -233,7 +233,7 @@ private fun CalendarContent(
                 Spacer(modifier = Modifier.height(if (compactHeight) 16.dp else 24.dp))
 
                 // Day grid — shimmer while loading, real grid otherwise
-                if (uiState.isLoadingMonth) {
+                if (uiState.isLoadingMonth && uiState.monthItems.isEmpty()) {
                     CalendarGridShimmer(weekRows = weekRows, isDark = isDark)
                 } else if (uiState.monthError != null) {
                     NetworkErrorState(
