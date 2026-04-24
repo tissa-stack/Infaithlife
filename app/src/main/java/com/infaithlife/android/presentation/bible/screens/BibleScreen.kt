@@ -380,6 +380,7 @@ fun BibleScreen(
 
     val listenMainPlayerShimmer =
         audioAligned &&
+            audioIsLoading &&
             booksState.audioError.isNullOrBlank() &&
             audioPlayerError.isNullOrBlank() &&
             (audioPlayerReportedDurationMs <= 0L)

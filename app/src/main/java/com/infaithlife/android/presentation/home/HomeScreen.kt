@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -338,6 +339,7 @@ private fun DailyPromiseCard(
                 .padding(CardInnerPadding)
                 .clip(RoundedCornerShape(8.dp))
             val imageUrl = verse?.imageUrl?.takeIf { it.isNotBlank() }
+            val loadedImageUrls = remember { mutableStateMapOf<String, Boolean>() }
 
             if (imageUrl != null) {
                 SubcomposeAsyncImage(
@@ -350,11 +352,14 @@ private fun DailyPromiseCard(
                     contentDescription = null,
                     modifier = imageModifier,
                     contentScale = ContentScale.Crop,
+                    onSuccess = { loadedImageUrls[imageUrl] = true },
                     loading = {
-                        ShimmerBox(
-                            modifier = Modifier.fillMaxSize(),
-                            shape = RoundedCornerShape(8.dp),
-                        )
+                        if (loadedImageUrls[imageUrl] != true) {
+                            ShimmerBox(
+                                modifier = Modifier.fillMaxSize(),
+                                shape = RoundedCornerShape(8.dp),
+                            )
+                        }
                     },
                     error = {
                         DailyPromisePlaceholder(

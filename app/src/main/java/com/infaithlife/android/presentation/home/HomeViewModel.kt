@@ -73,7 +73,13 @@ class HomeViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, loadError = null) }
+            _uiState.update { current ->
+                current.copy(
+                    // Keep existing content visible on refresh; shimmer only for first load.
+                    isLoading = current.verse == null,
+                    loadError = null,
+                )
+            }
             val lang = Locale.getDefault().language.takeIf { it.isNotBlank() } ?: "en"
             val langParam = lang.take(10)
             dailyVerseRepository.getTodayVerse(langParam).fold(

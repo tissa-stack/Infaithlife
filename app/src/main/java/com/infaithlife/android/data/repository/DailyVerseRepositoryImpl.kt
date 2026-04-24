@@ -9,6 +9,7 @@ import com.infaithlife.android.domain.repository.DailyVerseRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import retrofit2.HttpException
 import java.io.File
 import java.io.FileOutputStream
@@ -34,7 +35,7 @@ class DailyVerseRepositoryImpl @Inject constructor(
 
         val cached = dailyVerseDao.getForDate(today, languageCode)
         if (cached != null) {
-            val withAudio = ensureOfflineAudio(cached)
+            val withAudio = ensureOfflineAudioBounded(cached)
             if (withAudio.localAudioPath != cached.localAudioPath) {
                 dailyVerseDao.upsert(withAudio)
             }
@@ -59,7 +60,7 @@ class DailyVerseRepositoryImpl @Inject constructor(
                 localAudioPath = null,
                 cachedAt = System.currentTimeMillis(),
             )
-            val withAudio = ensureOfflineAudio(base)
+            val withAudio = ensureOfflineAudioBounded(base)
             dailyVerseDao.upsert(withAudio)
             Result.success(withAudio.toDomain())
         } catch (e: HttpException) {
@@ -85,6 +86,16 @@ class DailyVerseRepositoryImpl @Inject constructor(
         }
     }
 
+    /**
+     * Do not block Home initial render on large/slow audio file downloads.
+     * Returns the entity unchanged if caching doesn't finish quickly.
+     */
+    private suspend fun ensureOfflineAudioBounded(entity: DailyVerseEntity): DailyVerseEntity {
+        return withTimeoutOrNull(AUDIO_CACHE_TIMEOUT_MS) {
+            ensureOfflineAudio(entity)
+        } ?: entity
+    }
+
     private fun extensionForAudioUrl(url: String): String {
         val path = runCatching { URL(url).path }.getOrNull().orEmpty()
         val dot = path.lastIndexOf('.')
@@ -105,4 +116,8 @@ class DailyVerseRepositoryImpl @Inject constructor(
 
     private fun todayIso(): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+
+    private companion object {
+        private const val AUDIO_CACHE_TIMEOUT_MS = 800L
+    }
 }
