@@ -288,9 +288,6 @@ private fun DailyPromiseCard(
     val explanationBody = verse?.explanation?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.home_daily_promise_explanation_body)
     val hasAudio = !verse?.audioUrl.isNullOrBlank()
-    var isAudioPlaying by remember(verse?.audioUrl) { mutableStateOf(false) }
-    var shareInProgress by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val mediaPlayer = remember(verse?.audioUrl) {
         verse?.audioUrl?.takeIf { it.isNotBlank() }?.let { url ->
             runCatching {
@@ -307,11 +304,33 @@ private fun DailyPromiseCard(
             }.getOrNull()
         }
     }
+    var isAudioPlaying by remember(verse?.audioUrl) { mutableStateOf(false) }
+    var isAudioPrepared by remember(verse?.audioUrl) { mutableStateOf(false) }
+    var isAudioBuffering by remember(verse?.audioUrl) { mutableStateOf(mediaPlayer != null) }
+    var pendingPlayRequest by remember(verse?.audioUrl) { mutableStateOf(false) }
+    var shareInProgress by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     DisposableEffect(mediaPlayer) {
+        mediaPlayer?.setOnPreparedListener { player ->
+            isAudioPrepared = true
+            isAudioBuffering = false
+            if (pendingPlayRequest) {
+                pendingPlayRequest = false
+                runCatching { player.start() }
+                    .onSuccess { isAudioPlaying = true }
+                    .onFailure {
+                        isAudioPlaying = false
+                        isAudioBuffering = false
+                    }
+            }
+        }
         mediaPlayer?.setOnCompletionListener { isAudioPlaying = false }
         mediaPlayer?.setOnErrorListener { _, _, _ ->
             isAudioPlaying = false
+            isAudioPrepared = false
+            isAudioBuffering = false
+            pendingPlayRequest = false
             true
         }
         onDispose {
@@ -448,45 +467,66 @@ private fun DailyPromiseCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Button(
-                        onClick = {
-                            val player = mediaPlayer ?: return@Button
-                            if (isAudioPlaying) {
-                                player.pause()
-                                isAudioPlaying = false
-                            } else {
-                                player.start()
-                                isAudioPlaying = true
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .widthIn(min = 0.dp)
-                            .height(41.dp),
-                        enabled = hasAudio,
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = primary,
-                            contentColor = onPrimary,
-                            disabledContainerColor = primary.copy(alpha = 0.35f),
-                            disabledContentColor = onPrimary.copy(alpha = 0.6f),
-                        ),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(if (isAudioPlaying) R.drawable.ic_pause else R.drawable.ic_play),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = onPrimary
+                    if (hasAudio && !isAudioPrepared) {
+                        ShimmerBox(
+                            modifier = Modifier
+                                .weight(1f)
+                                .widthIn(min = 0.dp)
+                                .height(41.dp),
+                            shape = RoundedCornerShape(8.dp),
                         )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = if (isAudioPlaying) stringResource(R.string.home_pause) else stringResource(R.string.home_play),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = OnboardingInter,
-                                fontWeight = FontWeight.Bold
+                    } else {
+                        Button(
+                            onClick = {
+                                val player = mediaPlayer ?: return@Button
+                                if (isAudioPlaying) {
+                                    pendingPlayRequest = false
+                                    runCatching { player.pause() }
+                                    isAudioPlaying = false
+                                } else {
+                                    if (isAudioPrepared) {
+                                        runCatching { player.start() }
+                                            .onSuccess { isAudioPlaying = true }
+                                            .onFailure { isAudioPlaying = false }
+                                    } else {
+                                        pendingPlayRequest = true
+                                        isAudioBuffering = true
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .widthIn(min = 0.dp)
+                                .height(41.dp),
+                            enabled = hasAudio,
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = primary,
+                                contentColor = onPrimary,
+                                disabledContainerColor = primary.copy(alpha = 0.35f),
+                                disabledContentColor = onPrimary.copy(alpha = 0.6f),
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(if (isAudioPlaying) R.drawable.ic_pause else R.drawable.ic_play),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = onPrimary
                             )
-                        )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = when {
+                                    isAudioPlaying -> stringResource(R.string.home_pause)
+                                    isAudioBuffering -> stringResource(R.string.home_play)
+                                    else -> stringResource(R.string.home_play)
+                                },
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = OnboardingInter,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        }
                     }
                     OutlinedButton(
                         onClick = {

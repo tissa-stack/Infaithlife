@@ -72,14 +72,14 @@ fun OnBoardingScreen(
             val veryCompactHeight = maxHeight < 640.dp
             val needsScroll = maxHeight < 760.dp
             val horizontalPadding = if (maxWidth < 360.dp) 16.dp else 24.dp
-            val logoW = if (compactHeight) 150.dp else 175.dp
-            val logoH = if (compactHeight) 140.dp else 165.dp
-            val titleSize = if (compactHeight) 24.sp else 26.sp
-            val topGap = if (veryCompactHeight) 12.dp else 20.dp
-            val afterLogoGap = if (compactHeight) 10.dp else 40.dp
+            val logoW = if (compactHeight) 150.dp else 150.dp
+            val logoH = if (compactHeight) 140.dp else 140.dp
+            val titleSize = if (compactHeight) 24.sp else 25.sp
+            val topGap = if (veryCompactHeight) 12.dp else 14.dp
+            val afterLogoGap = if (compactHeight) 10.dp else 15.dp
             val sectionGap = if (compactHeight) 10.dp else 13.dp
             val ctaTopGap = if (compactHeight) 18.dp else 20.dp
-            val bottomGap = if (compactHeight) 12.dp else 20.dp
+            val bottomGap = if (compactHeight) 12.dp else 14.dp
 
             Column(
                 modifier = Modifier
@@ -89,7 +89,6 @@ fun OnBoardingScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(modifier = Modifier.height(topGap))
-
                 Image(
                     painter = painterResource(logoRes),
                     contentDescription = stringResource(R.string.onboarding_logo_content_description),

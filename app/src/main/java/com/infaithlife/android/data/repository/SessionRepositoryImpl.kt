@@ -133,8 +133,15 @@ class SessionRepositoryImpl @Inject constructor(
         val hasAccess = !prefs[KEY_ACCESS].isNullOrEmpty()
         val hasRefresh = !prefs[KEY_REFRESH].isNullOrEmpty()
         if (!hasAccess && !hasRefresh) {
-            writeLog("SessionRepository: resolveStartDestination -> Onboarding (no session)")
-            return AppStartDestination.Onboarding
+            val seenOnboarding = prefs[KEY_ONBOARDING_SEEN] == true
+            return if (seenOnboarding) {
+                writeLog("SessionRepository: resolveStartDestination -> Main (no session, onboarding already seen)")
+                AppStartDestination.Main
+            } else {
+                dataStore.edit { it[KEY_ONBOARDING_SEEN] = true }
+                writeLog("SessionRepository: resolveStartDestination -> Onboarding (first app launch)")
+                AppStartDestination.Onboarding
+            }
         }
 
         // Legacy single-device flag → per-account set in offline identity (survives logout).
@@ -314,6 +321,7 @@ class SessionRepositoryImpl @Inject constructor(
         private val KEY_GUEST = booleanPreferencesKey("is_guest")
         private val KEY_GUEST_EXPIRES_AT = longPreferencesKey("guest_expires_at")
         private val KEY_INTERESTS_COMPLETED = booleanPreferencesKey("interests_completed")
+        private val KEY_ONBOARDING_SEEN = booleanPreferencesKey("onboarding_seen")
 
         private val KEY_USER_DISPLAY_NAME = stringPreferencesKey("user_display_name")
         private val KEY_USER_GIVEN_NAME = stringPreferencesKey("user_given_name")

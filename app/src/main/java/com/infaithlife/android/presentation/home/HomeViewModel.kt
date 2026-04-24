@@ -95,7 +95,23 @@ class HomeViewModel @Inject constructor(
                     // Pre-cache the audio file in the background so the Play button is ready
                     // instantly when tapped. This never delays the verse display.
                     if (verse != null) {
-                        launch { dailyVerseRepository.warmAudioCache(langParam) }
+                        launch {
+                            dailyVerseRepository.warmAudioCache(langParam)
+                            // warmAudioCache writes localAudioPath into Room. Re-read today's verse
+                            // and publish it so HomeScreen switches from remote URL to local file URL.
+                            // This keeps initial UI fast while making Play near-instant after warmup.
+                            dailyVerseRepository.getTodayVerse(langParam).onSuccess { warmed ->
+                                if (warmed != null) {
+                                    _uiState.update { current ->
+                                        if (current.verse?.id == warmed.id) {
+                                            current.copy(verse = warmed)
+                                        } else {
+                                            current
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 },
                 onFailure = { e ->

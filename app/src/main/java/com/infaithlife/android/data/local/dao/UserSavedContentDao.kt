@@ -76,6 +76,9 @@ interface UserSavedContentDao {
     @Query("DELETE FROM user_saved_verse WHERE ownerKey = :ownerKey AND verseId = :verseId")
     suspend fun deleteSavedVerse(ownerKey: String, verseId: String)
 
+    @Query("DELETE FROM user_collection_summary WHERE ownerKey = :ownerKey AND collectionId = :collectionId")
+    suspend fun deleteCollectionSummary(ownerKey: String, collectionId: String)
+
     @Transaction
     suspend fun replaceAllForOwner(
         ownerKey: String,

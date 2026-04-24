@@ -57,11 +57,10 @@ class TokenRefreshInterceptor @Inject constructor(
             val hadAccessToken = authTokenStore.peekToken().orEmpty().isNotBlank() ||
                 observedAccess.isNotBlank()
             if (hadAccessToken) {
-                writeLog("TokenRefreshInterceptor: no refresh token for authenticated request, expiring session")
-                runBlocking(Dispatchers.IO) {
-                    sessionRepository.get().clearAuthAfterRefreshFailure()
-                }
-                sessionEventBus.notifySessionExpired()
+                // Avoid destructive logout when refresh token is unexpectedly absent (cold-start race,
+                // stale in-memory token store, or upstream token response anomaly). Let app-level
+                // session bootstrap decide next navigation instead of forcing sign-out here.
+                writeLog("TokenRefreshInterceptor: no refresh token for authenticated request; skip forced logout")
             } else {
                 writeLog("TokenRefreshInterceptor: no refresh token and no active session, skipping session-expired event")
             }

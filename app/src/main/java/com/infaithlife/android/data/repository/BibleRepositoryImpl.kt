@@ -473,7 +473,12 @@ class BibleRepositoryImpl @Inject constructor(
         if (response.success == false) {
             error(response.message?.takeIf { it.isNotBlank() } ?: "Delete collection failed")
         }
-        Unit
+        // Remove from Room immediately so the observeUserCollectionSummariesForCache() Flow
+        // fires right away and the SavedVerses list updates without waiting for a full sync.
+        val owner = offlineDownloadOwnerResolver.currentOwnerKey()
+        if (owner != null) {
+            userSavedContentDao.deleteCollectionSummary(owner, cid)
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────

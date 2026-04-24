@@ -38,6 +38,9 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -840,17 +843,23 @@ class ProfileViewModel @Inject constructor(
                 return@launch
             }
             _uiState.update { it.copy(collectionsMutating = true) }
-            for (vid in verseIds) {
-                val r = bibleRepository.addVerseToCollection(collectionId, vid, note)
-                if (r.isFailure) {
-                    _uiState.update { it.copy(collectionsMutating = false) }
-                    onResult(r)
-                    return@launch
-                }
+            // Fire all add-verse API calls concurrently so N verses cost 1 round-trip
+            // worth of latency instead of N sequential round-trips.
+            val results = coroutineScope {
+                verseIds.map { vid ->
+                    async { bibleRepository.addVerseToCollection(collectionId, vid, note) }
+                }.awaitAll()
             }
             _uiState.update { it.copy(collectionsMutating = false) }
-            bibleRepository.syncUserSavedBibleContentToLocal()
+            val firstFailure = results.firstOrNull { it.isFailure }
+            if (firstFailure != null) {
+                onResult(firstFailure)
+                return@launch
+            }
+            // Notify the UI immediately — sync runs in the background so it never
+            // adds to the perceived response time.
             onResult(Result.success(Unit))
+            launch { bibleRepository.syncUserSavedBibleContentToLocal() }
         }
     }
 
