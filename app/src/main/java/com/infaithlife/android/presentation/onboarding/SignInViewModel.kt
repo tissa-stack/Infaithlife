@@ -25,6 +25,9 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import javax.inject.Inject
 
 @HiltViewModel
@@ -115,11 +118,18 @@ class SignInViewModel @Inject constructor(
         is GetCredentialCancellationException -> context.getString(R.string.sign_in_cancelled)
         is NoCredentialException -> context.getString(R.string.sign_in_no_google_account)
         is HttpException -> userMessage(context)
+        is UnknownHostException, is SocketTimeoutException, is IOException ->
+            context.getString(R.string.network_connectivity_warning_body)
         else -> {
-            if (indicatesOAuthConsoleMisconfiguration()) {
-                context.getString(R.string.sign_in_oauth_misconfigured)
-            } else {
-                context.getString(
+            // Check the cause chain for wrapped network errors (e.g. inside GetCredentialException).
+            val hasNetworkCause = generateSequence(cause) { it.cause }
+                .take(6)
+                .any { it is UnknownHostException || it is SocketTimeoutException || it is IOException }
+            when {
+                hasNetworkCause -> context.getString(R.string.network_connectivity_warning_body)
+                indicatesOAuthConsoleMisconfiguration() ->
+                    context.getString(R.string.sign_in_oauth_misconfigured)
+                else -> context.getString(
                     R.string.sign_in_failed_generic,
                     localizedMessage?.takeIf { it.isNotBlank() }
                         ?: context.getString(R.string.sign_in_unknown_error),

@@ -14,6 +14,7 @@ import com.infaithlife.android.domain.repository.UserActivityRepository
 import com.infaithlife.android.domain.repository.UserProfileRepository
 import com.infaithlife.android.util.writeLog
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -62,11 +63,12 @@ class RootNavViewModel @Inject constructor(
             sessionRepository.hydrateAuthFromDisk()
             sessionRepository.proactiveRefresh()
             val resolvedStart = sessionRepository.resolveStartDestination()
-            warmAuthenticatedSessionIfNeeded(resolvedStart)
             hydrated = true
             _startDestination.value = resolvedStart
+            // Show the UI immediately after auth is resolved — warmup runs in the background.
             _isReady.value = true
 
+            launch { warmAuthenticatedSessionIfNeeded(resolvedStart) }
             launch { bibleRepository.prefetchDefaultBible() }
             launch { calendarRepository.prefetchSurroundingMonths() }
         }
@@ -95,38 +97,47 @@ class RootNavViewModel @Inject constructor(
         val isGuest = sessionRepository.observeIsGuest().first()
         if (isGuest) return
 
-        if (sessionCallThrottle.shouldRun(KEY_PROFILE_ME_BOOTSTRAP, PROFILE_BOOTSTRAP_MIN_INTERVAL_MS)) {
-            userProfileRepository.getMyProfile()
-                .onSuccess { profile ->
-                    val snapshot = GoogleProfileSnapshot(
-                        displayName = profile.fullName.trim(),
-                        givenName = profile.firstName.trim(),
-                        familyName = profile.lastName.trim(),
-                        email = profile.email.trim(),
-                        photoUrl = profile.avatarUrl?.trim()?.takeIf { it.isNotBlank() },
-                    )
-                    sessionRepository.persistGoogleProfile(snapshot)
+        // Run all three bootstrap calls concurrently to minimise total time.
+        coroutineScope {
+            if (sessionCallThrottle.shouldRun(KEY_PROFILE_ME_BOOTSTRAP, PROFILE_BOOTSTRAP_MIN_INTERVAL_MS)) {
+                launch {
+                    userProfileRepository.getMyProfile()
+                        .onSuccess { profile ->
+                            val snapshot = GoogleProfileSnapshot(
+                                displayName = profile.fullName.trim(),
+                                givenName = profile.firstName.trim(),
+                                familyName = profile.lastName.trim(),
+                                email = profile.email.trim(),
+                                photoUrl = profile.avatarUrl?.trim()?.takeIf { it.isNotBlank() },
+                            )
+                            sessionRepository.persistGoogleProfile(snapshot)
+                        }
+                        .onFailure {
+                            writeLog("RootNavViewModel: splash profile hydrate failed")
+                        }
                 }
-                .onFailure {
-                    writeLog("RootNavViewModel: splash profile hydrate failed")
-                }
-        }
+            }
 
-        if (sessionCallThrottle.shouldRun(KEY_PROFILE_ACTIVITY_BOOTSTRAP, PROFILE_BOOTSTRAP_MIN_INTERVAL_MS)) {
-            userActivityRepository.getMyActivityStats()
-                .onSuccess { stats ->
-                    userActivityCache.write(stats)
+            if (sessionCallThrottle.shouldRun(KEY_PROFILE_ACTIVITY_BOOTSTRAP, PROFILE_BOOTSTRAP_MIN_INTERVAL_MS)) {
+                launch {
+                    userActivityRepository.getMyActivityStats()
+                        .onSuccess { stats ->
+                            userActivityCache.write(stats)
+                        }
+                        .onFailure {
+                            writeLog("RootNavViewModel: splash activity hydrate failed")
+                        }
                 }
-                .onFailure {
-                    writeLog("RootNavViewModel: splash activity hydrate failed")
-                }
-        }
+            }
 
-        if (sessionCallThrottle.shouldRun(KEY_PROFILE_SAVED_SYNC_BOOTSTRAP, PROFILE_BOOTSTRAP_MIN_INTERVAL_MS)) {
-            bibleRepository.syncUserSavedBibleContentToLocal()
-                .onFailure {
-                    writeLog("RootNavViewModel: splash saved-content sync failed")
+            if (sessionCallThrottle.shouldRun(KEY_PROFILE_SAVED_SYNC_BOOTSTRAP, PROFILE_BOOTSTRAP_MIN_INTERVAL_MS)) {
+                launch {
+                    bibleRepository.syncUserSavedBibleContentToLocal()
+                        .onFailure {
+                            writeLog("RootNavViewModel: splash saved-content sync failed")
+                        }
                 }
+            }
         }
     }
 

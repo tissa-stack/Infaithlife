@@ -104,6 +104,22 @@ class BibleAudioPlayer(
         player.prepare()
     }
 
+    /**
+     * Re-prepare a previously loaded URL from the beginning, preserving the known duration so
+     * the shimmer loading state is suppressed (duration > 0 means the player UI stays stable).
+     * Use when the user reopens the listen player for the same chapter that was already loaded.
+     */
+    fun replay(url: String, knownDurationMs: Long) {
+        _error.value = null
+        _positionMs.value = 0L
+        _durationMs.value = knownDurationMs
+        _isLoading.value = true
+        player.stop()
+        player.setMediaItem(MediaItem.fromUri(url))
+        player.playWhenReady = true
+        player.prepare()
+    }
+
     fun play() {
         if (player.playbackState == Player.STATE_IDLE) return
         if (player.playbackState == Player.STATE_ENDED) {

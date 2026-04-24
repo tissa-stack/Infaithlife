@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -126,6 +127,26 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Force a fresh window-inset dispatch every time this activity regains focus.
+     *
+     * AlarmRingActivity shows over the lock screen (setShowWhenLocked / FLAG_SHOW_WHEN_LOCKED),
+     * where the system navigation bar is in a different inset state (keyguard overlay mode).
+     * When that activity finishes and MainActivity resumes, the Compose layout sometimes holds
+     * stale inset values — making the bottom NavigationBar render flush against the screen edge
+     * and overlap the system gesture / button area.
+     *
+     * Calling requestApplyInsets() here re-triggers the WindowInsetsCompat dispatch for the
+     * entire view hierarchy, which causes Compose's WindowInsets.safeDrawing /
+     * WindowInsets.navigationBars to update and the Scaffold to re-measure its bottom padding.
+     */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            ViewCompat.requestApplyInsets(window.decorView)
         }
     }
 

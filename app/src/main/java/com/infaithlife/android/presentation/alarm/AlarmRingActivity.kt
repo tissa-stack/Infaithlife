@@ -96,7 +96,9 @@ class AlarmRingActivity : ComponentActivity() {
         val timeLabel = "${"%02d".format(hour12)}:${"%02d".format(minute)} ${if (isAm) "AM" else "PM"}"
 
         setContent {
-            InFaithTheme {
+            // Alarm screens always use the dark theme — they appear on the lock screen and need
+            // high-contrast readability regardless of the user's system theme preference.
+            InFaithTheme(darkTheme = true) {
                 AlarmRingScreen(
                     title = title.ifBlank { stringResource(R.string.blessed_moments_title) },
                     timeLabel = timeLabel,
@@ -259,7 +261,7 @@ private fun AlarmRingScreen(
 @Preview(showBackground = true, name = "Alarm Ring Screen - Banner")
 @Composable
 private fun AlarmRingScreenBannerPreview() {
-    InFaithTheme {
+    InFaithTheme(darkTheme = true) {
         AlarmRingScreen(
             title = "Morning Prayer",
             timeLabel = "06:30 AM",
@@ -275,7 +277,7 @@ private fun AlarmRingScreenBannerPreview() {
 @Preview(showBackground = true, name = "Alarm Ring Screen - Full Screen")
 @Composable
 private fun AlarmRingScreenFullScreenPreview() {
-    InFaithTheme {
+    InFaithTheme(darkTheme = true) {
         AlarmRingScreen(
             title = "Morning Prayer",
             timeLabel = "06:30 AM",

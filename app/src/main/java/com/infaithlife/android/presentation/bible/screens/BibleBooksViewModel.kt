@@ -59,6 +59,8 @@ data class BibleBooksUiState(
     val audioError: String? = null,
     /** Actual playback duration from the audio player (updated once ready). */
     val audioDurationMs: Long = 0L,
+    /** Remote URL of the loaded chapter audio — retained so the same chapter can be replayed without a re-fetch. */
+    val audioUrl: String = "",
     /** Verse timing offsets used to drive the active-verse highlight. */
     val verseTimings: List<BibleVerseTiming> = emptyList(),
 )
@@ -324,6 +326,21 @@ class BibleBooksViewModel @Inject constructor(
         viewModelScope.launch {
             val targetBook = bookNumber
             val targetChapter = chapterNumber
+            val snap = _uiState.value
+
+            // Same chapter already loaded and metadata intact — replay from the start without
+            // triggering the shimmer or a redundant network round-trip.
+            if (snap.audioBookNumber == targetBook &&
+                snap.audioChapterNumber == targetChapter &&
+                !snap.audioLoading &&
+                snap.audioError == null &&
+                snap.audioDurationMs > 0L &&
+                snap.audioUrl.isNotBlank()
+            ) {
+                audioPlayer.replay(snap.audioUrl, snap.audioDurationMs)
+                return@launch
+            }
+
             audioPlayer.stop()
             _uiState.update { s ->
                 s.copy(
@@ -332,6 +349,7 @@ class BibleBooksViewModel @Inject constructor(
                     audioLoading = true,
                     audioError = null,
                     audioDurationMs = 0L,
+                    audioUrl = "",
                     verseTimings = emptyList(),
                 )
             }
@@ -349,6 +367,7 @@ class BibleBooksViewModel @Inject constructor(
                             audioLoading = false,
                             audioError = null,
                             audioDurationMs = audio.audioDurationMs,
+                            audioUrl = audio.audioUrl,
                             verseTimings = audio.verseTimings,
                         )
                     }
@@ -363,6 +382,7 @@ class BibleBooksViewModel @Inject constructor(
                             audioLoading = false,
                             audioError = e.userMessage(appContext),
                             audioDurationMs = 0L,
+                            audioUrl = "",
                         )
                     }
                 },
