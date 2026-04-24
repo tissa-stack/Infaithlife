@@ -9,7 +9,6 @@ import com.infaithlife.android.domain.repository.DailyVerseRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import retrofit2.HttpException
 import java.io.File
 import java.io.FileOutputStream
@@ -33,19 +32,17 @@ class DailyVerseRepositoryImpl @Inject constructor(
         val weekAgo = System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1_000L
         runCatching { dailyVerseDao.deleteOlderThan(weekAgo) }
 
+        // Return a cached verse instantly — audio pre-caching is handled separately
+        // by warmAudioCache() so it never delays the shimmer → content transition.
         val cached = dailyVerseDao.getForDate(today, languageCode)
         if (cached != null) {
-            val withAudio = ensureOfflineAudioBounded(cached)
-            if (withAudio.localAudioPath != cached.localAudioPath) {
-                dailyVerseDao.upsert(withAudio)
-            }
-            return Result.success(withAudio.toDomain())
+            return Result.success(cached.toDomain())
         }
 
         return try {
             val dto = api.getTodayDailyVerse(lang = languageCode)
             val scheduledDate = dto.scheduledDate?.takeIf { it.isNotBlank() }?.take(10) ?: today
-            val base = DailyVerseEntity(
+            val entity = DailyVerseEntity(
                 scheduledDate = scheduledDate,
                 languageCode = dto.languageCode?.takeIf { it.isNotBlank() } ?: languageCode,
                 id = dto.id.orEmpty(),
@@ -60,9 +57,9 @@ class DailyVerseRepositoryImpl @Inject constructor(
                 localAudioPath = null,
                 cachedAt = System.currentTimeMillis(),
             )
-            val withAudio = ensureOfflineAudioBounded(base)
-            dailyVerseDao.upsert(withAudio)
-            Result.success(withAudio.toDomain())
+            // Persist the verse immediately without waiting for the audio download.
+            dailyVerseDao.upsert(entity)
+            Result.success(entity.toDomain())
         } catch (e: HttpException) {
             if (e.code() == 404) Result.success(null) else Result.failure(e)
         } catch (e: Throwable) {
@@ -70,30 +67,29 @@ class DailyVerseRepositoryImpl @Inject constructor(
         }
     }
 
-    private suspend fun ensureOfflineAudio(entity: DailyVerseEntity): DailyVerseEntity {
-        val remote = entity.audioUrl?.takeIf { it.isNotBlank() } ?: return entity
+    /**
+     * Downloads and caches the audio file for today's verse in the background.
+     *
+     * This is intentionally separated from [getTodayVerse] so that audio I/O never
+     * blocks the shimmer → content transition. Call this in a fire-and-forget coroutine
+     * after the verse is already displayed. If the audio is already cached locally the
+     * method returns instantly; if the download fails the DB row is left unchanged and
+     * the next call will retry automatically.
+     */
+    override suspend fun warmAudioCache(languageCode: String) {
+        val today = todayIso()
+        val entity = dailyVerseDao.getForDate(today, languageCode) ?: return
+        val remote = entity.audioUrl?.takeIf { it.isNotBlank() } ?: return
         val existing = entity.localAudioPath?.trim().orEmpty()
-        if (existing.isNotEmpty() && File(existing).exists()) return entity
-        return withContext(Dispatchers.IO) {
+        if (existing.isNotEmpty() && File(existing).exists()) return
+        withContext(Dispatchers.IO) {
             val dir = File(appContext.filesDir, "daily_verse_audio").apply { mkdirs() }
             val ext = extensionForAudioUrl(remote)
             val dest = File(dir, "${entity.scheduledDate}_${entity.languageCode}$ext")
             if (downloadToFile(remote, dest)) {
-                entity.copy(localAudioPath = dest.absolutePath)
-            } else {
-                entity
+                dailyVerseDao.upsert(entity.copy(localAudioPath = dest.absolutePath))
             }
         }
-    }
-
-    /**
-     * Do not block Home initial render on large/slow audio file downloads.
-     * Returns the entity unchanged if caching doesn't finish quickly.
-     */
-    private suspend fun ensureOfflineAudioBounded(entity: DailyVerseEntity): DailyVerseEntity {
-        return withTimeoutOrNull(AUDIO_CACHE_TIMEOUT_MS) {
-            ensureOfflineAudio(entity)
-        } ?: entity
     }
 
     private fun extensionForAudioUrl(url: String): String {
@@ -117,7 +113,4 @@ class DailyVerseRepositoryImpl @Inject constructor(
     private fun todayIso(): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
 
-    private companion object {
-        private const val AUDIO_CACHE_TIMEOUT_MS = 800L
-    }
 }

@@ -92,6 +92,11 @@ class HomeViewModel @Inject constructor(
                             loadError = null,
                         )
                     }
+                    // Pre-cache the audio file in the background so the Play button is ready
+                    // instantly when tapped. This never delays the verse display.
+                    if (verse != null) {
+                        launch { dailyVerseRepository.warmAudioCache(langParam) }
+                    }
                 },
                 onFailure = { e ->
                     _uiState.update { current ->
