@@ -55,6 +55,19 @@ import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
 import com.infaithlife.android.util.userMessage
 
+private fun toastVersesAddedToNamedCollection(context: android.content.Context, count: Int, collectionName: String) {
+    val label = collectionName.trim().ifBlank {
+        context.getString(R.string.profile_collection_list_placeholder)
+    }
+    val msg = context.resources.getQuantityString(
+        R.plurals.profile_verses_added_to_collection_named_toast,
+        count,
+        count,
+        label,
+    )
+    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+}
+
 private enum class AddVersesSheetPage { LIST, CREATE }
 
 /** Light theme: white cards, soft peach borders, near-black type (reference). */
@@ -145,6 +158,8 @@ fun AddVersesToCollectionBottomSheet(
     previewVerseText: String,
     previewVerseReference: String,
     collections: List<BibleCollectionItem>,
+    /** Number of verses being added (drives singular vs plural success message). */
+    versesAddedCount: Int = 1,
     onDismiss: () -> Unit,
     onSuccessfulAdd: () -> Unit = {},
     onExistingCollectionChosen: (BibleCollectionItem, (Result<Unit>) -> Unit) -> Unit,
@@ -163,6 +178,7 @@ fun AddVersesToCollectionBottomSheet(
             previewVerseText = previewVerseText,
             previewVerseReference = previewVerseReference,
             collections = collections,
+            versesAddedCount = versesAddedCount,
             onDismiss = onDismiss,
             onSuccessfulAdd = onSuccessfulAdd,
             onExistingCollectionChosen = onExistingCollectionChosen,
@@ -176,6 +192,7 @@ fun AddVersesToCollectionSheetContent(
     previewVerseText: String,
     previewVerseReference: String,
     collections: List<BibleCollectionItem>,
+    versesAddedCount: Int = 1,
     onDismiss: () -> Unit,
     onSuccessfulAdd: () -> Unit = {},
     onExistingCollectionChosen: (BibleCollectionItem, (Result<Unit>) -> Unit) -> Unit,
@@ -248,14 +265,11 @@ fun AddVersesToCollectionSheetContent(
                                         saving = false
                                         result.fold(
                                             onSuccess = {
-                                                Toast.makeText(
+                                                toastVersesAddedToNamedCollection(
                                                     context,
-                                                    context.getString(
-                                                        R.string.profile_collection_added_toast,
-                                                        collection.name,
-                                                    ),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
+                                                    versesAddedCount,
+                                                    collection.name,
+                                                )
                                                 onSuccessfulAdd()
                                                 onDismiss()
                                             },
@@ -318,11 +332,11 @@ fun AddVersesToCollectionSheetContent(
                                         saving = false
                                         result.fold(
                                             onSuccess = {
-                                                Toast.makeText(
+                                                toastVersesAddedToNamedCollection(
                                                     context,
-                                                    context.getString(R.string.profile_add_verses_created_toast),
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
+                                                    versesAddedCount,
+                                                    trimmed,
+                                                )
                                                 onSuccessfulAdd()
                                                 onDismiss()
                                             },

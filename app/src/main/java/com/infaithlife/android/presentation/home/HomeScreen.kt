@@ -94,6 +94,8 @@ fun HomeScreen(
             loadError = state.loadError,
             isGuest = state.isGuest,
             greetingName = state.greetingName,
+            dailyVerseAudioPreparedIds = state.dailyVerseAudioPreparedIds,
+            onDailyPromiseAudioPrepared = viewModel::onDailyPromiseAudioPrepared,
             onRetry = viewModel::refresh,
             onOpenNotifications = onOpenNotifications,
             unreadNotificationCount = unreadNotificationCount,
@@ -109,6 +111,8 @@ fun HomeScreenContent(
     loadError: String?,
     isGuest: Boolean,
     greetingName: String,
+    dailyVerseAudioPreparedIds: Set<String> = emptySet(),
+    onDailyPromiseAudioPrepared: (String) -> Unit = {},
     onRetry: () -> Unit,
     onOpenNotifications: () -> Unit,
     unreadNotificationCount: Int = 0,
@@ -162,6 +166,8 @@ fun HomeScreenContent(
                 }
                 DailyPromiseCard(
                     verse = dailyVerse,
+                    dailyVerseAudioPreparedIds = dailyVerseAudioPreparedIds,
+                    onDailyPromiseAudioPrepared = onDailyPromiseAudioPrepared,
                     cardElevation = cardElevation,
                     primary = primary,
                     onPrimary = onPrimary,
@@ -269,6 +275,8 @@ private fun HomeTopBar(
 @Composable
 private fun DailyPromiseCard(
     verse: DailyVerse?,
+    dailyVerseAudioPreparedIds: Set<String>,
+    onDailyPromiseAudioPrepared: (String) -> Unit,
     cardElevation: Dp,
     primary: Color,
     onPrimary: Color,
@@ -278,6 +286,8 @@ private fun DailyPromiseCard(
     val context = LocalContext.current
     val surface = MaterialTheme.colorScheme.surface
     val onSurface = MaterialTheme.colorScheme.onSurface
+    val verseId = verse?.id?.trim().orEmpty()
+    val hidePrepareShimmer = verseId.isNotEmpty() && verseId in dailyVerseAudioPreparedIds
 
     val titleText = verse?.title?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.home_daily_promise_title)
@@ -315,6 +325,7 @@ private fun DailyPromiseCard(
         mediaPlayer?.setOnPreparedListener { player ->
             isAudioPrepared = true
             isAudioBuffering = false
+            verse?.id?.trim()?.takeIf { it.isNotEmpty() }?.let(onDailyPromiseAudioPrepared)
             if (pendingPlayRequest) {
                 pendingPlayRequest = false
                 runCatching { player.start() }
@@ -467,7 +478,7 @@ private fun DailyPromiseCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (hasAudio && !isAudioPrepared) {
+                    if (hasAudio && !isAudioPrepared && !hidePrepareShimmer) {
                         ShimmerBox(
                             modifier = Modifier
                                 .weight(1f)

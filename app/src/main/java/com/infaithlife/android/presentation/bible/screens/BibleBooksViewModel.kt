@@ -484,10 +484,10 @@ class BibleBooksViewModel @Inject constructor(
     fun retryChapterContent(versionCode: String, bookNumber: Int, chapterNumber: Int) =
         loadChapterContent(versionCode, bookNumber, chapterNumber)
 
-    fun saveVerse(verseId: String, note: String = "", onComplete: ((Boolean) -> Unit)? = null) {
+    fun saveVerse(verseId: String, note: String = "", onComplete: ((Result<Unit>) -> Unit)? = null) {
         viewModelScope.launch {
-            val success = bibleRepository.saveVerse(verseId = verseId, note = note).isSuccess
-            onComplete?.invoke(success)
+            val result = bibleRepository.saveVerse(verseId = verseId, note = note)
+            onComplete?.invoke(result)
         }
     }
 

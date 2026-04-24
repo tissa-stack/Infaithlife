@@ -418,6 +418,7 @@ fun AllSavedVersesScreen(
             previewVerseText = previewSnippet,
             previewVerseReference = previewRef,
             collections = collections,
+            versesAddedCount = verses.count { it.id in selectedIds }.coerceAtLeast(1),
             onDismiss = { showAddToCollectionSheet = false },
             onSuccessfulAdd = { selectedIds = emptySet() },
             onExistingCollectionChosen = { collection, done ->

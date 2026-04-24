@@ -228,6 +228,10 @@ fun BibleCollectionListRow(
 private enum class SaveCollectionSheetPage { EMPTY, LIST, CREATE }
 private enum class VerseCardStyle { COMPACT_SAVED, EXPANDED_EDITOR }
 
+private fun collectionLabelForToast(context: android.content.Context, name: String?): String =
+    name?.trim()?.takeIf { it.isNotEmpty() }
+        ?: context.getString(R.string.profile_collection_list_placeholder)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BibleSaveToCollectionBottomSheet(
@@ -361,7 +365,10 @@ fun BibleSaveToCollectionSheetContent(
                                                 onSuccess = {
                                                     Toast.makeText(
                                                         context,
-                                                        context.getString(R.string.bible_verse_saved_to_collection_toast),
+                                                        context.getString(
+                                                            R.string.bible_verse_added_to_named_collection_toast,
+                                                            collectionLabelForToast(context, trimmed),
+                                                        ),
                                                         Toast.LENGTH_SHORT,
                                                     ).show()
                                                     onDone()
@@ -421,9 +428,13 @@ fun BibleSaveToCollectionSheetContent(
                                     saving = false
                                     result.fold(
                                         onSuccess = {
+                                            val cname = collections.firstOrNull { it.id == chosenId }?.name
                                             Toast.makeText(
                                                 context,
-                                                context.getString(R.string.bible_verse_saved_to_collection_toast),
+                                                context.getString(
+                                                    R.string.bible_verse_added_to_named_collection_toast,
+                                                    collectionLabelForToast(context, cname),
+                                                ),
                                                 Toast.LENGTH_SHORT,
                                             ).show()
                                             onDone()

@@ -82,6 +82,7 @@ import com.infaithlife.android.presentation.bible.modal.BibleVerseActionsBottomS
 import com.infaithlife.android.presentation.common.NetworkErrorState
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
+import com.infaithlife.android.util.userMessage
 
 private val bibleBookUiSaver: Saver<BibleBookUi?, Any> = mapSaver(
     save = { book ->
@@ -469,8 +470,25 @@ fun BibleScreen(
             return
         }
         saveVerseNumber = verse.number
-        bibleBooksViewModel.saveVerse(verseId = verse.id)
-        showSavePanel = true
+        bibleBooksViewModel.saveVerse(verseId = verse.id) { result ->
+            result.fold(
+                onSuccess = {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.bible_verse_saved_toast),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    showSavePanel = true
+                },
+                onFailure = { e ->
+                    Toast.makeText(
+                        context,
+                        e.userMessage(context),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                },
+            )
+        }
     }
 
     // ---- Back handling --------------------------------------------------------------

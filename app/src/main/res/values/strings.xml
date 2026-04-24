@@ -201,6 +201,10 @@
     <string name="profile_collection_name_duplicate">The name has already been used</string>
     <string name="profile_add_verses_existing_toast">Adding to %1$s</string>
     <string name="profile_add_verses_created_toast">Collection created and verses added</string>
+    <plurals name="profile_verses_added_to_collection_named_toast">
+        <item quantity="one">Verse added to %2$s</item>
+        <item quantity="other">%1$d verses added to %2$s</item>
+    </plurals>
     <string name="profile_collection_created_toast">Collection created</string>
     <string name="profile_collection_detail_empty">No verses in this collection yet.</string>
     <string name="profile_collection_detail_delete_collection_cd">Delete collection</string>
@@ -348,7 +352,8 @@
     <string name="bible_verse_search_title">Search the Bible</string>
     <string name="bible_verse_search_field_hint">Search books, chapters, or verses…</string>
     <string name="bible_verse_copied_toast">Verse copied</string>
-    <string name="bible_verse_saved_to_collection_toast">Saved to collection</string>
+    <string name="bible_verse_saved_toast">Verse saved</string>
+    <string name="bible_verse_added_to_named_collection_toast">Verse added to %1$s</string>
     <string name="blessed_moments_delete_confirm_title">Delete this alarm?</string>
     <string name="blessed_moments_delete_confirm_message">This alarm will be removed from your schedule.</string>
     <string name="bible_verse_search_empty">No verses matched your search.</string>

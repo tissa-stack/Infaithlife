@@ -27,6 +27,11 @@ data class HomeUiState(
     val loadError: String? = null,
     val isGuest: Boolean = true,
     val greetingName: String = "",
+    /**
+     * Verse ids (or audio URL keys) for which [DailyPromiseCard] has completed MediaPlayer prepare.
+     * Survives navigation away from Home so the play-button shimmer only runs once per verse.
+     */
+    val dailyVerseAudioPreparedIds: Set<String> = emptySet(),
 )
 
 @HiltViewModel
@@ -136,6 +141,14 @@ class HomeViewModel @Inject constructor(
                 contentId = id,
                 channel = EngagementRepository.SHARE_CHANNEL_SYSTEM,
             )
+        }
+    }
+
+    fun onDailyPromiseAudioPrepared(cacheKey: String) {
+        val key = cacheKey.trim()
+        if (key.isEmpty()) return
+        _uiState.update { s ->
+            if (key in s.dailyVerseAudioPreparedIds) s else s.copy(dailyVerseAudioPreparedIds = s.dailyVerseAudioPreparedIds + key)
         }
     }
 }
