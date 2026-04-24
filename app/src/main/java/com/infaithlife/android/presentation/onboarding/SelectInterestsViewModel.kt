@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.R
 import com.infaithlife.android.domain.model.InterestTopic
+import com.infaithlife.android.data.offline.OfflineDownloadOwnerResolver
 import com.infaithlife.android.domain.repository.InterestsRepository
 import com.infaithlife.android.domain.repository.SessionRepository
 import com.infaithlife.android.util.userMessage
@@ -35,13 +36,25 @@ class SelectInterestsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val sessionRepository: SessionRepository,
     private val interestsRepository: InterestsRepository,
+    private val offlineDownloadOwnerResolver: OfflineDownloadOwnerResolver,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SelectInterestsUiState())
     val uiState: StateFlow<SelectInterestsUiState> = _uiState.asStateFlow()
 
     init {
-        loadAll()
+        viewModelScope.launch {
+            if (offlineDownloadOwnerResolver.isInterestsSelectionDone()) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        skipToMainBecauseAlreadyConfigured = true,
+                    )
+                }
+                return@launch
+            }
+            loadAll()
+        }
     }
 
     fun retryCatalog() {

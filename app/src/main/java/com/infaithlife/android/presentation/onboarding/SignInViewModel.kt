@@ -11,8 +11,10 @@ import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.R
 import com.infaithlife.android.util.userMessage
 import com.infaithlife.android.data.auth.GoogleCredentialProvider
+import com.infaithlife.android.domain.model.AppStartDestination
 import com.infaithlife.android.domain.repository.AuthRepository
 import com.infaithlife.android.domain.repository.FcmRepository
+import com.infaithlife.android.domain.repository.SessionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.Channel
@@ -29,6 +31,7 @@ import javax.inject.Inject
 class SignInViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val fcmRepository: FcmRepository,
+    private val sessionRepository: SessionRepository,
     private val googleCredentialProvider: GoogleCredentialProvider,
     @ApplicationContext private val appContext: Context,
     savedStateHandle: SavedStateHandle,
@@ -61,7 +64,14 @@ class SignInViewModel @Inject constructor(
                 onSuccess = {
                     _uiState.update { it.copy(isGoogleLoading = false) }
                     launch { fcmRepository.uploadCurrentToken() }
-                    _events.send(SignInEvent.NavigateToInterests)
+                    sessionRepository.hydrateAuthFromDisk()
+                    when (sessionRepository.resolveStartDestination()) {
+                        AppStartDestination.SelectInterests ->
+                            _events.send(SignInEvent.NavigateToInterests)
+                        AppStartDestination.Main,
+                        AppStartDestination.Onboarding,
+                        -> _events.send(SignInEvent.NavigateToMain)
+                    }
                 },
                 onFailure = { e ->
                     _uiState.update {

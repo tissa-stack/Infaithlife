@@ -18,6 +18,7 @@ import com.infaithlife.android.domain.repository.InterestsRepository
 import com.infaithlife.android.domain.repository.SessionRepository
 import com.infaithlife.android.util.writeLog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -41,8 +42,11 @@ class SessionRepositoryImpl @Inject constructor(
         val prefs = dataStore.data.first()
         val access = prefs[KEY_ACCESS].orEmpty()
         val refresh = prefs[KEY_REFRESH].orEmpty()
-        if (access.isNotEmpty()) {
-            authTokenStore.setSession(access, refresh)
+        if (access.isNotEmpty() || refresh.isNotEmpty()) {
+            authTokenStore.setSession(
+                accessToken = access.takeIf { it.isNotBlank() },
+                refreshToken = refresh.takeIf { it.isNotBlank() },
+            )
         } else {
             authTokenStore.clearSession()
         }
@@ -127,7 +131,11 @@ class SessionRepositoryImpl @Inject constructor(
     override suspend fun resolveStartDestination(): AppStartDestination {
         val prefs = dataStore.data.first()
         val hasAccess = !prefs[KEY_ACCESS].isNullOrEmpty()
-        if (!hasAccess) return AppStartDestination.Onboarding
+        val hasRefresh = !prefs[KEY_REFRESH].isNullOrEmpty()
+        if (!hasAccess && !hasRefresh) {
+            writeLog("SessionRepository: resolveStartDestination -> Onboarding (no session)")
+            return AppStartDestination.Onboarding
+        }
 
         // Legacy single-device flag → per-account set in offline identity (survives logout).
         if (prefs[KEY_INTERESTS_COMPLETED] == true) {
@@ -136,20 +144,51 @@ class SessionRepositoryImpl @Inject constructor(
         }
 
         val isGuest = prefs[KEY_GUEST] == true
-        // Guest tokens cannot call /users/me/interests; skip that screen and open main.
-        if (isGuest) return AppStartDestination.Main
-        if (offlineDownloadOwnerResolver.isInterestsSelectionDone()) {
+        if (isGuest) {
+            writeLog("SessionRepository: resolveStartDestination -> Main (guest)")
             return AppStartDestination.Main
         }
-        // Avoid flashing Select Interests when the account already has 2+ topics on the server.
-        runCatching {
-            val slugs = interestsRepository.getMyInterestSlugs().getOrElse { emptySet() }
+        if (offlineDownloadOwnerResolver.isInterestsSelectionDone()) {
+            writeLog("SessionRepository: resolveStartDestination -> Main (interests already completed for this account)")
+            return AppStartDestination.Main
+        }
+
+        val slugResult = fetchMyInterestSlugsWithRetry()
+        if (slugResult.isSuccess) {
+            val slugs = slugResult.getOrThrow()
             if (slugs.size >= 2) {
                 offlineDownloadOwnerResolver.markInterestsSelectionDone()
+                writeLog(
+                    "SessionRepository: resolveStartDestination -> Main (account already has ${slugs.size} interests on server)",
+                )
                 return AppStartDestination.Main
             }
+        } else {
+            writeLog(
+                "SessionRepository: resolveStartDestination: could not reach interests API after retries; " +
+                    "showing Select Interests for first-time setup",
+            )
         }
+
+        writeLog("SessionRepository: resolveStartDestination -> SelectInterests (first-time user, pick 2–4 topics)")
         return AppStartDestination.SelectInterests
+    }
+
+    /** Reduces cold-start / sign-in races where a single transient failure sent users to Select Interests. */
+    private suspend fun fetchMyInterestSlugsWithRetry(): Result<Set<String>> {
+        var last: Result<Set<String>> = Result.failure(IllegalStateException("no attempt"))
+        repeat(3) { attempt ->
+            last = interestsRepository.getMyInterestSlugs()
+            if (last.isSuccess) return last
+            if (attempt < 2) {
+                val waitMs = 200L * (attempt + 1)
+                writeLog(
+                    "SessionRepository: getMyInterestSlugs failed (attempt ${attempt + 1}/3), retrying in ${waitMs}ms",
+                )
+                delay(waitMs)
+            }
+        }
+        return last
     }
 
     override suspend fun persistOAuthSession(

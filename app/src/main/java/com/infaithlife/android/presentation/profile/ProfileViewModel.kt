@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.R
+import com.infaithlife.android.data.auth.SessionCallThrottle
 import com.infaithlife.android.domain.model.GoogleProfileSnapshot
 import com.infaithlife.android.data.local.ProfileOfflineContentCache
 import com.infaithlife.android.data.local.UserActivityCache
@@ -53,6 +54,7 @@ class ProfileViewModel @Inject constructor(
     private val userProfileRepository: UserProfileRepository,
     private val verseCollectionsLocalStore: VerseCollectionsLocalStore,
     private val profileOfflineContentCache: ProfileOfflineContentCache,
+    private val sessionCallThrottle: SessionCallThrottle,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -125,13 +127,19 @@ class ProfileViewModel @Inject constructor(
                         }
                     } else {
                         activityStatsJob?.cancel()
-                        activityStatsJob = viewModelScope.launch { fetchAndCacheActivityStats(initialSync = true) }
+                        if (sessionCallThrottle.shouldRun(KEY_PROFILE_ACTIVITY_BOOTSTRAP, PROFILE_BOOTSTRAP_MIN_INTERVAL_MS)) {
+                            activityStatsJob = viewModelScope.launch { fetchAndCacheActivityStats(initialSync = true) }
+                        }
                         serverProfileJob?.cancel()
-                        serverProfileJob = viewModelScope.launch { refreshServerProfileSnapshot(profile) }
+                        if (sessionCallThrottle.shouldRun(KEY_PROFILE_ME_BOOTSTRAP, PROFILE_BOOTSTRAP_MIN_INTERVAL_MS)) {
+                            serverProfileJob = viewModelScope.launch { refreshServerProfileSnapshot(profile) }
+                        }
                         loadPrivacyPreferences()
                         viewModelScope.launch { restoreActivityStatsFromOfflineCache() }
                     }
-                    syncVerseCollectionIdsFromServer()
+                    if (sessionCallThrottle.shouldRun(KEY_PROFILE_SAVED_SYNC_BOOTSTRAP, PROFILE_BOOTSTRAP_MIN_INTERVAL_MS)) {
+                        syncVerseCollectionIdsFromServer()
+                    }
                 }
         }
         viewModelScope.launch {
@@ -309,6 +317,10 @@ class ProfileViewModel @Inject constructor(
         /** Second read for backends that update counts asynchronously. */
         private const val ACTIVITY_RECONCILE_MS = 800L
         private const val ACTIVITY_SHIMMER_MIN_MS = 180L
+        private const val KEY_PROFILE_ME_BOOTSTRAP = "profile_me_bootstrap"
+        private const val KEY_PROFILE_ACTIVITY_BOOTSTRAP = "profile_activity_bootstrap"
+        private const val KEY_PROFILE_SAVED_SYNC_BOOTSTRAP = "profile_saved_sync_bootstrap"
+        private const val PROFILE_BOOTSTRAP_MIN_INTERVAL_MS = 2 * 60 * 1000L
     }
 
     private suspend fun refreshServerProfileSnapshot(existing: GoogleProfileSnapshot) {

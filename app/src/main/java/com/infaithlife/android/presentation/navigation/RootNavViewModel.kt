@@ -2,11 +2,16 @@ package com.infaithlife.android.presentation.navigation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.infaithlife.android.data.auth.SessionCallThrottle
 import com.infaithlife.android.data.auth.SessionEventBus
+import com.infaithlife.android.data.local.UserActivityCache
 import com.infaithlife.android.domain.model.AppStartDestination
+import com.infaithlife.android.domain.model.GoogleProfileSnapshot
 import com.infaithlife.android.domain.repository.BibleRepository
 import com.infaithlife.android.domain.repository.CalendarRepository
 import com.infaithlife.android.domain.repository.SessionRepository
+import com.infaithlife.android.domain.repository.UserActivityRepository
+import com.infaithlife.android.domain.repository.UserProfileRepository
 import com.infaithlife.android.util.writeLog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -15,6 +20,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -24,6 +30,10 @@ class RootNavViewModel @Inject constructor(
     private val sessionEventBus: SessionEventBus,
     private val bibleRepository: BibleRepository,
     private val calendarRepository: CalendarRepository,
+    private val userProfileRepository: UserProfileRepository,
+    private val userActivityRepository: UserActivityRepository,
+    private val userActivityCache: UserActivityCache,
+    private val sessionCallThrottle: SessionCallThrottle,
 ) : ViewModel() {
     @Volatile
     private var hydrated = false
@@ -49,30 +59,83 @@ class RootNavViewModel @Inject constructor(
 
     fun hydrate() {
         viewModelScope.launch {
-            // 1. Load whatever is persisted on disk into the in-memory token store.
             sessionRepository.hydrateAuthFromDisk()
-            // 2. Exchange the refresh token for a brand-new access token while the splash screen
-            //    is still visible — no startup 401s.
             sessionRepository.proactiveRefresh()
+            val resolvedStart = sessionRepository.resolveStartDestination()
+            warmAuthenticatedSessionIfNeeded(resolvedStart)
             hydrated = true
-            // 3. Determine where to send the user and reveal the UI.
-            _startDestination.value = sessionRepository.resolveStartDestination()
+            _startDestination.value = resolvedStart
             _isReady.value = true
 
-            // 4. Fire-and-forget background prefetch: warm up the Bible cache so the Bible screen
-            //    has instant book data the very first time it is opened.
             launch { bibleRepository.prefetchDefaultBible() }
             launch { calendarRepository.prefetchSurroundingMonths() }
-            // 5. Sync saved verses + collection summaries into Room for offline-capable profile lists.
-            launch { bibleRepository.syncUserSavedBibleContentToLocal() }
         }
     }
 
     fun refreshOnForeground() {
         if (!hydrated) return
         viewModelScope.launch {
+            if (!sessionCallThrottle.shouldRun(KEY_FOREGROUND_REFRESH, FOREGROUND_REFRESH_MIN_INTERVAL_MS)) {
+                return@launch
+            }
             writeLog("RootNavViewModel: app foregrounded, proactive refresh")
             sessionRepository.proactiveRefresh()
         }
+    }
+
+    /**
+     * Splash startup contract for signed-in users:
+     * 1) refresh tokens (done before this method),
+     * 2) hydrate profile from /users/me,
+     * 3) hydrate activity stats from /users/me/activity,
+     * 4) sync saved verses to local cache.
+     */
+    private suspend fun warmAuthenticatedSessionIfNeeded(start: AppStartDestination) {
+        if (start == AppStartDestination.Onboarding) return
+        val isGuest = sessionRepository.observeIsGuest().first()
+        if (isGuest) return
+
+        if (sessionCallThrottle.shouldRun(KEY_PROFILE_ME_BOOTSTRAP, PROFILE_BOOTSTRAP_MIN_INTERVAL_MS)) {
+            userProfileRepository.getMyProfile()
+                .onSuccess { profile ->
+                    val snapshot = GoogleProfileSnapshot(
+                        displayName = profile.fullName.trim(),
+                        givenName = profile.firstName.trim(),
+                        familyName = profile.lastName.trim(),
+                        email = profile.email.trim(),
+                        photoUrl = profile.avatarUrl?.trim()?.takeIf { it.isNotBlank() },
+                    )
+                    sessionRepository.persistGoogleProfile(snapshot)
+                }
+                .onFailure {
+                    writeLog("RootNavViewModel: splash profile hydrate failed")
+                }
+        }
+
+        if (sessionCallThrottle.shouldRun(KEY_PROFILE_ACTIVITY_BOOTSTRAP, PROFILE_BOOTSTRAP_MIN_INTERVAL_MS)) {
+            userActivityRepository.getMyActivityStats()
+                .onSuccess { stats ->
+                    userActivityCache.write(stats)
+                }
+                .onFailure {
+                    writeLog("RootNavViewModel: splash activity hydrate failed")
+                }
+        }
+
+        if (sessionCallThrottle.shouldRun(KEY_PROFILE_SAVED_SYNC_BOOTSTRAP, PROFILE_BOOTSTRAP_MIN_INTERVAL_MS)) {
+            bibleRepository.syncUserSavedBibleContentToLocal()
+                .onFailure {
+                    writeLog("RootNavViewModel: splash saved-content sync failed")
+                }
+        }
+    }
+
+    private companion object {
+        private const val KEY_FOREGROUND_REFRESH = "root_foreground_refresh"
+        private const val FOREGROUND_REFRESH_MIN_INTERVAL_MS = 2 * 60 * 1000L
+        private const val KEY_PROFILE_ME_BOOTSTRAP = "profile_me_bootstrap"
+        private const val KEY_PROFILE_ACTIVITY_BOOTSTRAP = "profile_activity_bootstrap"
+        private const val KEY_PROFILE_SAVED_SYNC_BOOTSTRAP = "profile_saved_sync_bootstrap"
+        private const val PROFILE_BOOTSTRAP_MIN_INTERVAL_MS = 2 * 60 * 1000L
     }
 }

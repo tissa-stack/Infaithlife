@@ -2,6 +2,7 @@ package com.infaithlife.android.presentation.navigation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.infaithlife.android.data.auth.SessionCallThrottle
 import com.infaithlife.android.domain.repository.NotificationsRepository
 import com.infaithlife.android.domain.repository.SessionRepository
 import com.infaithlife.android.navigation.GuestLoginReturn
@@ -22,6 +23,7 @@ class MainShellViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val guestLoginReturnCoordinator: GuestLoginReturnCoordinator,
     private val notificationsRepository: NotificationsRepository,
+    private val sessionCallThrottle: SessionCallThrottle,
 ) : ViewModel() {
 
     val isGuest: StateFlow<Boolean> = sessionRepository.observeIsGuest()
@@ -47,12 +49,13 @@ class MainShellViewModel @Inject constructor(
     }
 
     /**
-     * Runs [SessionRepository.proactiveRefresh] before notification API so the access token is
-     * valid — avoids a 401 + second concurrent refresh (refresh-token reuse).
+     * OAuth: refresh access token before notification API to avoid 401 + concurrent refresh.
      */
     suspend fun refreshSessionThenUnreadCount(isGuest: Boolean) {
         if (!isGuest) {
-            sessionRepository.proactiveRefresh()
+            if (sessionCallThrottle.shouldRun(KEY_NOTIF_REFRESH, NOTIF_REFRESH_MIN_INTERVAL_MS)) {
+                sessionRepository.proactiveRefresh()
+            }
         }
         if (isGuest) {
             _unreadNotificationCount.value = 0
@@ -69,4 +72,9 @@ class MainShellViewModel @Inject constructor(
     fun peekGuestLoginReturn(): GuestLoginReturn? = guestLoginReturnCoordinator.peekPending()
 
     fun consumeGuestLoginReturn(): GuestLoginReturn? = guestLoginReturnCoordinator.consumePending()
+
+    private companion object {
+        private const val KEY_NOTIF_REFRESH = "shell_notifications_refresh"
+        private const val NOTIF_REFRESH_MIN_INTERVAL_MS = 2 * 60 * 1000L
+    }
 }
