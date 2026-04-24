@@ -1,13 +1,13 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Auto Backup rules (API < 31). Ignored on API 31+ which uses data_extraction_rules.xml.
+  See https://developer.android.com/guide/topics/data/autobackup
+
+  Strategy mirrors data_extraction_rules.xml:
+  - EXCLUDE infaith_session  → auth tokens are never backed up.
+  - KEEP    infaith_offline_identity → interests-completion flag survives reinstall.
+  - KEEP    infaith_alarms → user alarms are restored across reinstalls.
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="file" path="datastore/infaith_session.preferences_pb"/>
 </full-backup-content>
