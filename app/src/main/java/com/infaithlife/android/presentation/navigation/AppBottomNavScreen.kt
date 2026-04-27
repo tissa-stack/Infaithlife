@@ -1,8 +1,15 @@
 package com.infaithlife.android.presentation.navigation
 
 import android.Manifest
+import android.app.Activity
+import android.app.AlarmManager
+import android.content.Intent
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
@@ -30,7 +37,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -199,12 +208,252 @@ fun AppBottomNavScreen(
     var pendingBibleAutoDownloadId by rememberSaveable { mutableStateOf<String?>(null) }
     var previousIsGuest by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var notificationPromptAttempted by rememberSaveable { mutableStateOf(false) }
+    var pendingAlarmSave by remember { mutableStateOf<BlessedMomentAlarm?>(null) }
+    var pendingAlarmEnableId by remember { mutableStateOf<String?>(null) }
+    var notificationPermissionToastShown by rememberSaveable { mutableStateOf(false) }
+    var exactAlarmPermissionToastShown by rememberSaveable { mutableStateOf(false) }
+    var alarmNotificationPermissionRequestedOnce by rememberSaveable { mutableStateOf(false) }
     val isDark = isSystemInDarkTheme()
     val context = LocalContext.current
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { /* User made their choice; result is stored by the system. */ }
+    val alarmNotificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (!granted) {
+            pendingAlarmSave = null
+            pendingAlarmEnableId = null
+            if (!notificationPermissionToastShown) {
+                notificationPermissionToastShown = true
+                Toast.makeText(
+                    context,
+                    "Notification permission is required for alarm services.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+            return@rememberLauncherForActivityResult
+        }
+        notificationPermissionToastShown = false
+        val pendingSave = pendingAlarmSave
+        val pendingEnable = pendingAlarmEnableId
+        pendingAlarmSave = null
+        pendingAlarmEnableId = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val alarmManager = context.getSystemService(AlarmManager::class.java)
+            val canScheduleExact = alarmManager?.canScheduleExactAlarms() == true
+            if (!canScheduleExact) {
+                if (!exactAlarmPermissionToastShown) {
+                    exactAlarmPermissionToastShown = true
+                    Toast.makeText(
+                        context,
+                        "Exact alarm permission is required for alarm services.",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                }
+                context.startActivity(intent)
+                return@rememberLauncherForActivityResult
+            }
+        }
+        exactAlarmPermissionToastShown = false
+        pendingSave?.let { pending ->
+            val model = if (editingBlessedAlarmId != null) pending.copy(id = editingBlessedAlarmId!!).toAlarmModel()
+            else pending.toAlarmModel()
+            blessedMomentsViewModel.save(model) {
+                editingBlessedAlarmId = null
+                showCreateBlessedMoment = false
+            }
+            return@rememberLauncherForActivityResult
+        }
+        pendingEnable?.let { blessedMomentsViewModel.setEnabled(it, true) }
+    }
+    val exactAlarmSettingsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) {
+        // User may come back without enabling permission; enforce check again on next save tap.
+    }
+
+    fun canScheduleExactAlarmsNow(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return false
+        return alarmManager.canScheduleExactAlarms()
+    }
+
+    fun hasNotificationPermissionNow(): Boolean {
+        val appNotificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return appNotificationsEnabled
+        val runtimeGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        return runtimeGranted && appNotificationsEnabled
+    }
+
+    fun disableEnabledAlarmsIfNotificationsOff() {
+        if (!hasNotificationPermissionNow()) {
+            blessedAlarms
+                .asSequence()
+                .filter { it.enabled }
+                .forEach { alarm ->
+                    blessedMomentsViewModel.setEnabled(alarm.id, false)
+                }
+        }
+    }
+
+    fun currentActivityOrNull(): Activity? {
+        var c = context
+        while (c is ContextWrapper) {
+            if (c is Activity) return c
+            c = c.baseContext
+        }
+        return null
+    }
+
+    fun canShowNotificationRuntimePromptAgain(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val activity = currentActivityOrNull() ?: return false
+        return ActivityCompat.shouldShowRequestPermissionRationale(
+            activity,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
+    }
+
+    fun continueSavingAlarm(alarm: BlessedMomentAlarm) {
+        val model = if (editingBlessedAlarmId != null) alarm.copy(id = editingBlessedAlarmId!!).toAlarmModel()
+        else alarm.toAlarmModel()
+        blessedMomentsViewModel.save(model) {
+            editingBlessedAlarmId = null
+            showCreateBlessedMoment = false
+        }
+    }
+
+    fun continueEnablingAlarm(alarmId: String) {
+        blessedMomentsViewModel.setEnabled(alarmId, true)
+    }
+
+    fun ensurePermissionsThenSaveAlarm(alarm: BlessedMomentAlarm) {
+        if (!hasNotificationPermissionNow()) {
+            pendingAlarmSave = alarm
+            pendingAlarmEnableId = null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val status = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                )
+                if (status != PackageManager.PERMISSION_GRANTED) {
+                    val canPrompt = !alarmNotificationPermissionRequestedOnce || canShowNotificationRuntimePromptAgain()
+                    if (canPrompt) {
+                        alarmNotificationPermissionRequestedOnce = true
+                        alarmNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        return
+                    }
+                }
+            }
+            if (!notificationPermissionToastShown) {
+                notificationPermissionToastShown = true
+                Toast.makeText(
+                    context,
+                    "Notification permission is required for alarm services.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+            val settingsIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            }
+            context.startActivity(settingsIntent)
+            return
+        }
+        notificationPermissionToastShown = false
+
+        if (!canScheduleExactAlarmsNow()) {
+            pendingAlarmSave = null
+            pendingAlarmEnableId = null
+            if (!exactAlarmPermissionToastShown) {
+                exactAlarmPermissionToastShown = true
+                Toast.makeText(
+                    context,
+                    "Exact alarm permission is required for alarm services.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                }
+                exactAlarmSettingsLauncher.launch(intent)
+            }
+            return
+        }
+        exactAlarmPermissionToastShown = false
+
+        pendingAlarmSave = null
+        pendingAlarmEnableId = null
+        continueSavingAlarm(alarm)
+    }
+
+    fun ensurePermissionsThenEnableAlarm(alarmId: String) {
+        if (!hasNotificationPermissionNow()) {
+            pendingAlarmEnableId = alarmId
+            pendingAlarmSave = null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val status = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                )
+                if (status != PackageManager.PERMISSION_GRANTED) {
+                    val canPrompt = !alarmNotificationPermissionRequestedOnce || canShowNotificationRuntimePromptAgain()
+                    if (canPrompt) {
+                        alarmNotificationPermissionRequestedOnce = true
+                        alarmNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        return
+                    }
+                }
+            }
+            if (!notificationPermissionToastShown) {
+                notificationPermissionToastShown = true
+                Toast.makeText(
+                    context,
+                    "Notification permission is required for alarm services.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+            val settingsIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            }
+            context.startActivity(settingsIntent)
+            return
+        }
+        notificationPermissionToastShown = false
+
+        if (!canScheduleExactAlarmsNow()) {
+            pendingAlarmEnableId = null
+            pendingAlarmSave = null
+            if (!exactAlarmPermissionToastShown) {
+                exactAlarmPermissionToastShown = true
+                Toast.makeText(
+                    context,
+                    "Exact alarm permission is required for alarm services.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                }
+                exactAlarmSettingsLauncher.launch(intent)
+            }
+            return
+        }
+        exactAlarmPermissionToastShown = false
+
+        pendingAlarmEnableId = null
+        pendingAlarmSave = null
+        continueEnablingAlarm(alarmId)
+    }
 
     LaunchedEffect(isGuest) {
         val previous = previousIsGuest
@@ -236,6 +485,9 @@ fun AppBottomNavScreen(
                 lifecycleOwner.lifecycleScope.launch {
                     shellViewModel.consumeGuestLoginReturn()?.let { guestResumeApply = it }
                     shellViewModel.refreshSessionThenUnreadCount(isGuest)
+                    if (!isGuest) {
+                        disableEnabledAlarmsIfNotificationsOff()
+                    }
                     if (selectedTab == BottomTab.Profile && !isGuest) {
                         bibleBooksViewModel.awaitPendingEngagementViewUploads()
                         profileViewModel.refreshActivityStats()
@@ -245,6 +497,12 @@ fun AppBottomNavScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(isGuest, blessedAlarms) {
+        if (!isGuest) {
+            disableEnabledAlarmsIfNotificationsOff()
+        }
     }
 
     // Pause Bible audio when the app is backgrounded or the activity loses focus (avoids stale UI when returning).
@@ -512,12 +770,7 @@ fun AppBottomNavScreen(
                                 }
                             },
                             onSave = { saved ->
-                                val model = if (editingId != null) saved.copy(id = editingId).toAlarmModel()
-                                else saved.toAlarmModel()
-                                blessedMomentsViewModel.save(model) {
-                                    editingBlessedAlarmId = null
-                                    showCreateBlessedMoment = false
-                                }
+                                ensurePermissionsThenSaveAlarm(saved)
                             },
                             onDelete = if (editingId != null) {
                                 {
@@ -535,7 +788,11 @@ fun AppBottomNavScreen(
                 selectedTab == BottomTab.Alarm && !isGuest -> BlessedMomentsScreen(
                     alarms = blessedAlarms,
                     onAlarmEnabledChange = { id, enabled ->
-                        blessedMomentsViewModel.setEnabled(id, enabled)
+                        if (!enabled) {
+                            blessedMomentsViewModel.setEnabled(id, false)
+                        } else {
+                            ensurePermissionsThenEnableAlarm(id)
+                        }
                     },
                     onAddBlessedMoment = {
                         editingBlessedAlarmId = null
