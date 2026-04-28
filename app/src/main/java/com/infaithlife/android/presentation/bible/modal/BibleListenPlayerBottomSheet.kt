@@ -51,6 +51,9 @@ fun BibleListenPlayerBottomSheet(
     onTimerStart: () -> Unit,
     saveVerseText: String,
     saveVerseReference: String,
+    savedHeaderText: String = "",
+    timerRunning: Boolean = false,
+    timerRemainingMs: Long? = null,
     collections: List<BibleCollectionItem>,
     onCreateCollection: (String, (Result<String>) -> Unit) -> Unit,
     onSaveToCollection: (String, (Result<Unit>) -> Unit) -> Unit,
@@ -119,6 +122,7 @@ fun BibleListenPlayerBottomSheet(
                 showSavePanel -> BibleSaveToCollectionSheetContent(
                     verseText = saveVerseText,
                     verseReference = saveVerseReference,
+                    savedHeaderText = savedHeaderText,
                     collections = collections,
                     onDone = onExitSubPanel,
                     onCreateCollection = onCreateCollection,
@@ -141,6 +145,8 @@ fun BibleListenPlayerBottomSheet(
                         onCarModeClick = onCarModeClick,
                         onTimerClick = onTimerClick,
                         onSaveClick = onSaveClick,
+                        timerRunning = timerRunning,
+                        timerRemainingMs = timerRemainingMs,
                         onSeek = onSeek,
                     )
                 }

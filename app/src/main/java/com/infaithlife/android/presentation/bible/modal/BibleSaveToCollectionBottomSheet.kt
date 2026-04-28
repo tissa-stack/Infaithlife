@@ -238,6 +238,7 @@ fun BibleSaveToCollectionBottomSheet(
     visible: Boolean,
     verseText: String,
     verseReference: String,
+    savedHeaderText: String = "",
     collections: List<BibleCollectionItem>,
     onDismiss: () -> Unit,
     onCreateCollection: (String, (Result<String>) -> Unit) -> Unit,
@@ -260,6 +261,7 @@ fun BibleSaveToCollectionBottomSheet(
         BibleSaveToCollectionSheetContent(
             verseText = verseText,
             verseReference = verseReference,
+            savedHeaderText = savedHeaderText,
             collections = collections,
             onDone = onDismiss,
             onCreateCollection = onCreateCollection,
@@ -272,6 +274,7 @@ fun BibleSaveToCollectionBottomSheet(
 fun BibleSaveToCollectionSheetContent(
     verseText: String,
     verseReference: String,
+    savedHeaderText: String = "",
     collections: List<BibleCollectionItem>,
     onDone: () -> Unit,
     onCreateCollection: (String, (Result<String>) -> Unit) -> Unit,
@@ -309,7 +312,7 @@ fun BibleSaveToCollectionSheetContent(
                     onRight = {}
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                SavedVerseCard(verseText, verseReference, VerseCardStyle.COMPACT_SAVED)
+                SavedVerseCard(verseText, verseReference, VerseCardStyle.COMPACT_SAVED, savedHeaderText = savedHeaderText)
                 Spacer(modifier = Modifier.height(18.dp))
                 Text(
                     text = stringResource(R.string.bible_collection_empty_title),
@@ -397,7 +400,7 @@ fun BibleSaveToCollectionSheetContent(
                     }
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                SavedVerseCard(verseText, verseReference, VerseCardStyle.EXPANDED_EDITOR)
+                SavedVerseCard(verseText, verseReference, VerseCardStyle.EXPANDED_EDITOR, savedHeaderText = savedHeaderText)
                 Spacer(modifier = Modifier.height(24.dp))
                 OutlinedTextField(
                     value = nameInput,
@@ -452,7 +455,7 @@ fun BibleSaveToCollectionSheetContent(
                         }
                     }
                 )
-                SavedVerseCard(verseText, verseReference, VerseCardStyle.COMPACT_SAVED)
+                SavedVerseCard(verseText, verseReference, VerseCardStyle.COMPACT_SAVED, savedHeaderText = savedHeaderText)
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -525,7 +528,8 @@ private fun SheetHeader(
 private fun SavedVerseCard(
     verseText: String,
     verseReference: String,
-    style: VerseCardStyle
+    style: VerseCardStyle,
+    savedHeaderText: String = ""
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
@@ -557,7 +561,9 @@ private fun SavedVerseCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = stringResource(R.string.bible_collection_saved_to_default),
+                            text = savedHeaderText.ifBlank {
+                                stringResource(R.string.bible_collection_saved_to_default)
+                            },
                             style = MaterialTheme.typography.titleSmall.copy(fontFamily = OnboardingInter),
                             color = primary,
                             fontWeight = FontWeight.SemiBold

@@ -1,9 +1,12 @@
 package com.infaithlife.android.presentation.bible.audio
 
 import android.content.Context
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -21,13 +24,27 @@ import kotlinx.coroutines.launch
 class BibleAudioPlayer(
     context: Context,
     private val scope: CoroutineScope,
+    sessionId: String,
 ) {
     companion object {
         /** Tighter polling so UI tracks API windows closer to real time (no smoothing animation in API mode). */
         private const val POSITION_POLL_MS = 100L
     }
 
-    private val player: ExoPlayer = ExoPlayer.Builder(context).build()
+    private val player: ExoPlayer = ExoPlayer.Builder(context)
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
+                .setUsage(C.USAGE_MEDIA)
+                .build(),
+            /* handleAudioFocus = */ true,
+        )
+        .build()
+
+    /** Routes headset / lock-screen / Bluetooth media keys to [player]. */
+    private val mediaSession: MediaSession = MediaSession.Builder(context, player)
+        .setId(sessionId)
+        .build()
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
@@ -164,6 +181,7 @@ class BibleAudioPlayer(
 
     fun release() {
         stopPolling()
+        mediaSession.release()
         player.release()
     }
 

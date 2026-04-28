@@ -68,6 +68,10 @@
             android:name="com.infaithlife.android.data.alarm.AlarmRingService"
             android:foregroundServiceType="mediaPlayback"
             android:exported="false" />
+        <service
+            android:name="com.infaithlife.android.data.bible.BiblePlaybackForegroundService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="false" />
 
         <service
             android:name="com.infaithlife.android.data.fcm.InFaithFirebaseMessagingService"

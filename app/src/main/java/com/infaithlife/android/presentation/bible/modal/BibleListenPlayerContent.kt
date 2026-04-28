@@ -58,11 +58,14 @@ fun BibleListenPlayerContent(
     onCarModeClick: () -> Unit,
     onTimerClick: () -> Unit,
     onSaveClick: () -> Unit,
+    timerRunning: Boolean = false,
+    timerRemainingMs: Long? = null,
     onSeek: (Float) -> Unit = {},
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
     val remainingMs = (durationMs - positionMs).coerceAtLeast(0L)
+    val userTimerRemainingMs = timerRemainingMs?.coerceAtLeast(0L)
     val inactiveTrack = if (isDark) onSurface.copy(alpha = 0.45f) else Color.Black
 
     Column(
@@ -106,7 +109,11 @@ fun BibleListenPlayerContent(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = stringResource(R.string.bible_listen_time_remaining, formatRemainingShort(remainingMs)),
+                text = if (timerRunning) {
+                    stringResource(R.string.bible_listen_time_remaining, formatRemainingShort(remainingMs))
+                } else {
+                    ""
+                },
                 modifier = Modifier
                     .weight(1f)
                     .widthIn(min = 0.dp),
@@ -174,6 +181,27 @@ fun BibleListenPlayerContent(
         }
 
         Spacer(modifier = Modifier.height(20.dp))
+        if (timerRunning) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = buildString {
+                        append("Timer running")
+                        userTimerRemainingMs?.let {
+                            append("  ")
+                            append(formatClockMs(it))
+                        }
+                    },
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = OnboardingInter),
+                    color = primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+        }
 
         Row(
             modifier = Modifier

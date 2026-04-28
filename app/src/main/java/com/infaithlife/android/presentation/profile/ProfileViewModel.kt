@@ -67,7 +67,7 @@ class ProfileViewModel @Inject constructor(
     private val _events = Channel<ProfileEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
-    private val audioPlayer = BibleAudioPlayer(appContext, viewModelScope)
+    private val audioPlayer = BibleAudioPlayer(appContext, viewModelScope, "infaith_profile_verse_playback")
     private val audioFetchInFlight = mutableSetOf<String>()
     private val _activeSavedVerseId = MutableStateFlow<String?>(null)
     private val _savedVersePlayback = MutableStateFlow(SavedVersePlaybackUi())
@@ -960,7 +960,7 @@ class ProfileViewModel @Inject constructor(
                             allSavedVersesLoading = false,
                             savedVersesError = result.exceptionOrNull()?.userMessage(appContext)
                                 ?: appContext.getString(R.string.bible_verses_load_error),
-                        )
+                            )
                     }
                     return@launch
                 }

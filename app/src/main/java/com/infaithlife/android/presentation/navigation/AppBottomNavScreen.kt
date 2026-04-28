@@ -11,6 +11,7 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -54,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import com.infaithlife.android.R
+import com.infaithlife.android.data.bible.BiblePlaybackForegroundService
 import com.infaithlife.android.navigation.GuestLoginReturn
 import com.infaithlife.android.presentation.guest.GuestLoginPromptOverlay
 import com.infaithlife.android.presentation.alarm.AlarmSoundViewModel
@@ -152,6 +154,8 @@ fun AppBottomNavScreen(
     val savedVersePlayback by profileViewModel.savedVersePlayback.collectAsStateWithLifecycle()
     val isGuest by shellViewModel.isGuest.collectAsStateWithLifecycle()
     val unreadNotificationCount by shellViewModel.unreadNotificationCount.collectAsStateWithLifecycle()
+    val bibleTimerRunning by bibleBooksViewModel.isTimerRunning.collectAsStateWithLifecycle()
+    val bibleTimerRemainingMs by bibleBooksViewModel.timerRemainingMs.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val alarmModels by blessedMomentsViewModel.alarms.collectAsStateWithLifecycle()
     val alarmMutationLoading by blessedMomentsViewModel.alarmMutationLoading.collectAsStateWithLifecycle()
@@ -505,20 +509,37 @@ fun AppBottomNavScreen(
         }
     }
 
-    // Pause Bible audio when the app is backgrounded or the activity loses focus (avoids stale UI when returning).
-    DisposableEffect(lifecycleOwner, bibleBooksViewModel) {
+    // Keep Bible audio running in background while timer is active; otherwise pause on app background.
+    DisposableEffect(lifecycleOwner, bibleBooksViewModel, bibleTimerRunning) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) {
-                bibleBooksViewModel.pauseBibleAudio()
+                if (!bibleTimerRunning) {
+                    bibleBooksViewModel.pauseBibleAudio()
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(selectedTab) {
-        if (selectedTab != BottomTab.Bible) {
+    LaunchedEffect(selectedTab, bibleTimerRunning) {
+        if (selectedTab != BottomTab.Bible && !bibleTimerRunning) {
             bibleBooksViewModel.pauseBibleAudio()
+        }
+    }
+
+    LaunchedEffect(bibleTimerRunning, bibleTimerRemainingMs) {
+        val shouldRunForeground = bibleTimerRunning
+        val timerText = bibleTimerRemainingMs?.let { ms ->
+            val totalSec = (ms / 1000L).coerceAtLeast(0L)
+            val mm = totalSec / 60L
+            val ss = totalSec % 60L
+            String.format("Timer remaining %02d:%02d", mm, ss)
+        }.orEmpty()
+        if (shouldRunForeground) {
+            BiblePlaybackForegroundService.start(context, timerText)
+        } else {
+            BiblePlaybackForegroundService.stop(context)
         }
     }
 
@@ -608,6 +629,23 @@ fun AppBottomNavScreen(
 
     LaunchedEffect(showAbout) {
         if (!showAbout) aboutLegalKey = null
+    }
+
+    val interceptBackToBackground =
+        bibleTimerRunning &&
+            selectedTab == BottomTab.Home &&
+            !showNotifications &&
+            !showCreateBlessedMoment &&
+            !showSelectBibleScreen &&
+            !showEditProfile &&
+            !showChangeVoice &&
+            !showPrivacySettings &&
+            !showHelpSupport &&
+            !showAbout &&
+            !showSavedVerses &&
+            !showAllSavedVerses
+    BackHandler(enabled = interceptBackToBackground) {
+        currentActivityOrNull()?.moveTaskToBack(true)
     }
 
     Scaffold(

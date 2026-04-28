@@ -122,6 +122,8 @@ fun BibleScreen(
     val audioIsLoading by bibleBooksViewModel.audioIsLoading.collectAsStateWithLifecycle()
     val audioPlayerReportedDurationMs by bibleBooksViewModel.audioPlayerReportedDurationMs.collectAsStateWithLifecycle()
     val audioPlayerError by bibleBooksViewModel.audioPlayerError.collectAsStateWithLifecycle()
+    val timerRunning by bibleBooksViewModel.isTimerRunning.collectAsStateWithLifecycle()
+    val timerRemainingMs by bibleBooksViewModel.timerRemainingMs.collectAsStateWithLifecycle()
 
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
@@ -146,12 +148,13 @@ fun BibleScreen(
     var showListenPlayer by rememberSaveable { mutableStateOf(false) }
     var showSpeedSheet by rememberSaveable { mutableStateOf(false) }
     var showTimerSheet by rememberSaveable { mutableStateOf(false) }
-    var bibleTimerOptionName by rememberSaveable { mutableStateOf(BibleTimerOption.MIN_45.name) }
+    var bibleTimerOptionName by rememberSaveable { mutableStateOf(BibleTimerOption.OFF.name) }
     var bibleTimerChapterCount by rememberSaveable { mutableStateOf(1) }
     var bibleTimerCustomMinutesText by rememberSaveable { mutableStateOf("30") }
     var playbackSpeed by rememberSaveable { mutableStateOf(1f) }
     var showCarMode by rememberSaveable { mutableStateOf(false) }
     var showSavePanel by rememberSaveable { mutableStateOf(false) }
+    var saveSheetHeaderText by rememberSaveable { mutableStateOf("Saved to") }
     var saveVerseNumber by rememberSaveable { mutableStateOf<Int?>(null) }
     var showSearchOverlay by rememberSaveable { mutableStateOf(false) }
     var verseScrollToken by remember { mutableLongStateOf(0L) }
@@ -473,6 +476,7 @@ fun BibleScreen(
         bibleBooksViewModel.saveVerse(verseId = verse.id) { result ->
             result.fold(
                 onSuccess = {
+                    saveSheetHeaderText = "Saved to"
                     Toast.makeText(
                         context,
                         context.getString(R.string.bible_verse_saved_toast),
@@ -481,13 +485,38 @@ fun BibleScreen(
                     showSavePanel = true
                 },
                 onFailure = { e ->
-                    Toast.makeText(
-                        context,
-                        e.userMessage(context),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    val msg = e.userMessage(context)
+                    val alreadySaved = msg.equals(
+                        context.getString(R.string.api_error_already_exists),
+                        ignoreCase = true,
+                    ) || msg.contains("already", ignoreCase = true)
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    if (alreadySaved) {
+                        saveSheetHeaderText = "Add to"
+                        showSavePanel = true
+                    }
                 },
             )
+        }
+    }
+
+    LaunchedEffect(
+        timerRunning,
+        uiMode,
+        selectedBookNumber,
+        selectedChapterNumber,
+        booksState.audioBookNumber,
+        booksState.audioChapterNumber,
+    ) {
+        if (!timerRunning) return@LaunchedEffect
+        val bn = selectedBookNumber ?: return@LaunchedEffect
+        val cn = selectedChapterNumber ?: return@LaunchedEffect
+        if (uiMode == BibleUiMode.VERSE_OVERVIEW &&
+            booksState.audioBookNumber == bn &&
+            booksState.audioChapterNumber == cn
+        ) {
+            listenMode = true
+            showListenPlayer = true
         }
     }
 
@@ -512,8 +541,13 @@ fun BibleScreen(
         }
         if (showListenPlayer) {
             showListenPlayer = false
-            listenMode = false
-            bibleBooksViewModel.stopAudio()
+            if (!timerRunning) {
+                listenMode = false
+                bibleBooksViewModel.stopAudio()
+            } else {
+                // Timer-active session should continue in background like media apps.
+                listenMode = true
+            }
             showSpeedSheet = false
             showTimerSheet = false
             showSavePanel = false
@@ -522,11 +556,13 @@ fun BibleScreen(
         }
         when (uiMode) {
             BibleUiMode.VERSE_OVERVIEW -> {
-                bibleBooksViewModel.stopAudio()
+                if (!timerRunning) {
+                    bibleBooksViewModel.stopAudio()
+                }
                 uiMode = BibleUiMode.CHAPTERS
                 selectedVerse = null
                 showVerseActions = false
-                listenMode = false
+                listenMode = timerRunning
                 showListenPlayer = false
                 showSpeedSheet = false
                 showTimerSheet = false
@@ -549,6 +585,9 @@ fun BibleScreen(
     // ---- UI -------------------------------------------------------------------------
 
     Box(modifier = modifier.fillMaxSize()) {
+        // Registered first so inner handlers (listen sheet subpanels, modal sheets) run before this.
+        // Mirrors toolbar back and avoids the activity finishing while a Bible timer session is active.
+        BackHandler { onBackPressed() }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val horizontalPad =
                 if (maxWidth < 360.dp) 16.dp else BibleUiTokens.ScreenHorizontalPadding
@@ -770,7 +809,11 @@ fun BibleScreen(
                             isGuest = isGuest,
                             onGuestListenClick = onGuestRequireLogin,
                             onListenClick = {
-                                if (!isNetworkAvailable(context)) {
+                                if (!isNetworkAvailable(context) &&
+                                    !bibleBooksViewModel.hasChapterAudioCached(
+                                        selectedBibleShortName, bn, cn,
+                                    )
+                                ) {
                                     Toast.makeText(
                                         context,
                                         context.getString(R.string.bible_audio_network_required),
@@ -781,6 +824,14 @@ fun BibleScreen(
                                 showVerseActions = false
                                 listenMode = true
                                 showListenPlayer = true
+                                if (timerRunning &&
+                                    audioAligned &&
+                                    booksState.audioDurationMs > 0L &&
+                                    booksState.audioUrl.isNotBlank()
+                                ) {
+                                    // Timer session is already active for this chapter; just reopen the player UI.
+                                    return@VerseOverviewBody
+                                }
                                 // Load + auto-play audio only now (on explicit Listen tap)
                                 bibleBooksViewModel.loadChapterAudio(
                                     selectedBibleShortName, bn, cn,
@@ -788,29 +839,81 @@ fun BibleScreen(
                             },
                             onChapterPrev = {
                                 if (cn <= 1) return@VerseOverviewBody
-                                bibleBooksViewModel.stopAudio()
-                                selectedChapter = cn - 1
-                                selectedVerse = null
-                                showVerseActions = false
-                                listenMode = false
-                                showListenPlayer = false
-                                showSpeedSheet = false
-                                showTimerSheet = false
-                                showSavePanel = false
-                                showCarMode = false
+                                val newCn = cn - 1
+                                if (listenMode) {
+                                    if (!isNetworkAvailable(context) &&
+                                        !bibleBooksViewModel.hasChapterAudioCached(
+                                            selectedBibleShortName, bn, newCn,
+                                        )
+                                    ) {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.bible_audio_network_required),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                        return@VerseOverviewBody
+                                    }
+                                    selectedChapter = newCn
+                                    selectedVerse = null
+                                    showVerseActions = false
+                                    showSpeedSheet = false
+                                    showTimerSheet = false
+                                    showSavePanel = false
+                                    showCarMode = false
+                                    bibleBooksViewModel.loadChapterAudio(
+                                        selectedBibleShortName, bn, newCn,
+                                    )
+                                } else {
+                                    bibleBooksViewModel.stopAudio()
+                                    selectedChapter = newCn
+                                    selectedVerse = null
+                                    showVerseActions = false
+                                    listenMode = false
+                                    showListenPlayer = false
+                                    showSpeedSheet = false
+                                    showTimerSheet = false
+                                    showSavePanel = false
+                                    showCarMode = false
+                                }
                             },
                             onChapterNext = {
                                 if (cn >= maxChapterForNav) return@VerseOverviewBody
-                                bibleBooksViewModel.stopAudio()
-                                selectedChapter = cn + 1
-                                selectedVerse = null
-                                showVerseActions = false
-                                listenMode = false
-                                showListenPlayer = false
-                                showSpeedSheet = false
-                                showTimerSheet = false
-                                showSavePanel = false
-                                showCarMode = false
+                                val newCn = cn + 1
+                                if (listenMode) {
+                                    if (!isNetworkAvailable(context) &&
+                                        !bibleBooksViewModel.hasChapterAudioCached(
+                                            selectedBibleShortName, bn, newCn,
+                                        )
+                                    ) {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.bible_audio_network_required),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                        return@VerseOverviewBody
+                                    }
+                                    selectedChapter = newCn
+                                    selectedVerse = null
+                                    showVerseActions = false
+                                    showSpeedSheet = false
+                                    showTimerSheet = false
+                                    showSavePanel = false
+                                    showCarMode = false
+                                    bibleBooksViewModel.loadChapterAudio(
+                                        selectedBibleShortName, bn, newCn,
+                                    )
+                                } else {
+                                    bibleBooksViewModel.stopAudio()
+                                    selectedChapter = newCn
+                                    selectedVerse = null
+                                    showVerseActions = false
+                                    listenMode = false
+                                    showListenPlayer = false
+                                    showSpeedSheet = false
+                                    showTimerSheet = false
+                                    showSavePanel = false
+                                    showCarMode = false
+                                }
                             },
                             contentLoading = chapterContentLoading,
                             contentError = chapterContentError,
@@ -877,8 +980,13 @@ fun BibleScreen(
             },
             onDismiss = {
                 showListenPlayer = false
-                listenMode = false
-                bibleBooksViewModel.stopAudio()
+                if (!timerRunning) {
+                    listenMode = false
+                    bibleBooksViewModel.stopAudio()
+                } else {
+                    // Keep chapter playback alive when timer is running; only hide sheet UI.
+                    listenMode = true
+                }
                 showSpeedSheet = false
                 showTimerSheet = false
                 showSavePanel = false
@@ -926,6 +1034,22 @@ fun BibleScreen(
             timerCustomMinutesText = bibleTimerCustomMinutesText,
             onTimerCustomMinutesTextChange = { bibleTimerCustomMinutesText = it },
             onTimerStart = {
+                val advanceChapterWhileTimerRuns: () -> Unit = {
+                    val bn = selectedBookNumber
+                    val c = selectedChapter
+                    if (bn != null && c != null && c < maxChapterForNav) {
+                        val next = c + 1
+                        selectedChapter = next
+                        selectedVerse = null
+                        bibleBooksViewModel.loadChapterAudio(
+                            selectedBibleShortName,
+                            bn,
+                            next,
+                        )
+                    } else {
+                        bibleBooksViewModel.startTimer(BibleTimerOption.OFF)
+                    }
+                }
                 var closeTimerSheet = true
                 when (bibleTimerOption) {
                     BibleTimerOption.OFF, BibleTimerOption.ON -> {
@@ -945,21 +1069,8 @@ fun BibleScreen(
                             bibleBooksViewModel.startTimer(
                                 BibleTimerOption.END_OF_CHAPTERS,
                                 chaptersCount = n,
-                            ) {
-                                val c = selectedChapter
-                                if (c != null && c < maxChapterForNav) {
-                                    val next = c + 1
-                                    selectedChapter = next
-                                    selectedVerse = null
-                                    bibleBooksViewModel.loadChapterAudio(
-                                        selectedBibleShortName,
-                                        bn,
-                                        next,
-                                    )
-                                } else {
-                                    bibleBooksViewModel.startTimer(BibleTimerOption.OFF)
-                                }
-                            }
+                                advanceChapter = advanceChapterWhileTimerRuns,
+                            )
                             Toast.makeText(
                                 context,
                                 context.getString(R.string.bible_timer_started_chapters, n),
@@ -980,6 +1091,7 @@ fun BibleScreen(
                             bibleBooksViewModel.startTimer(
                                 BibleTimerOption.CUSTOM,
                                 customMinutes = m,
+                                advanceChapter = advanceChapterWhileTimerRuns,
                             )
                             Toast.makeText(
                                 context,
@@ -989,7 +1101,10 @@ fun BibleScreen(
                         }
                     }
                     else -> {
-                        bibleBooksViewModel.startTimer(bibleTimerOption)
+                        bibleBooksViewModel.startTimer(
+                            bibleTimerOption,
+                            advanceChapter = advanceChapterWhileTimerRuns,
+                        )
                         val presetMins = when (bibleTimerOption) {
                             BibleTimerOption.MIN_15 -> 15
                             BibleTimerOption.MIN_20 -> 20
@@ -1012,6 +1127,9 @@ fun BibleScreen(
             timerEndOfChapterCountMax = timerEndOfChapterCountMax,
             saveVerseText = saveTargetText,
             saveVerseReference = saveTargetReference,
+            savedHeaderText = saveSheetHeaderText,
+            timerRunning = timerRunning,
+            timerRemainingMs = timerRemainingMs,
             collections = bibleCollections,
             onCreateCollection = onCreateBibleCollection,
             onSaveToCollection = { collectionId, cb ->
@@ -1026,20 +1144,11 @@ fun BibleScreen(
             },
         )
 
-        BackHandler(
-            enabled = showListenPlayer &&
-                uiMode == BibleUiMode.VERSE_OVERVIEW &&
-                (showSpeedSheet || showTimerSheet || showSavePanel),
-        ) {
-            showSpeedSheet = false
-            showTimerSheet = false
-            showSavePanel = false
-        }
-
         BibleSaveToCollectionBottomSheet(
             visible = showSavePanel && !showListenPlayer && uiMode == BibleUiMode.VERSE_OVERVIEW,
             verseText = saveTargetText,
             verseReference = saveTargetReference,
+            savedHeaderText = saveSheetHeaderText,
             collections = bibleCollections,
             onDismiss = { showSavePanel = false },
             onCreateCollection = onCreateBibleCollection,
