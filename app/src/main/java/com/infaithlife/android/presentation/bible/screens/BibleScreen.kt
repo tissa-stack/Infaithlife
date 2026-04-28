@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -111,6 +112,12 @@ fun BibleScreen(
     onSaveVerseToCollection: (verseId: String, collectionId: String, (Result<Unit>) -> Unit) -> Unit,
     isGuest: Boolean = false,
     onGuestRequireLogin: () -> Unit = {},
+    homeChapterJump: Pair<String, Int>? = null,
+    onHomeChapterJumpConsumed: () -> Unit = {},
+    homeListenJump: Triple<String, Int, Long>? = null,
+    onHomeListenJumpConsumed: () -> Unit = {},
+    preferBackToHomeOnEntry: Boolean = false,
+    onHomeLaunchHandled: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val bibleSearchViewModel: BibleSearchViewModel = hiltViewModel()
@@ -160,6 +167,9 @@ fun BibleScreen(
     var verseScrollToken by remember { mutableLongStateOf(0L) }
 
     var previousBibleVersion by rememberSaveable { mutableStateOf<String?>(null) }
+    var launchedFromHome by rememberSaveable { mutableStateOf(false) }
+    var pendingHomeListenSeekMs by rememberSaveable { mutableStateOf<Long?>(null) }
+    var waitingForHomeDirectJump by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(selectedBibleShortName) {
         val v = selectedBibleShortName
@@ -186,6 +196,84 @@ fun BibleScreen(
 
     LaunchedEffect(selectedBibleShortName) {
         bibleBooksViewModel.ensureBooksForVersion(selectedBibleShortName)
+    }
+
+    LaunchedEffect(homeChapterJump, booksState.books) {
+        val jump = homeChapterJump ?: return@LaunchedEffect
+        launchedFromHome = preferBackToHomeOnEntry
+        waitingForHomeDirectJump = true
+        val targetBook = booksState.books.firstOrNull { it.name.equals(jump.first, ignoreCase = true) }
+            ?: booksState.books.firstOrNull { it.name.contains(jump.first, ignoreCase = true) }
+            ?: return@LaunchedEffect
+        selectedBook = BibleBookUi(
+            index = targetBook.sortOrder.coerceAtLeast(1),
+            title = targetBook.name,
+            id = targetBook.id,
+            chapterCount = targetBook.chapterCount.coerceAtLeast(1),
+        )
+        selectedChapter = jump.second.coerceIn(1, targetBook.chapterCount.coerceAtLeast(1))
+        selectedVerse = null
+        showVerseActions = false
+        listenMode = false
+        showListenPlayer = false
+        showSpeedSheet = false
+        showTimerSheet = false
+        showSavePanel = false
+        showCarMode = false
+        uiMode = BibleUiMode.VERSE_OVERVIEW
+        waitingForHomeDirectJump = false
+        onHomeChapterJumpConsumed()
+    }
+
+    LaunchedEffect(homeListenJump, booksState.books) {
+        val jump = homeListenJump ?: return@LaunchedEffect
+        launchedFromHome = preferBackToHomeOnEntry
+        waitingForHomeDirectJump = true
+        val targetBook = booksState.books.firstOrNull { it.name.equals(jump.first, ignoreCase = true) }
+            ?: booksState.books.firstOrNull { it.name.contains(jump.first, ignoreCase = true) }
+            ?: return@LaunchedEffect
+        val chapter = jump.second.coerceIn(1, targetBook.chapterCount.coerceAtLeast(1))
+        selectedBook = BibleBookUi(
+            index = targetBook.sortOrder.coerceAtLeast(1),
+            title = targetBook.name,
+            id = targetBook.id,
+            chapterCount = targetBook.chapterCount.coerceAtLeast(1),
+        )
+        selectedChapter = chapter
+        selectedVerse = null
+        showVerseActions = false
+        listenMode = true
+        showListenPlayer = true
+        showSpeedSheet = false
+        showTimerSheet = false
+        showSavePanel = false
+        showCarMode = false
+        uiMode = BibleUiMode.VERSE_OVERVIEW
+        pendingHomeListenSeekMs = jump.third.coerceAtLeast(0L)
+        waitingForHomeDirectJump = false
+        bibleBooksViewModel.loadChapterAudio(
+            selectedBibleShortName,
+            targetBook.sortOrder.coerceAtLeast(1),
+            chapter,
+        )
+        onHomeListenJumpConsumed()
+    }
+
+    LaunchedEffect(
+        pendingHomeListenSeekMs,
+        booksState.audioBookNumber,
+        booksState.audioChapterNumber,
+        booksState.audioDurationMs,
+    ) {
+        val pending = pendingHomeListenSeekMs ?: return@LaunchedEffect
+        val bn = selectedBook?.index ?: return@LaunchedEffect
+        val cn = selectedChapter ?: return@LaunchedEffect
+        if (booksState.audioBookNumber != bn || booksState.audioChapterNumber != cn) return@LaunchedEffect
+        val duration = booksState.audioDurationMs
+        if (duration <= 0L) return@LaunchedEffect
+        val safeSeek = pending.coerceAtMost((duration - 1_000L).coerceAtLeast(0L))
+        bibleBooksViewModel.seekTo(safeSeek)
+        pendingHomeListenSeekMs = null
     }
 
     LaunchedEffect(isGuest) {
@@ -523,6 +611,22 @@ fun BibleScreen(
     // ---- Back handling --------------------------------------------------------------
 
     fun onBackPressed() {
+        if (launchedFromHome) {
+            if (!timerRunning) {
+                bibleBooksViewModel.stopAudio()
+            }
+            showSearchOverlay = false
+            showCarMode = false
+            showListenPlayer = false
+            showSpeedSheet = false
+            showTimerSheet = false
+            showSavePanel = false
+            showVerseActions = false
+            launchedFromHome = false
+            onHomeLaunchHandled()
+            onBack()
+            return
+        }
         if (showSearchOverlay) {
             showSearchOverlay = false
             bibleSearchViewModel.resetForClose()
@@ -654,6 +758,16 @@ fun BibleScreen(
             when (uiMode) {
                 BibleUiMode.BOOKS -> {
                     when {
+                        waitingForHomeDirectJump -> {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
                         booksState.isLoading && booksState.books.isEmpty() -> {
                             BibleBooksScreenShimmer(
                                 modifier = Modifier

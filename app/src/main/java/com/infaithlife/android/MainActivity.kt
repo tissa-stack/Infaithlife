@@ -1,6 +1,8 @@
 package com.infaithlife.android
 
 import android.content.Intent
+import android.content.res.Configuration
+import android.util.DisplayMetrics
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -45,6 +47,15 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var alarmRingSessionStore: AlarmRingSessionStore
+
+    override fun attachBaseContext(newBase: android.content.Context) {
+        val config = Configuration(newBase.resources.configuration).apply {
+            fontScale = 1f
+            densityDpi = DisplayMetrics.DENSITY_DEVICE_STABLE
+        }
+        val normalizedContext = newBase.createConfigurationContext(config)
+        super.attachBaseContext(normalizedContext)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()

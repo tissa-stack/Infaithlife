@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.sp
 import com.infaithlife.android.R
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
-import com.infaithlife.android.ui.theme.DarkCollectionVerseInset
 import com.infaithlife.android.ui.theme.InFaithTheme
 import com.infaithlife.android.ui.theme.SelectedCollectionVerseInset
 import com.infaithlife.android.util.userMessage

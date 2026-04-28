@@ -70,6 +70,7 @@ import com.infaithlife.android.presentation.calendar.CalendarScreen
 import com.infaithlife.android.presentation.bible.screens.BibleBooksViewModel
 import com.infaithlife.android.presentation.bible.screens.SelectBibleScreen
 import com.infaithlife.android.presentation.bible.screens.SelectBibleViewModel
+import com.infaithlife.android.presentation.home.ContinueListeningUi
 import com.infaithlife.android.presentation.home.HomeScreen
 import com.infaithlife.android.presentation.home.HomeViewModel
 import com.infaithlife.android.presentation.profile.AboutLegalRoute
@@ -94,6 +95,17 @@ import com.infaithlife.android.presentation.notification.NotificationScreen
 import com.infaithlife.android.presentation.notification.NotificationsViewModel
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 
+private data class HomeChapterJump(
+    val bookName: String,
+    val chapterNumber: Int,
+)
+
+private data class HomeListenJump(
+    val bookName: String,
+    val chapterNumber: Int,
+    val resumePositionMs: Long,
+)
+
 private enum class BottomTab(
     @DrawableRes val unselectedDarkRes: Int,
     @DrawableRes val unselectedLightRes: Int,
@@ -112,17 +124,11 @@ private enum class BottomTab(
         R.drawable.ic_bible_selected,
         R.string.bottom_tab_bible
     ),
-    Alarm(
+    Devotion(
         R.drawable.ic_alarm,
         R.drawable.ic_alarm_light,
         R.drawable.ic_clock_selected,
-        R.string.bottom_tab_alarm
-    ),
-    Collection(
-        R.drawable.ic_calendar_unselected,
-        R.drawable.ic_calendar_light,
-        R.drawable.ic_calendar_selected,
-        R.string.bottom_tab_collection
+        R.string.bottom_tab_devotion
     ),
     Profile(
         R.drawable.ic_profile,
@@ -154,6 +160,8 @@ fun AppBottomNavScreen(
     val savedVersePlayback by profileViewModel.savedVersePlayback.collectAsStateWithLifecycle()
     val isGuest by shellViewModel.isGuest.collectAsStateWithLifecycle()
     val unreadNotificationCount by shellViewModel.unreadNotificationCount.collectAsStateWithLifecycle()
+    val bibleUi by bibleBooksViewModel.uiState.collectAsStateWithLifecycle()
+    val bibleAudioPositionMs by bibleBooksViewModel.audioPositionMs.collectAsStateWithLifecycle()
     val bibleTimerRunning by bibleBooksViewModel.isTimerRunning.collectAsStateWithLifecycle()
     val bibleTimerRemainingMs by bibleBooksViewModel.timerRemainingMs.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -163,9 +171,9 @@ fun AppBottomNavScreen(
     val selectBibleUi by selectBibleViewModel.uiState.collectAsStateWithLifecycle()
     val initialBottomTab = remember {
         when (shellViewModel.peekGuestLoginReturn()) {
-            GuestLoginReturn.AlarmTab -> BottomTab.Alarm
+            GuestLoginReturn.AlarmTab -> BottomTab.Devotion
             GuestLoginReturn.ProfileTab -> BottomTab.Profile
-            GuestLoginReturn.CollectionTab -> BottomTab.Collection
+            GuestLoginReturn.CollectionTab -> BottomTab.Home
             GuestLoginReturn.Notifications -> BottomTab.Home
             GuestLoginReturn.BibleTab -> BottomTab.Bible
             is GuestLoginReturn.BibleDownload -> BottomTab.Bible
@@ -176,8 +184,46 @@ fun AppBottomNavScreen(
     // Using rememberSaveable prevents resetting to Home when the activity is recreated.
     var selectedTab by rememberSaveable { mutableStateOf(initialBottomTab) }
     var showNotifications by remember { mutableStateOf(false) }
+    var showCalendar by remember { mutableStateOf(false) }
     var notificationDetailId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedBibleVersion by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingHomeChapterJump by rememberSaveable {
+        mutableStateOf<HomeChapterJump?>(null)
+    }
+    var pendingHomeListenJump by rememberSaveable {
+        mutableStateOf<HomeListenJump?>(null)
+    }
+    var homeLaunchedBibleFlow by rememberSaveable { mutableStateOf(false) }
+    val continueListeningEntry = remember(
+        bibleUi.audioBookNumber,
+        bibleUi.audioChapterNumber,
+        bibleUi.audioDurationMs,
+        bibleAudioPositionMs,
+        bibleUi.books,
+    ) {
+        val bookNumber = bibleUi.audioBookNumber ?: return@remember null
+        val chapter = bibleUi.audioChapterNumber ?: return@remember null
+        val duration = bibleUi.audioDurationMs.takeIf { it > 0L } ?: return@remember null
+        val resume = bibleAudioPositionMs.coerceAtLeast(0L).coerceAtMost(duration)
+        val progress = (resume.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+        if (progress >= 0.95f) return@remember null
+        val remainingMs = (duration - resume).coerceAtLeast(0L)
+        val remainingLabel = if (remainingMs >= 60_000L) {
+            "${(remainingMs + 59_999L) / 60_000L} min left"
+        } else {
+            "${(remainingMs / 1000L).coerceAtLeast(1L)}s left"
+        }
+        val bookName = bibleUi.books.firstOrNull { it.sortOrder == bookNumber }?.name ?: return@remember null
+        ContinueListeningUi(
+            bookName = bookName,
+            chapterNumber = chapter,
+            progress = progress.coerceAtLeast(0.03f),
+            remainingLabel = remainingLabel,
+            resumePositionMs = resume,
+        )
+    }
+
+    var homeLaunchedSavedVersesFlow by rememberSaveable { mutableStateOf(false) }
     // Default false: Bible tab goes directly to the reader, not the picker.
     // showSelectBibleScreen is only set to true by the top-right version button in BibleScreen.
     var showSelectBibleScreen by rememberSaveable { mutableStateOf(false) }
@@ -564,7 +610,7 @@ fun AppBottomNavScreen(
     LaunchedEffect(isGuest, selectedTab) {
         if (!isGuest) return@LaunchedEffect
         val disallowed = when (selectedTab) {
-            BottomTab.Alarm, BottomTab.Collection, BottomTab.Profile -> true
+            BottomTab.Devotion, BottomTab.Profile -> true
             else -> false
         }
         if (disallowed) {
@@ -579,6 +625,7 @@ fun AppBottomNavScreen(
             aboutLegalKey = null
             showSavedVerses = false
             showAllSavedVerses = false
+            showCalendar = false
             showNotifications = false
             notificationDetailId = null
             showSelectBibleScreen = false
@@ -589,9 +636,9 @@ fun AppBottomNavScreen(
         val p = guestResumeApply ?: return@LaunchedEffect
         guestResumeApply = null
         when (p) {
-            GuestLoginReturn.AlarmTab -> selectedTab = BottomTab.Alarm
+            GuestLoginReturn.AlarmTab -> selectedTab = BottomTab.Devotion
             GuestLoginReturn.ProfileTab -> selectedTab = BottomTab.Profile
-            GuestLoginReturn.CollectionTab -> selectedTab = BottomTab.Collection
+            GuestLoginReturn.CollectionTab -> selectedTab = BottomTab.Home
             GuestLoginReturn.Notifications -> {
                 selectedTab = BottomTab.Home
                 openNotificationsAfterSignIn = true
@@ -661,12 +708,12 @@ fun AppBottomNavScreen(
                     NavigationBarItem(
                         selected = selected,
                         onClick = {
+                            showCalendar = false
                             showNotifications = false
                             if (isGuest) {
                                 val gate = when (tab) {
-                                    BottomTab.Alarm -> GuestLoginReturn.AlarmTab
+                                    BottomTab.Devotion -> GuestLoginReturn.AlarmTab
                                     BottomTab.Profile -> GuestLoginReturn.ProfileTab
-                                    BottomTab.Collection -> GuestLoginReturn.CollectionTab
                                     else -> null
                                 }
                                 if (gate != null) {
@@ -675,7 +722,7 @@ fun AppBottomNavScreen(
                                 }
                             }
                             selectedTab = tab
-                            if (tab != BottomTab.Alarm) {
+                            if (tab != BottomTab.Devotion) {
                                 showCreateBlessedMoment = false
                                 editingBlessedAlarmId = null
                             }
@@ -722,6 +769,7 @@ fun AppBottomNavScreen(
                 color = MaterialTheme.colorScheme.background
             ) {
             when {
+                showCalendar -> CalendarScreen()
                 showNotifications && notificationDetailId != null -> NotificationDetailScreen(
                     notificationId = notificationDetailId!!,
                     viewModel = notificationDetailViewModel,
@@ -740,13 +788,83 @@ fun AppBottomNavScreen(
                 selectedTab == BottomTab.Home -> HomeScreen(
                     viewModel = homeViewModel,
                     unreadNotificationCount = unreadNotificationCount,
+                    continueListeningEntry = continueListeningEntry,
+                    onOpenCalendar = { showCalendar = true },
                     onOpenNotifications = {
                         if (isGuest) {
                             guestLoginGate = GuestLoginReturn.Notifications
                         } else {
                             showNotifications = true
                         }
-                    }
+                    },
+                    onOpenDailyVerseChapter = { bookName, chapterNumber ->
+                        showCalendar = false
+                        showNotifications = false
+                        showCreateBlessedMoment = false
+                        editingBlessedAlarmId = null
+                        showEditProfile = false
+                        showChangeVoice = false
+                        showPrivacySettings = false
+                        showHelpSupport = false
+                        showAbout = false
+                        aboutLegalKey = null
+                        showSavedVerses = false
+                        showAllSavedVerses = false
+                        homeLaunchedSavedVersesFlow = false
+                        homeLaunchedBibleFlow = true
+                        selectedTab = BottomTab.Bible
+                        showSelectBibleScreen = false
+                        pendingHomeListenJump = null
+                        pendingHomeChapterJump = HomeChapterJump(
+                            bookName = bookName,
+                            chapterNumber = chapterNumber,
+                        )
+                    },
+                    onOpenContinueListening = { bookName, chapterNumber, resumePositionMs ->
+                        showCalendar = false
+                        showNotifications = false
+                        showCreateBlessedMoment = false
+                        editingBlessedAlarmId = null
+                        showEditProfile = false
+                        showChangeVoice = false
+                        showPrivacySettings = false
+                        showHelpSupport = false
+                        showAbout = false
+                        aboutLegalKey = null
+                        showSavedVerses = false
+                        showAllSavedVerses = false
+                        homeLaunchedSavedVersesFlow = false
+                        homeLaunchedBibleFlow = true
+                        selectedTab = BottomTab.Bible
+                        showSelectBibleScreen = false
+                        pendingHomeChapterJump = null
+                        pendingHomeListenJump = HomeListenJump(
+                            bookName = bookName,
+                            chapterNumber = chapterNumber,
+                            resumePositionMs = resumePositionMs,
+                        )
+                    },
+                    onOpenSavedVerses = {
+                        if (isGuest) {
+                            guestLoginGate = GuestLoginReturn.ProfileTab
+                        } else {
+                            showCalendar = false
+                            showNotifications = false
+                            showCreateBlessedMoment = false
+                            editingBlessedAlarmId = null
+                            showEditProfile = false
+                            showChangeVoice = false
+                            showPrivacySettings = false
+                            showHelpSupport = false
+                            showAbout = false
+                            aboutLegalKey = null
+                            showAllSavedVerses = false
+                            homeLaunchedBibleFlow = false
+                            homeLaunchedSavedVersesFlow = true
+                            showSavedVerses = true
+                            selectedTab = BottomTab.Profile
+                        }
+                    },
                 )
                 // Version picker — opened only when user taps the top-right version button
                 selectedTab == BottomTab.Bible && showSelectBibleScreen ->
@@ -791,8 +909,16 @@ fun AppBottomNavScreen(
                     },
                     isGuest = isGuest,
                     onGuestRequireLogin = { guestLoginGate = GuestLoginReturn.BibleTab },
+                    homeChapterJump = pendingHomeChapterJump?.let { it.bookName to it.chapterNumber },
+                    onHomeChapterJumpConsumed = { pendingHomeChapterJump = null },
+                    homeListenJump = pendingHomeListenJump?.let {
+                        Triple(it.bookName, it.chapterNumber, it.resumePositionMs)
+                    },
+                    onHomeListenJumpConsumed = { pendingHomeListenJump = null },
+                    preferBackToHomeOnEntry = homeLaunchedBibleFlow,
+                    onHomeLaunchHandled = { homeLaunchedBibleFlow = false },
                 )
-                selectedTab == BottomTab.Alarm && !isGuest && showCreateBlessedMoment -> {
+                selectedTab == BottomTab.Devotion && !isGuest && showCreateBlessedMoment -> {
                     val editingId = editingBlessedAlarmId
                     val alarmBeingEdited =
                         editingId?.let { id -> blessedAlarms.find { it.id == id } }
@@ -823,7 +949,7 @@ fun AppBottomNavScreen(
                         )
                     }
                 }
-                selectedTab == BottomTab.Alarm && !isGuest -> BlessedMomentsScreen(
+                selectedTab == BottomTab.Devotion && !isGuest -> BlessedMomentsScreen(
                     alarms = blessedAlarms,
                     onAlarmEnabledChange = { id, enabled ->
                         if (!enabled) {
@@ -842,7 +968,6 @@ fun AppBottomNavScreen(
                     },
                     listMutationLoading = alarmMutationLoading,
                 )
-                selectedTab == BottomTab.Collection && !isGuest -> CalendarScreen()
                 selectedTab == BottomTab.Profile && !isGuest && showSavedVerses && profileUi.openCollectionDetail != null ->
                     CollectionVersesScreen(
                         collection = profileUi.openCollectionDetail!!,
@@ -852,7 +977,15 @@ fun AppBottomNavScreen(
                         error = profileUi.collectionDetailError,
                         savedVerseAudio = profileUi.savedVerseAudio,
                         savedVersePlayback = savedVersePlayback,
-                        onBack = { profileViewModel.closeCollectionDetail() },
+                        onBack = {
+                            profileViewModel.closeCollectionDetail()
+                            if (homeLaunchedSavedVersesFlow) {
+                                showSavedVerses = false
+                                showAllSavedVerses = false
+                                homeLaunchedSavedVersesFlow = false
+                                selectedTab = BottomTab.Home
+                            }
+                        },
                         onRemoveVerseFromCollection = { profileViewModel.removeVerseFromCollection(it) },
                         onDeleteCollection = { profileViewModel.deleteOpenCollection() },
                         onEnsureVerseAudio = { profileViewModel.ensureVerseAudioLoaded(it) },
@@ -868,7 +1001,16 @@ fun AppBottomNavScreen(
                     appliedFilters = profileUi.savedVersesFilters,
                     savedVerseAudio = profileUi.savedVerseAudio,
                     savedVersePlayback = savedVersePlayback,
-                    onBack = { showAllSavedVerses = false },
+                    onBack = {
+                        if (homeLaunchedSavedVersesFlow) {
+                            showSavedVerses = false
+                            showAllSavedVerses = false
+                            homeLaunchedSavedVersesFlow = false
+                            selectedTab = BottomTab.Home
+                        } else {
+                            showAllSavedVerses = false
+                        }
+                    },
                     createCollectionNamed = { name, cb ->
                         profileViewModel.createVerseCollection(name, cb)
                     },
@@ -899,6 +1041,10 @@ fun AppBottomNavScreen(
                     onBack = {
                         showSavedVerses = false
                         showAllSavedVerses = false
+                        if (homeLaunchedSavedVersesFlow) {
+                            homeLaunchedSavedVersesFlow = false
+                            selectedTab = BottomTab.Home
+                        }
                     },
                     onRetryLoad = { profileViewModel.refreshSavedVersesPreview() },
                     onViewAllVerses = {
@@ -1045,6 +1191,7 @@ fun AppBottomNavScreen(
                         } else if (option == ProfileMenuOption.SavedVerses) {
                             showSavedVerses = true
                             showAllSavedVerses = false
+                            homeLaunchedSavedVersesFlow = false
                             showEditProfile = false
                             showChangeVoice = false
                             showPrivacySettings = false

@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.domain.model.DailyVerse
+import com.infaithlife.android.domain.repository.BibleRepository
 import com.infaithlife.android.domain.repository.DailyVerseRepository
 import com.infaithlife.android.domain.repository.EngagementRepository
 import com.infaithlife.android.domain.repository.SessionRepository
+import com.infaithlife.android.domain.repository.UserProfileRepository
 import com.infaithlife.android.util.userMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,7 +28,10 @@ data class HomeUiState(
     val verse: DailyVerse? = null,
     val loadError: String? = null,
     val isGuest: Boolean = true,
+    val isRentedUser: Boolean = true,
     val greetingName: String = "",
+    val savedVerseMomentText: String? = null,
+    val savedVerseMomentReference: String? = null,
     /**
      * Verse ids (or audio URL keys) for which [DailyPromiseCard] has completed MediaPlayer prepare.
      * Survives navigation away from Home so the play-button shimmer only runs once per verse.
@@ -36,8 +41,10 @@ data class HomeUiState(
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
+    private val bibleRepository: BibleRepository,
     private val dailyVerseRepository: DailyVerseRepository,
     private val engagementRepository: EngagementRepository,
+    private val userProfileRepository: UserProfileRepository,
     sessionRepository: SessionRepository,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
@@ -63,6 +70,7 @@ class HomeViewModel @Inject constructor(
             _uiState.update { current ->
                 current.copy(
                     isGuest = isGuest,
+                    isRentedUser = if (isGuest) false else current.isRentedUser,
                     // Keep the last known non-blank signed-in name to avoid flicker when profile
                     // stream emits an empty snapshot transiently.
                     greetingName = when {
@@ -72,7 +80,28 @@ class HomeViewModel @Inject constructor(
                     },
                 )
             }
+            if (!isGuest) {
+                viewModelScope.launch {
+                    userProfileRepository.getMyProfile().onSuccess { profile ->
+                        val role = profile.role?.trim()?.lowercase(Locale.getDefault()).orEmpty()
+                        val isRented = role.contains("rent") || role.contains("premium") || role.contains("paid")
+                        _uiState.update { it.copy(isRentedUser = isRented) }
+                    }
+                }
+            }
         }.launchIn(viewModelScope)
+
+        bibleRepository.observeUserSavedContentSnapshot()
+            .onEach { snapshot ->
+                val seeded = snapshot.verses.firstOrNull()
+                _uiState.update {
+                    it.copy(
+                        savedVerseMomentText = seeded?.text?.trim()?.takeIf { text -> text.isNotBlank() },
+                        savedVerseMomentReference = seeded?.verseReference?.trim()?.takeIf { ref -> ref.isNotBlank() },
+                    )
+                }
+            }
+            .launchIn(viewModelScope)
         refresh()
     }
 

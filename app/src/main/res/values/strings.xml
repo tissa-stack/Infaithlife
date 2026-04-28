@@ -1,17 +1,34 @@
 <resources>
     <string name="app_name">InFaith</string>
 
-    <string name="onboarding_welcome_title">Welcome to InFaith</string>
-    <string name="onboarding_welcome_subtitle">Join thousands of believers in daily devotionals, community events, and spiritual growth.</string>
-    <string name="onboarding_feature_daily_title">Daily Verses</string>
-    <string name="onboarding_feature_daily_body">Start each day with inspiring messages</string>
-    <string name="onboarding_feature_calendar_title">Calendar</string>
-    <string name="onboarding_feature_calendar_body">Stay connected with your community</string>
-    <string name="onboarding_feature_alarm_title">Alarm</string>
-    <string name="onboarding_feature_alarm_body">Give back to your spiritual home</string>
-    <string name="onboarding_next">Next</string>
-    <string name="onboarding_logo_content_description">inFaith logo</string>
-    <string name="onboarding_next_content_description">Continue</string>
+    <string name="onboarding_logo_content_description">InFaith logo</string>
+    <string name="action_back">Back</string>
+
+    <string name="onb_welcome_title">Welcome to InFaith</string>
+    <string name="onb_welcome_title_multiline">Welcome\nto InFaith</string>
+    <string name="onb_welcome_body">Your daily sanctuary for scripture, audio, and prayer.</string>
+    <string name="onb_welcome_cta">Begin</string>
+    <string name="onb_welcome_have_account_prefix">Already have an account?</string>
+    <string name="onb_welcome_signin_action">Sign in</string>
+
+    <string name="onb_read_title">Your Bible, always with you</string>
+    <string name="onb_read_b1">Available offline</string>
+    <string name="onb_read_b2">Lock-screen audio controls</string>
+    <string name="onb_read_b3">Save verses, sync across devices</string>
+    <string name="onb_read_cta">Next</string>
+
+    <string name="onb_dv_title">Find God\'s word daily</string>
+    <string name="onb_dv_body">Receive a daily promise of God\'s love and blessings.</string>
+    <string name="onb_dv_cta_primary">Enable Notifications</string>
+    <string name="onb_dv_cta_secondary">Not Now</string>
+
+    <string name="onb_alarms_title">Set InFaith alarms</string>
+    <string name="onb_alarms_body">Create an alarm for any time of day to play religious instrumentals.</string>
+    <string name="onb_alarms_cta_alarmkit">Enable Alarms</string>
+    <string name="onb_alarms_cta_alarmkit_secondary">Not Now</string>
+    <string name="onb_alarms_cta_granted">Finish</string>
+    <string name="onb_alarms_cta_declined">Open Settings</string>
+    <string name="onb_alarms_cta_declined_secondary">Skip for now</string>
 
     <!-- Web application client ID for Credential Manager (ID token audience). Android OAuth client in Google Cloud must use package com.infaithlife.android + your debug/release SHA-1. -->
     <string name="default_web_client_id" translatable="false">1079890407413-pngopl6dg2od7gminvdnbpkeit3pmna8.apps.googleusercontent.com</string>
@@ -24,7 +41,7 @@
     <string name="guest_login_prompt_cta">Click here to login</string>
     <string name="guest_login_prompt_message">Get full access to alarm, save verses, listen bible and downloads.</string>
 
-    <string name="onboarding2_sign_in_google">Sign in with Google</string>
+    <string name="onboarding2_sign_in_google">Continue with Google</string>
     <string name="onboarding2_continue_guest">Continue as guest</string>
     <string name="onboarding2_brand_wordmark">inFaith</string>
     <string name="onboarding2_google_icon_content_description">Google</string>
@@ -63,7 +80,8 @@
     <string name="network_connectivity_retry">Retry</string>
     <string name="bottom_tab_home">Home</string>
     <string name="bottom_tab_bible">Bible</string>
-    <string name="bottom_tab_alarm">Alarm</string>
+    <string name="bottom_tab_alarm">Devotion</string>
+    <string name="bottom_tab_devotion">Devotion</string>
     <string name="bottom_tab_collection">Collection</string>
     <string name="bottom_tab_profile">Profile</string>
 
@@ -237,12 +255,14 @@
     <string name="home_good_morning">GOOD MORNING</string>
     <string name="home_good_afternoon">GOOD AFTERNOON</string>
     <string name="home_good_evening">GOOD EVENING</string>
+    <string name="a11y_calendar_button">Calendar</string>
     <string name="home_notifications_content_description">Notifications</string>
     <string name="home_daily_promise_title">Daily Promise</string>
     <string name="home_daily_promise_reference">Hebrews 11:1 KJV</string>
     <string name="home_daily_promise_verse">Now faith is confidence in what we hope for and assurance about what we do not see. Today, let us remember that our journey with God …</string>
     <string name="home_daily_promise_explanation_label">Explanation:</string>
     <string name="home_daily_promise_explanation_body">God loves every person so deeply that He sent Jesus to die for us. Anyone who believes in Jesus will not be eternally lost but will have eternal life.</string>
+    <string name="home_play_chapter">Play chapter</string>
     <string name="home_play">Play</string>
     <string name="home_pause">Pause</string>
     <string name="home_share">Share</string>

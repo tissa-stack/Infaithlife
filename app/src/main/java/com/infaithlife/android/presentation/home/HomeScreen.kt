@@ -78,11 +78,24 @@ import kotlinx.coroutines.launch
 private val CardCorner = 16.dp
 private val CardInnerPadding = 16.dp
 
+data class ContinueListeningUi(
+    val bookName: String,
+    val chapterNumber: Int,
+    val progress: Float,
+    val remainingLabel: String,
+    val resumePositionMs: Long,
+)
+
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
     unreadNotificationCount: Int = 0,
+    onOpenCalendar: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
+    onOpenDailyVerseChapter: (bookName: String, chapterNumber: Int) -> Unit = { _, _ -> },
+    onOpenContinueListening: (bookName: String, chapterNumber: Int, resumePositionMs: Long) -> Unit = { _, _, _ -> },
+    onOpenSavedVerses: () -> Unit = {},
+    continueListeningEntry: ContinueListeningUi? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -93,11 +106,19 @@ fun HomeScreen(
             dailyVerse = state.verse,
             loadError = state.loadError,
             isGuest = state.isGuest,
+            isRentedUser = state.isRentedUser,
             greetingName = state.greetingName,
+            savedVerseMomentText = state.savedVerseMomentText,
+            savedVerseMomentReference = state.savedVerseMomentReference,
             dailyVerseAudioPreparedIds = state.dailyVerseAudioPreparedIds,
             onDailyPromiseAudioPrepared = viewModel::onDailyPromiseAudioPrepared,
             onRetry = viewModel::refresh,
+            onOpenCalendar = onOpenCalendar,
             onOpenNotifications = onOpenNotifications,
+            onOpenDailyVerseChapter = onOpenDailyVerseChapter,
+            onOpenContinueListening = onOpenContinueListening,
+            onOpenSavedVerses = onOpenSavedVerses,
+            continueListeningEntry = continueListeningEntry,
             unreadNotificationCount = unreadNotificationCount,
             onDailyVerseShareRecorded = viewModel::reportDailyVerseShared,
             modifier = modifier,
@@ -110,11 +131,19 @@ fun HomeScreenContent(
     dailyVerse: DailyVerse?,
     loadError: String?,
     isGuest: Boolean,
+    isRentedUser: Boolean,
     greetingName: String,
+    savedVerseMomentText: String?,
+    savedVerseMomentReference: String?,
     dailyVerseAudioPreparedIds: Set<String> = emptySet(),
     onDailyPromiseAudioPrepared: (String) -> Unit = {},
     onRetry: () -> Unit,
+    onOpenCalendar: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenDailyVerseChapter: (bookName: String, chapterNumber: Int) -> Unit,
+    onOpenContinueListening: (bookName: String, chapterNumber: Int, resumePositionMs: Long) -> Unit,
+    onOpenSavedVerses: () -> Unit,
+    continueListeningEntry: ContinueListeningUi?,
     unreadNotificationCount: Int = 0,
     onDailyVerseShareRecorded: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -136,6 +165,7 @@ fun HomeScreenContent(
                 .verticalScroll(rememberScrollState())
         ) {
             HomeTopBar(
+                onOpenCalendar = onOpenCalendar,
                 onOpenNotifications = onOpenNotifications,
                 unreadNotificationCount = unreadNotificationCount,
                 isGuest = isGuest,
@@ -166,14 +196,33 @@ fun HomeScreenContent(
                 }
                 DailyPromiseCard(
                     verse = dailyVerse,
+                    isRentedUser = isRentedUser,
                     dailyVerseAudioPreparedIds = dailyVerseAudioPreparedIds,
                     onDailyPromiseAudioPrepared = onDailyPromiseAudioPrepared,
                     cardElevation = cardElevation,
                     primary = primary,
                     onPrimary = onPrimary,
                     isDark = isDark,
+                    onOpenDailyVerseChapter = onOpenDailyVerseChapter,
                     onShareRecorded = onDailyVerseShareRecorded,
                 )
+                if (!isGuest && isRentedUser) {
+                    ContinueReadingCard(
+                        dailyVerse = dailyVerse,
+                        onOpenDailyVerseChapter = onOpenDailyVerseChapter,
+                    )
+                    ContinueListeningCard(
+                        continueListeningEntry = continueListeningEntry,
+                        onOpenContinueListening = onOpenContinueListening,
+                    )
+                }
+                if (!isGuest && !savedVerseMomentText.isNullOrBlank()) {
+                    SavedVerseMomentCard(
+                        verseSnippet = savedVerseMomentText,
+                        reference = savedVerseMomentReference,
+                        onClick = onOpenSavedVerses,
+                    )
+                }
                 ShareInfaithCard(
                     cardElevation = cardElevation,
                     primary = primary,
@@ -187,6 +236,7 @@ fun HomeScreenContent(
 
 @Composable
 private fun HomeTopBar(
+    onOpenCalendar: () -> Unit,
     onOpenNotifications: () -> Unit,
     unreadNotificationCount: Int,
     isGuest: Boolean,
@@ -236,36 +286,49 @@ private fun HomeTopBar(
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-        Box {
-            IconButton(onClick = onOpenNotifications) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            IconButton(onClick = onOpenCalendar) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_notification),
-                    contentDescription = stringResource(R.string.home_notifications_content_description),
+                    painter = painterResource(R.drawable.ic_calendar),
+                    contentDescription = stringResource(R.string.a11y_calendar_button),
                     modifier = Modifier.size(20.dp),
-                    tint = Color.Unspecified
+                    tint = Color.Unspecified,
                 )
             }
-            if (unreadNotificationCount > 0) {
-                val label =
-                    if (unreadNotificationCount > 99) "99+" else unreadNotificationCount.toString()
-                Surface(
-                    color = MaterialTheme.colorScheme.error,
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(end = 2.dp, top = 2.dp)
-                ) {
-                    Text(
-                        text = label,
-                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = OnboardingInter,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 9.sp,
-                            lineHeight = 10.sp,
-                        ),
-                        color = MaterialTheme.colorScheme.onError,
+            Box {
+                IconButton(onClick = onOpenNotifications) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_notification),
+                        contentDescription = stringResource(R.string.home_notifications_content_description),
+                        modifier = Modifier.size(20.dp),
+                        tint = Color.Unspecified
                     )
+                }
+                if (unreadNotificationCount > 0) {
+                    val label =
+                        if (unreadNotificationCount > 99) "99+" else unreadNotificationCount.toString()
+                    Surface(
+                        color = MaterialTheme.colorScheme.error,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(end = 2.dp, top = 2.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = OnboardingInter,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.sp,
+                                lineHeight = 10.sp,
+                            ),
+                            color = MaterialTheme.colorScheme.onError,
+                        )
+                    }
                 }
             }
         }
@@ -275,12 +338,14 @@ private fun HomeTopBar(
 @Composable
 private fun DailyPromiseCard(
     verse: DailyVerse?,
+    isRentedUser: Boolean,
     dailyVerseAudioPreparedIds: Set<String>,
     onDailyPromiseAudioPrepared: (String) -> Unit,
     cardElevation: Dp,
     primary: Color,
     onPrimary: Color,
     isDark: Boolean,
+    onOpenDailyVerseChapter: (bookName: String, chapterNumber: Int) -> Unit,
     onShareRecorded: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -293,6 +358,7 @@ private fun DailyPromiseCard(
         ?: stringResource(R.string.home_daily_promise_title)
     val referenceText = verse?.verseReference?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.home_daily_promise_reference)
+    val playChapterTarget = remember(referenceText) { parseReferenceForChapter(referenceText) }
     val verseBody = verse?.verseText?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.home_daily_promise_verse)
     val explanationBody = verse?.explanation?.takeIf { it.isNotBlank() }
@@ -419,23 +485,63 @@ private fun DailyPromiseCard(
                     fontSize = 18.sp,
                     color = onSurface
                 )
-                Text(
-                    text = referenceText,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = OnboardingPlayfairDisplay,
-                        fontWeight = FontWeight.Normal
-                    ),
-                    color = primary
-                )
-                if (!verse?.versionName.isNullOrBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        text = verse!!.versionName,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = OnboardingInter,
+                        text = referenceText,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = OnboardingPlayfairDisplay,
                             fontWeight = FontWeight.Normal
                         ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = primary
                     )
+                    if (!verse?.versionName.isNullOrBlank()) {
+                        Text(
+                            text = "  ${verse.versionName}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = OnboardingInter,
+                                fontWeight = FontWeight.Normal
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    if (isRentedUser && playChapterTarget != null) {
+                        Button(
+                            onClick = {
+                                onOpenDailyVerseChapter(
+                                    playChapterTarget.bookName,
+                                    playChapterTarget.chapterNumber,
+                                )
+                            },
+                            modifier = Modifier.height(32.dp),
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = primary,
+                                contentColor = onPrimary,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_bible_selected),
+                                contentDescription = null,
+                                modifier = Modifier.size(10.dp),
+                                tint = Color.White,
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.home_play_chapter),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = OnboardingInter,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = onPrimary,
+                                ),
+                            )
+                        }
+                    }
                 }
                 Text(
                     text = verseBody,
@@ -708,6 +814,190 @@ private fun ShareInfaithCard(
     }
 }
 
+@Composable
+private fun ContinueReadingCard(
+    dailyVerse: DailyVerse?,
+    onOpenDailyVerseChapter: (bookName: String, chapterNumber: Int) -> Unit,
+) {
+    val reference = dailyVerse?.verseReference.orEmpty()
+    val target = remember(reference) { parseReferenceForChapter(reference) }
+    val bookChapter = target?.let { "${it.bookName} ${it.chapterNumber}" } ?: "John 15"
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+        onClick = { target?.let { onOpenDailyVerseChapter(it.bookName, it.chapterNumber) } },
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_bible_selected),
+                    contentDescription = null,
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "CONTINUE READING",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = OnboardingInter,
+                        letterSpacing = 0.6.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = bookChapter,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = OnboardingInter,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+                Text(
+                    text = "Opened 3 hr. ago",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_arrow_next),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContinueListeningCard(
+    continueListeningEntry: ContinueListeningUi?,
+    onOpenContinueListening: (bookName: String, chapterNumber: Int, resumePositionMs: Long) -> Unit,
+) {
+    if (continueListeningEntry == null) return
+    val bookChapter = "${continueListeningEntry.bookName} ${continueListeningEntry.chapterNumber}"
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+        onClick = {
+            onOpenContinueListening(
+                continueListeningEntry.bookName,
+                continueListeningEntry.chapterNumber,
+                continueListeningEntry.resumePositionMs,
+            )
+        },
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "CONTINUE LISTENING",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = OnboardingInter,
+                    letterSpacing = 0.6.sp,
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = bookChapter,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = OnboardingInter,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(continueListeningEntry.progress)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
+                }
+                Text(
+                    text = continueListeningEntry.remainingLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = OnboardingInter),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedVerseMomentCard(
+    verseSnippet: String,
+    reference: String?,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
+        onClick = onClick,
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "FROM YOUR SAVED VERSES",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = OnboardingInter,
+                    letterSpacing = 0.6.sp,
+                ),
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = verseSnippet,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = OnboardingPlayfairDisplay,
+                    lineHeight = 22.sp,
+                ),
+                maxLines = 3,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (!reference.isNullOrBlank()) {
+                Text(
+                    text = reference,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = OnboardingInter,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+    }
+}
+
 @Preview(showBackground = true, name = "Home — light")
 @Composable
 private fun HomeScreenPreviewLight() {
@@ -718,8 +1008,22 @@ private fun HomeScreenPreviewLight() {
                 loadError = null,
                 isGuest = false,
                 greetingName = "User",
+                savedVerseMomentText = "In the beginning God created the heaven and the earth.",
+                savedVerseMomentReference = "Genesis 1:14",
                 onRetry = {},
+                isRentedUser = true,
+                onOpenCalendar = {},
                 onOpenNotifications = {},
+                onOpenDailyVerseChapter = { _, _ -> },
+                onOpenContinueListening = { _, _, _ -> },
+                onOpenSavedVerses = {},
+                continueListeningEntry = ContinueListeningUi(
+                    bookName = "John",
+                    chapterNumber = 15,
+                    progress = 0.42f,
+                    remainingLabel = "12 min left",
+                    resumePositionMs = 420_000L,
+                ),
                 onDailyVerseShareRecorded = {},
             )
         }
@@ -736,10 +1040,38 @@ private fun HomeScreenPreviewDark() {
                 loadError = null,
                 isGuest = false,
                 greetingName = "User",
+                savedVerseMomentText = "In the beginning God created the heaven and the earth.",
+                savedVerseMomentReference = "Genesis 1:14",
                 onRetry = {},
+                isRentedUser = true,
+                onOpenCalendar = {},
                 onOpenNotifications = {},
+                onOpenDailyVerseChapter = { _, _ -> },
+                onOpenContinueListening = { _, _, _ -> },
+                onOpenSavedVerses = {},
+                continueListeningEntry = ContinueListeningUi(
+                    bookName = "John",
+                    chapterNumber = 15,
+                    progress = 0.42f,
+                    remainingLabel = "12 min left",
+                    resumePositionMs = 420_000L,
+                ),
                 onDailyVerseShareRecorded = {},
             )
         }
     }
+}
+
+private data class ChapterTarget(
+    val bookName: String,
+    val chapterNumber: Int,
+)
+
+private fun parseReferenceForChapter(reference: String): ChapterTarget? {
+    val regex = Regex("^\\s*(.+?)\\s+(\\d+):\\d+\\s*$")
+    val match = regex.find(reference) ?: return null
+    val book = match.groupValues[1].trim()
+    val chapter = match.groupValues[2].toIntOrNull() ?: return null
+    if (book.isBlank() || chapter <= 0) return null
+    return ChapterTarget(bookName = book, chapterNumber = chapter)
 }
