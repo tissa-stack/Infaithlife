@@ -779,6 +779,7 @@ fun BibleScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth()
+                                    .padding(bottom = contentBottomPadding)
                             )
                         }
 
@@ -841,7 +842,11 @@ fun BibleScreen(
                         }
 
                         !aligned || (booksState.chaptersLoading && chaptersForUi.isEmpty()) -> {
-                            BibleChaptersListShimmer(modifier = Modifier.fillMaxSize())
+                            BibleChaptersListShimmer(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(bottom = contentBottomPadding)
+                            )
                         }
 
                         aligned && booksState.chaptersError != null -> NetworkErrorState(
@@ -1049,6 +1054,7 @@ fun BibleScreen(
                                 null
                             },
                             scrollToVerseToken = verseScrollToken,
+                            contentBottomPadding = contentBottomPadding,
                         )
                     }
                 }
@@ -1325,6 +1331,7 @@ fun BibleScreen(
                         onSeek = { fraction ->
                             bibleBooksViewModel.seekTo((fraction * listenUiDurationMs).toLong())
                         },
+                        contentBottomPadding = contentBottomPadding,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -1386,6 +1393,7 @@ fun BibleScreen(
                     showSearchOverlay = false
                     bibleSearchViewModel.resetForClose()
                 },
+                contentBottomPadding = contentBottomPadding,
             )
         }
     }

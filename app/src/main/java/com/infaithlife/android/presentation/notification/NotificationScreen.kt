@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -42,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,9 +80,11 @@ fun NotificationScreen(
     onBack: () -> Unit,
     onUnreadCountsChanged: () -> Unit,
     onOpenNotificationDetail: (AppNotification) -> Unit,
+    contentBottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
+    val statusBarsTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
     val background = MaterialTheme.colorScheme.background
@@ -106,7 +112,15 @@ fun NotificationScreen(
     ) {
         when {
             isGuest -> {
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(
+                            start = 20.dp,
+                            end = 20.dp,
+                            top = statusBarsTopPadding,
+                        )
+                ) {
                     NotificationTopBar(
                         onBack = onBack,
                         onMarkAllRead = {},
@@ -116,7 +130,12 @@ fun NotificationScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(24.dp),
+                            .padding(
+                                start = 24.dp,
+                                end = 24.dp,
+                                top = 24.dp,
+                                bottom = 24.dp + contentBottomPadding,
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -127,7 +146,15 @@ fun NotificationScreen(
                     }
                 }
             }
-            else -> Column(modifier = Modifier.fillMaxSize()) {
+            else -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        start = 20.dp,
+                        end = 20.dp,
+                        top = statusBarsTopPadding,
+                    )
+            ) {
                 NotificationTopBar(
                     onBack = onBack,
                     onMarkAllRead = { viewModel.markAllRead(onUnreadCountsChanged) },
@@ -138,21 +165,31 @@ fun NotificationScreen(
                 Spacer(modifier = Modifier.height(12.dp))
                 when {
                     ui.initialLoading -> {
-                        NotificationListShimmer()
+                        NotificationListShimmer(contentBottomPadding = contentBottomPadding)
                     }
                     ui.listError != null && ui.items.isEmpty() -> {
                         NetworkErrorState(
                             onRetry = { viewModel.loadInitial() },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 24.dp),
+                                .padding(
+                                    start = 20.dp,
+                                    end = 20.dp,
+                                    top = 24.dp,
+                                    bottom = 24.dp + contentBottomPadding,
+                                ),
                         )
                     }
                     ui.items.isEmpty() -> {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(24.dp),
+                                .padding(
+                                    start = 24.dp,
+                                    end = 24.dp,
+                                    top = 24.dp,
+                                    bottom = 24.dp + contentBottomPadding,
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -166,7 +203,12 @@ fun NotificationScreen(
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 8.dp,
+                                bottom = 8.dp + contentBottomPadding,
+                            ),
                             verticalArrangement = Arrangement.spacedBy(24.dp)
                         ) {
                             if (ui.listError != null) {
@@ -368,11 +410,16 @@ private fun NotificationCard(
 }
 
 @Composable
-private fun NotificationListShimmer() {
+private fun NotificationListShimmer(contentBottomPadding: Dp = 0.dp) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = 8.dp,
+                bottom = 8.dp + contentBottomPadding,
+            ),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         repeat(8) {

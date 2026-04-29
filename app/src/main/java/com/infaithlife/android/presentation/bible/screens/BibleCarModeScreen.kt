@@ -16,17 +16,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -83,6 +83,7 @@ fun BibleCarModeScreen(
     onPlayPause: () -> Unit,
     onRewind30: () -> Unit,
     onSave: () -> Unit,
+    contentBottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
     onSeek: (Float) -> Unit = {},
     /** 0f–1f fraction of the active verse read; drives the partial side bar height. */
@@ -90,6 +91,7 @@ fun BibleCarModeScreen(
     /** When true, side bar follows API verse timings linearly (see [activeVerseFraction]). */
     listenBarTracksApiTimings: Boolean = false,
 ) {
+    val statusBarsTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
@@ -105,7 +107,7 @@ fun BibleCarModeScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(top = statusBarsTopPadding)
             .background(background)
     ) {
         val minSide = minOf(maxWidth, maxHeight)
@@ -134,7 +136,7 @@ fun BibleCarModeScreen(
                 start = 20.dp,
                 end = 20.dp,
                 top = 12.dp,
-                bottom = 48.dp,
+                bottom = 48.dp + contentBottomPadding,
             ),
         ) {
             item(key = "car_close") {

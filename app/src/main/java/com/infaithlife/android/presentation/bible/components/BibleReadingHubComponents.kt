@@ -54,6 +54,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.infaithlife.android.R
@@ -419,6 +420,7 @@ fun VerseOverviewBody(
      * [selectedVerse] once without re-scrolling on every verse tap.
      */
     scrollToVerseToken: Long = 0L,
+    contentBottomPadding: Dp = 0.dp,
 ) {
     val isDark = isSystemInDarkTheme()
     val onSurface = MaterialTheme.colorScheme.onSurface
@@ -562,7 +564,11 @@ fun VerseOverviewBody(
         ) {
             when {
                 contentLoading -> {
-                    BibleVersesShimmer(modifier = Modifier.fillMaxSize())
+                    BibleVersesShimmer(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = contentBottomPadding)
+                    )
                 }
 
                 contentError != null -> {
@@ -626,7 +632,7 @@ fun VerseOverviewBody(
                             .padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(
-                            bottom = if (listenMode) 260.dp else 0.dp
+                            bottom = (if (listenMode) 260.dp else 0.dp) + contentBottomPadding
                         )
                     ) {
                         items(

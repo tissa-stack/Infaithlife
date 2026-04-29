@@ -11,6 +11,7 @@ import com.infaithlife.android.data.local.dao.BibleLanguageDao
 import com.infaithlife.android.data.local.dao.BibleVersionDao
 import com.infaithlife.android.data.local.dao.CalendarMonthDao
 import com.infaithlife.android.data.local.dao.DailyVerseDao
+import com.infaithlife.android.data.local.dao.JournalEntryDao
 import com.infaithlife.android.data.local.dao.UserSavedContentDao
 import com.infaithlife.android.data.local.entity.BibleBookEntity
 import com.infaithlife.android.data.local.entity.BibleChapterDetailEntity
@@ -19,6 +20,7 @@ import com.infaithlife.android.data.local.entity.BibleLanguageEntity
 import com.infaithlife.android.data.local.entity.BibleVersionEntity
 import com.infaithlife.android.data.local.entity.CalendarMonthEntity
 import com.infaithlife.android.data.local.entity.DailyVerseEntity
+import com.infaithlife.android.data.local.entity.JournalEntryEntity
 import com.infaithlife.android.data.local.entity.UserCollectionSummaryEntity
 import com.infaithlife.android.data.local.entity.UserSavedContentMetaEntity
 import com.infaithlife.android.data.local.entity.UserSavedVerseEntity
@@ -35,8 +37,9 @@ import com.infaithlife.android.data.local.entity.UserSavedVerseEntity
         UserSavedVerseEntity::class,
         UserCollectionSummaryEntity::class,
         UserSavedContentMetaEntity::class,
+        JournalEntryEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -49,4 +52,5 @@ abstract class InFaithDatabase : RoomDatabase() {
     abstract fun dailyVerseDao(): DailyVerseDao
     abstract fun calendarMonthDao(): CalendarMonthDao
     abstract fun userSavedContentDao(): UserSavedContentDao
+    abstract fun journalEntryDao(): JournalEntryDao
 }

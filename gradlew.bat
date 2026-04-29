@@ -55,7 +55,13 @@ goto fail
 
 :findJavaFromJavaHome
 set JAVA_HOME=%JAVA_HOME:"=%
-set JAVA_EXE=%JAVA_HOME%/bin/java.exe
+@rem Gradle expects JAVA_HOME to be the JDK root (parent of "bin"). If the environment
+@rem incorrectly points at "...\bin", java.exe lives directly under JAVA_HOME; normalize
+@rem to the real JDK home so "%JAVA_HOME%\bin\java.exe" resolves.
+if not exist "%JAVA_HOME%\bin\java.exe" if exist "%JAVA_HOME%\java.exe" (
+    for %%I in ("%JAVA_HOME%\..") do set "JAVA_HOME=%%~fI"
+)
+set JAVA_EXE=%JAVA_HOME%\bin\java.exe
 
 if exist "%JAVA_EXE%" goto execute
 

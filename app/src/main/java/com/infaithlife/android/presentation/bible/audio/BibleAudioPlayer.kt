@@ -8,6 +8,8 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
+import com.infaithlife.android.util.writeLog
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -43,9 +45,7 @@ class BibleAudioPlayer(
         .build()
 
     /** Routes headset / lock-screen / Bluetooth media keys to [player]. */
-    private val mediaSession: MediaSession = MediaSession.Builder(context, player)
-        .setId(sessionId)
-        .build()
+    private val mediaSession: MediaSession = createMediaSession(context, player, sessionId)
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
@@ -238,5 +238,25 @@ class BibleAudioPlayer(
     private fun stopPolling() {
         pollJob?.cancel()
         pollJob = null
+    }
+
+    private fun createMediaSession(
+        context: Context,
+        player: ExoPlayer,
+        requestedId: String,
+    ): MediaSession {
+        return try {
+            MediaSession.Builder(context, player)
+                .setId(requestedId)
+                .build()
+        } catch (e: IllegalStateException) {
+            // Race-safe fallback: during guest->sign-in transitions the old VM may still be clearing
+            // while the new VM is created, so Media3 can briefly reject a duplicated session id.
+            val fallbackId = "${requestedId}_${UUID.randomUUID()}"
+            writeLog("BibleAudioPlayer: duplicate media session id '$requestedId'; fallback '$fallbackId'")
+            MediaSession.Builder(context, player)
+                .setId(fallbackId)
+                .build()
+        }
     }
 }

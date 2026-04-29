@@ -23,13 +23,16 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -100,6 +103,8 @@ import com.infaithlife.android.presentation.profile.HelpSupportViewModel
 import com.infaithlife.android.presentation.profile.ProfileMenuOption
 import com.infaithlife.android.presentation.profile.PrivacySettingsScreen
 import com.infaithlife.android.presentation.profile.ProfileScreen
+import com.infaithlife.android.presentation.profile.PrayerJournalScreen
+import com.infaithlife.android.presentation.profile.PrayerJournalViewModel
 import com.infaithlife.android.presentation.profile.CollectionVersesScreen
 import com.infaithlife.android.presentation.profile.ProfileViewModel
 import com.infaithlife.android.presentation.profile.SavedVersesScreen
@@ -168,9 +173,11 @@ fun AppBottomNavScreen(
     val alarmSoundViewModel: AlarmSoundViewModel = hiltViewModel()
     val changeVoiceViewModel: ChangeVoiceViewModel = hiltViewModel()
     val helpSupportViewModel: HelpSupportViewModel = hiltViewModel()
+    val prayerJournalViewModel: PrayerJournalViewModel = hiltViewModel()
     val profileUi by profileViewModel.uiState.collectAsStateWithLifecycle()
     val changeVoiceUi by changeVoiceViewModel.uiState.collectAsStateWithLifecycle()
     val helpSupportUi by helpSupportViewModel.uiState.collectAsStateWithLifecycle()
+    val journalEntries by prayerJournalViewModel.entries.collectAsStateWithLifecycle()
     val savedVersePlayback by profileViewModel.savedVersePlayback.collectAsStateWithLifecycle()
     val isGuest by shellViewModel.isGuest.collectAsStateWithLifecycle()
     val unreadNotificationCount by shellViewModel.unreadNotificationCount.collectAsStateWithLifecycle()
@@ -254,6 +261,7 @@ fun AppBottomNavScreen(
         }
     }
     var showCreateBlessedMoment by rememberSaveable { mutableStateOf(false) }
+    var showPrayerJournal by rememberSaveable { mutableStateOf(false) }
     var editingBlessedAlarmId by rememberSaveable { mutableStateOf<String?>(null) }
     var showEditProfile by rememberSaveable { mutableStateOf(false) }
     var showChangeVoice by rememberSaveable { mutableStateOf(false) }
@@ -635,6 +643,7 @@ fun AppBottomNavScreen(
         if (disallowed) {
             selectedTab = BottomTab.Home
             showCreateBlessedMoment = false
+            showPrayerJournal = false
             editingBlessedAlarmId = null
             showEditProfile = false
             showChangeVoice = false
@@ -702,6 +711,7 @@ fun AppBottomNavScreen(
             selectedTab == BottomTab.Home &&
             !showNotifications &&
             !showCreateBlessedMoment &&
+            !showPrayerJournal &&
             !showSelectBibleScreen &&
             !showEditProfile &&
             !showChangeVoice &&
@@ -803,6 +813,7 @@ fun AppBottomNavScreen(
                                     selectedTab = tab
                                     if (tab != BottomTab.Devotion) {
                                         showCreateBlessedMoment = false
+                                        showPrayerJournal = false
                                         editingBlessedAlarmId = null
                                     }
                                     if (tab != BottomTab.Profile) {
@@ -822,11 +833,25 @@ fun AppBottomNavScreen(
                                         isDark -> tab.unselectedDarkRes
                                         else -> tab.unselectedLightRes
                                     }
-                                    Icon(
-                                        painter = painterResource(iconRes),
-                                        contentDescription = stringResource(tab.titleRes),
-                                        tint = Color.Unspecified
-                                    )
+                                    val labelColor = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(
+                                            painter = painterResource(iconRes),
+                                            contentDescription = stringResource(tab.titleRes),
+                                            tint = Color.Unspecified,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                        Spacer(modifier=Modifier.height(2.dp))
+                                        Text(
+                                            text = stringResource(tab.titleRes),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = labelColor
+                                        )
+                                    }
                                 },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Color.Unspecified,
@@ -851,13 +876,14 @@ fun AppBottomNavScreen(
                 color = MaterialTheme.colorScheme.background
             ) {
             when {
-                showCalendar -> CalendarScreen()
+                showCalendar -> CalendarScreen(contentBottomPadding = floatingBarsRunway)
                 showNotifications && notificationDetailId != null -> NotificationDetailScreen(
                     notificationId = notificationDetailId!!,
                     viewModel = notificationDetailViewModel,
                     onBack = { notificationDetailId = null },
                     onUnreadCountsChanged = { shellViewModel.refreshUnreadNotificationCount(isGuest) },
                     onMarkedRead = { id -> notificationsViewModel.markReadLocally(id) },
+                    contentBottomPadding = floatingBarsRunway,
                 )
                 showNotifications -> NotificationScreen(
                     viewModel = notificationsViewModel,
@@ -866,6 +892,7 @@ fun AppBottomNavScreen(
                     onBack = { showNotifications = false },
                     onUnreadCountsChanged = { shellViewModel.refreshUnreadNotificationCount(isGuest) },
                     onOpenNotificationDetail = { notificationDetailId = it.id },
+                    contentBottomPadding = floatingBarsRunway,
                 )
                 selectedTab == BottomTab.Home -> HomeScreen(
                     viewModel = homeViewModel,
@@ -883,6 +910,7 @@ fun AppBottomNavScreen(
                         showCalendar = false
                         showNotifications = false
                         showCreateBlessedMoment = false
+                        showPrayerJournal = false
                         editingBlessedAlarmId = null
                         showEditProfile = false
                         showChangeVoice = false
@@ -906,6 +934,7 @@ fun AppBottomNavScreen(
                         showCalendar = false
                         showNotifications = false
                         showCreateBlessedMoment = false
+                        showPrayerJournal = false
                         editingBlessedAlarmId = null
                         showEditProfile = false
                         showChangeVoice = false
@@ -933,6 +962,7 @@ fun AppBottomNavScreen(
                             showCalendar = false
                             showNotifications = false
                             showCreateBlessedMoment = false
+                            showPrayerJournal = false
                             editingBlessedAlarmId = null
                             showEditProfile = false
                             showChangeVoice = false
@@ -968,6 +998,7 @@ fun AppBottomNavScreen(
                         },
                         pendingAutoDownloadBibleId = pendingBibleAutoDownloadId,
                         onConsumedPendingAutoDownload = { pendingBibleAutoDownloadId = null },
+                        contentBottomPadding = floatingBarsRunway,
                     )
                 // Versions still loading from cache on very first install — show a brief spinner
                 selectedTab == BottomTab.Bible && selectedBibleVersion == null ->
@@ -1029,10 +1060,18 @@ fun AppBottomNavScreen(
                                 }
                             } else {
                                 null
-                            }
+                            },
+                            contentBottomPadding = floatingBarsRunway,
                         )
                     }
                 }
+                selectedTab == BottomTab.Devotion && !isGuest && showPrayerJournal -> PrayerJournalScreen(
+                    entries = journalEntries,
+                    onBack = { showPrayerJournal = false },
+                    onCreateNew = prayerJournalViewModel::createDraft,
+                    onSaveDraft = prayerJournalViewModel::scheduleAutosave,
+                    contentBottomPadding = floatingBarsRunway,
+                )
                 selectedTab == BottomTab.Devotion && !isGuest -> BlessedMomentsScreen(
                     alarms = blessedAlarms,
                     onAlarmEnabledChange = { id, enabled ->
@@ -1043,14 +1082,23 @@ fun AppBottomNavScreen(
                         }
                     },
                     onAddBlessedMoment = {
+                        showPrayerJournal = false
                         editingBlessedAlarmId = null
                         showCreateBlessedMoment = true
                     },
+                    onOpenJournal = {
+                        showCreateBlessedMoment = false
+                        editingBlessedAlarmId = null
+                        showPrayerJournal = true
+                    },
+                    hasJournalEntries = journalEntries.isNotEmpty(),
                     onAlarmClick = { alarm ->
+                        showPrayerJournal = false
                         editingBlessedAlarmId = alarm.id
                         showCreateBlessedMoment = true
                     },
                     listMutationLoading = alarmMutationLoading,
+                    contentBottomPadding = floatingBarsRunway,
                 )
                 selectedTab == BottomTab.Profile && !isGuest && showSavedVerses && profileUi.openCollectionDetail != null ->
                     CollectionVersesScreen(
@@ -1074,6 +1122,7 @@ fun AppBottomNavScreen(
                         onDeleteCollection = { profileViewModel.deleteOpenCollection() },
                         onEnsureVerseAudio = { profileViewModel.ensureVerseAudioLoaded(it) },
                         onToggleVersePlayback = { profileViewModel.toggleSavedVersePlayback(it) },
+                        contentBottomPadding = floatingBarsRunway,
                     )
                 selectedTab == BottomTab.Profile && !isGuest && showSavedVerses && showAllSavedVerses -> AllSavedVersesScreen(
                     verses = profileUi.allSavedVerses,
@@ -1107,6 +1156,7 @@ fun AppBottomNavScreen(
                     onUnsaveVerse = { profileViewModel.unsaveVerse(it) },
                     onEnsureVerseAudio = { profileViewModel.ensureVerseAudioLoaded(it) },
                     onToggleVersePlayback = { profileViewModel.toggleSavedVersePlayback(it) },
+                    contentBottomPadding = floatingBarsRunway,
                 )
                 selectedTab == BottomTab.Profile && !isGuest && showSavedVerses -> SavedVersesScreen(
                     collections = profileUi.verseCollections,
@@ -1141,6 +1191,7 @@ fun AppBottomNavScreen(
                     onEnsureVerseAudio = { profileViewModel.ensureVerseAudioLoaded(it) },
                     onToggleVersePlayback = { profileViewModel.toggleSavedVersePlayback(it) },
                     onCollectionClick = { profileViewModel.openCollectionDetail(it) },
+                    contentBottomPadding = floatingBarsRunway,
                 )
                 selectedTab == BottomTab.Profile && !isGuest && showAbout && aboutLegalKey != null -> {
                     val key = aboutLegalKey!!
@@ -1154,6 +1205,7 @@ fun AppBottomNavScreen(
                         documentKey = key,
                         title = legalTitle,
                         onBack = { aboutLegalKey = null },
+                        contentBottomPadding = floatingBarsRunway,
                     )
                 }
                 selectedTab == BottomTab.Profile && !isGuest && showAbout -> AboutScreen(
@@ -1161,6 +1213,7 @@ fun AppBottomNavScreen(
                     onPrivacyPolicy = { aboutLegalKey = AboutLegalRoute.PRIVACY },
                     onTerms = { aboutLegalKey = AboutLegalRoute.TERMS },
                     onLicenses = { aboutLegalKey = AboutLegalRoute.LICENSES },
+                    contentBottomPadding = floatingBarsRunway,
                 )
                 selectedTab == BottomTab.Profile && !isGuest && showHelpSupport -> HelpSupportScreen(
                     faqs = helpSupportUi.faqs,
@@ -1174,7 +1227,8 @@ fun AppBottomNavScreen(
                     onSubmitConcern = { helpSupportViewModel.submitBugReport(it) },
                     onDismissTicketError = { helpSupportViewModel.consumeTicketError() },
                     onDismissFaqsError = { helpSupportViewModel.consumeFaqsError() },
-                    onBack = { showHelpSupport = false }
+                    onBack = { showHelpSupport = false },
+                    contentBottomPadding = floatingBarsRunway,
                 )
                 selectedTab == BottomTab.Profile && !isGuest && showPrivacySettings -> PrivacySettingsScreen(
                     loading = profileUi.preferencesLoading && !profileUi.preferencesLoaded,
@@ -1191,6 +1245,7 @@ fun AppBottomNavScreen(
                     onDismissError = { profileViewModel.consumePreferencesError() },
                     onBack = { showPrivacySettings = false },
                     onDeleteAccount = { profileViewModel.deleteMyAccount() },
+                    contentBottomPadding = floatingBarsRunway,
                 )
                 selectedTab == BottomTab.Profile && !isGuest && showChangeVoice -> ChangeVoiceScreen(
                     loading = changeVoiceUi.loading,
@@ -1201,14 +1256,16 @@ fun AppBottomNavScreen(
                     onVoiceChanged = { changeVoiceViewModel.selectVoice(it) },
                     onDismissError = { changeVoiceViewModel.consumeError() },
                     onBack = { showChangeVoice = false },
-                    onSave = { changeVoiceViewModel.saveVoice() }
+                    onSave = { changeVoiceViewModel.saveVoice() },
+                    contentBottomPadding = floatingBarsRunway,
                 )
                 selectedTab == BottomTab.Profile && !isGuest && showEditProfile -> EditProfileScreen(
                     googleProfile = profileUi.googleProfile,
                     isGuest = profileUi.isGuest,
                     profileLoading = profileUi.profileLoading,
                     onBack = { showEditProfile = false },
-                    onSave = { showEditProfile = false }
+                    onSave = { showEditProfile = false },
+                    contentBottomPadding = floatingBarsRunway,
                 )
                 selectedTab == BottomTab.Profile && !isGuest -> ProfileScreen(
                     googleProfile = profileUi.googleProfile,
@@ -1217,6 +1274,7 @@ fun AppBottomNavScreen(
                     activityStatsLoading = profileUi.activityStatsLoading,
                     daysActive = profileUi.daysActive,
                     versesRead = profileUi.versesRead,
+                    contentBottomPadding = floatingBarsRunway,
                     onEditHeader = {
                         showEditProfile = true
                         showChangeVoice = false

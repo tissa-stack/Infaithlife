@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -33,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -47,9 +51,11 @@ fun LegalDocumentScreen(
     documentKey: String,
     title: String,
     onBack: () -> Unit,
+    contentBottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
     viewModel: LegalContentViewModel = hiltViewModel(),
 ) {
+    val statusBarsTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     val isDark = isSystemInDarkTheme()
     val onBackground = MaterialTheme.colorScheme.onBackground
@@ -76,7 +82,12 @@ fun LegalDocumentScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 30.dp)
+            .padding(
+                start = 24.dp,
+                end = 24.dp,
+                top = 30.dp + statusBarsTopPadding,
+                bottom = 30.dp + contentBottomPadding,
+            )
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

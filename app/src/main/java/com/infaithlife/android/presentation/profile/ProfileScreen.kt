@@ -16,8 +16,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -141,8 +144,10 @@ fun ProfileScreen(
     onDismissLogoutError: () -> Unit = {},
     onLogoutConfirm: () -> Unit = {},
     onMenuItemClick: (ProfileMenuOption) -> Unit = {},
+    contentBottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
+    val statusBarsTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
     val onBackground = MaterialTheme.colorScheme.onBackground
@@ -187,13 +192,22 @@ fun ProfileScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .padding(
+                    top = 16.dp + statusBarsTopPadding,
+                    bottom = 16.dp + contentBottomPadding,
+                )
         )
     } else {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(
+                start = 20.dp,
+                end = 20.dp,
+                top = 16.dp + statusBarsTopPadding,
+                bottom = 16.dp + contentBottomPadding,
+            )
     ) {
         Row(
             modifier = Modifier

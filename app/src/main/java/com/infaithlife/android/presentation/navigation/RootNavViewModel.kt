@@ -93,7 +93,7 @@ class RootNavViewModel @Inject constructor(
      * 4) sync saved verses to local cache.
      */
     private suspend fun warmAuthenticatedSessionIfNeeded(start: AppStartDestination) {
-        if (start == AppStartDestination.Onboarding) return
+        if (start == AppStartDestination.Onboarding || start == AppStartDestination.SignIn) return
         val isGuest = sessionRepository.observeIsGuest().first()
         if (isGuest) return
 

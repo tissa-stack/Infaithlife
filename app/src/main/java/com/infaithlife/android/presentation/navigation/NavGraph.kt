@@ -22,6 +22,7 @@ import com.infaithlife.android.presentation.profile.ProfileViewModel
 
 private fun AppStartDestination.toRoute(): String = when (this) {
     AppStartDestination.Onboarding -> Routes.ONBOARDING
+    AppStartDestination.SignIn -> Routes.ONBOARDING_2
     AppStartDestination.SelectInterests -> Routes.SELECT_INTERESTS
     AppStartDestination.Main -> Routes.APP_BOTTOM_NAV
 }

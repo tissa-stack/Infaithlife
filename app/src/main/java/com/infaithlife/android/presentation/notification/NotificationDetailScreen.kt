@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,6 +63,7 @@ fun NotificationDetailScreen(
     onBack: () -> Unit,
     onUnreadCountsChanged: () -> Unit,
     onMarkedRead: (String) -> Unit,
+    contentBottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
@@ -73,6 +78,7 @@ fun NotificationDetailScreen(
         onRetry = {
             viewModel.load(notificationId, onUnreadCountsChanged, onMarkedRead)
         },
+        contentBottomPadding = contentBottomPadding,
         modifier = modifier
     )
 }
@@ -82,8 +88,10 @@ private fun NotificationDetailScreenContent(
     ui: NotificationDetailUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    contentBottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
+    val statusBarsTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val background = MaterialTheme.colorScheme.background
     val onSurface = MaterialTheme.colorScheme.onSurface
     val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
@@ -91,16 +99,29 @@ private fun NotificationDetailScreenContent(
     val isDark = isSystemInDarkTheme()
 
     Surface(modifier = modifier.fillMaxSize(), color = background) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    start = 20.dp,
+                    end = 20.dp,
+                    top = statusBarsTopPadding,
+                )
+        ) {
             NotificationDetailTopBar(onBack = onBack, onSurface = onSurface)
             when {
-                ui.loading -> NotificationDetailShimmer()
+                ui.loading -> NotificationDetailShimmer(contentBottomPadding = contentBottomPadding)
                 ui.error != null && ui.notification == null -> {
                     NetworkErrorState(
                         onRetry = onRetry,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 24.dp),
+                            .padding(
+                                start = 20.dp,
+                                end = 20.dp,
+                                top = 24.dp,
+                                bottom = 24.dp + contentBottomPadding,
+                            ),
                     )
                 }
                 ui.notification != null -> {
@@ -113,7 +134,12 @@ private fun NotificationDetailScreenContent(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 8.dp,
+                                bottom = 8.dp + contentBottomPadding,
+                            ),
                     )
                 }
             }
@@ -278,11 +304,16 @@ private fun DetailMetaRow(
 }
 
 @Composable
-private fun NotificationDetailShimmer() {
+private fun NotificationDetailShimmer(contentBottomPadding: Dp = 0.dp) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = 12.dp + contentBottomPadding,
+            ),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         ShimmerBox(

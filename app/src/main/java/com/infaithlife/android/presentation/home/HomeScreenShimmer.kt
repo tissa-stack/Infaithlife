@@ -36,7 +36,10 @@ private val CardInnerPadding = 16.dp
  * Mirrors [HomeScreen] layout (top bar, daily verse card, share card) for loading state.
  */
 @Composable
-fun HomeScreenShimmer(modifier: Modifier = Modifier) {
+fun HomeScreenShimmer(
+    contentBottomPadding: Dp = 0.dp,
+    modifier: Modifier = Modifier,
+) {
     val isDark = isSystemInDarkTheme()
     val surface = MaterialTheme.colorScheme.surface
     val cardElevation = if (isDark) 0.dp else 4.dp
@@ -59,7 +62,7 @@ fun HomeScreenShimmer(modifier: Modifier = Modifier) {
                     start = 20.dp,
                     end = 20.dp,
                     top = 8.dp,
-                    bottom = 24.dp
+                    bottom = 24.dp + contentBottomPadding
                 ),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {

@@ -69,6 +69,8 @@ class SignInViewModel @Inject constructor(
                     launch { fcmRepository.uploadCurrentToken() }
                     sessionRepository.hydrateAuthFromDisk()
                     when (sessionRepository.resolveStartDestination()) {
+                        AppStartDestination.SignIn ->
+                            _events.send(SignInEvent.NavigateToMain)
                         AppStartDestination.SelectInterests ->
                             _events.send(SignInEvent.NavigateToInterests)
                         AppStartDestination.Main,

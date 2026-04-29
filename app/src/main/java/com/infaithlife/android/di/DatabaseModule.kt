@@ -9,6 +9,7 @@ import com.infaithlife.android.data.local.dao.BibleLanguageDao
 import com.infaithlife.android.data.local.dao.BibleVersionDao
 import com.infaithlife.android.data.local.dao.CalendarMonthDao
 import com.infaithlife.android.data.local.dao.DailyVerseDao
+import com.infaithlife.android.data.local.dao.JournalEntryDao
 import com.infaithlife.android.data.local.dao.UserSavedContentDao
 import com.infaithlife.android.data.local.db.InFaithDatabase
 import com.infaithlife.android.data.local.offline.OfflineBibleDatabase
@@ -69,4 +70,7 @@ object DatabaseModule {
 
     @Provides
     fun provideUserSavedContentDao(db: InFaithDatabase): UserSavedContentDao = db.userSavedContentDao()
+
+    @Provides
+    fun provideJournalEntryDao(db: InFaithDatabase): JournalEntryDao = db.journalEntryDao()
 }

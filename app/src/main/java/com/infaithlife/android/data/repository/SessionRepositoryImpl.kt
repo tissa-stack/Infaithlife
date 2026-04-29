@@ -135,8 +135,8 @@ class SessionRepositoryImpl @Inject constructor(
         if (!hasAccess && !hasRefresh) {
             val seenOnboarding = prefs[KEY_ONBOARDING_SEEN] == true
             return if (seenOnboarding) {
-                writeLog("SessionRepository: resolveStartDestination -> Main (no session, onboarding already seen)")
-                AppStartDestination.Main
+                writeLog("SessionRepository: resolveStartDestination -> SignIn (no session, onboarding already seen)")
+                AppStartDestination.SignIn
             } else {
                 dataStore.edit { it[KEY_ONBOARDING_SEEN] = true }
                 writeLog("SessionRepository: resolveStartDestination -> Onboarding (first app launch)")
@@ -173,8 +173,9 @@ class SessionRepositoryImpl @Inject constructor(
         } else {
             writeLog(
                 "SessionRepository: resolveStartDestination: could not reach interests API after retries; " +
-                    "showing Select Interests for first-time setup",
+                    "defaulting to Main to avoid wrongly re-showing Select Interests",
             )
+            return AppStartDestination.Main
         }
 
         writeLog("SessionRepository: resolveStartDestination -> SelectInterests (first-time user, pick 2–4 topics)")

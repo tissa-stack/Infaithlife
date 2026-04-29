@@ -6,6 +6,7 @@ import android.media.MediaPlayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -105,7 +106,13 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     if (state.isLoading) {
-        HomeScreenShimmer(modifier = modifier.fillMaxSize())
+        val statusBarsTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        HomeScreenShimmer(
+            contentBottomPadding = contentBottomPadding,
+            modifier = modifier
+                .fillMaxSize()
+                .padding(top = statusBarsTopPadding),
+        )
     } else {
         HomeScreenContent(
             dailyVerse = state.verse,
@@ -297,25 +304,25 @@ private fun HomeTopBar(
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            IconButton(onClick = onOpenCalendar) {
+//            IconButton(onClick = onOpenCalendar) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_calendar),
+                    painter = painterResource(R.drawable.ic_calendar_selected),
                     contentDescription = stringResource(R.string.a11y_calendar_button),
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(20.dp).clickable(onClick = onOpenCalendar),
                     tint = Color.Unspecified,
                 )
-            }
+//            }
             Box {
-                IconButton(onClick = onOpenNotifications) {
+//                IconButton(onClick = onOpenNotifications) {
                     Icon(
                         painter = painterResource(R.drawable.ic_notification),
                         contentDescription = stringResource(R.string.home_notifications_content_description),
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(20.dp).clickable(onClick = onOpenNotifications),
                         tint = Color.Unspecified
                     )
-                }
+//                }
                 if (unreadNotificationCount > 0) {
                     val label =
                         if (unreadNotificationCount > 99) "99+" else unreadNotificationCount.toString()
