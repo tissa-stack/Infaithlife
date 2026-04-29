@@ -15,11 +15,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -158,6 +161,7 @@ fun HomeScreenContent(
     val cardElevation = if (isDark) 0.dp else 4.dp
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val statusBarsTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val compactHeight = maxHeight < 560.dp
         val horizontalPadding = if (maxWidth < 360.dp) 16.dp else 20.dp
         val sectionSpacing = if (compactHeight) 14.dp else 20.dp
@@ -166,6 +170,7 @@ fun HomeScreenContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(top = statusBarsTopPadding)
                 .verticalScroll(rememberScrollState())
         ) {
             HomeTopBar(
