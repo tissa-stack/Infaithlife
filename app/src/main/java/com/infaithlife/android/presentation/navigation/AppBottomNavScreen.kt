@@ -17,6 +17,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
@@ -66,6 +67,7 @@ import com.infaithlife.android.presentation.alarm.CreateBlessedMomentScreen
 import com.infaithlife.android.presentation.alarm.toBlessedMomentAlarm
 import com.infaithlife.android.presentation.alarm.toAlarmModel
 import com.infaithlife.android.presentation.bible.screens.BibleScreen
+import com.infaithlife.android.presentation.audio.AudioMiniBar
 import com.infaithlife.android.presentation.calendar.CalendarScreen
 import com.infaithlife.android.presentation.bible.screens.BibleBooksViewModel
 import com.infaithlife.android.presentation.bible.screens.SelectBibleScreen
@@ -162,6 +164,10 @@ fun AppBottomNavScreen(
     val unreadNotificationCount by shellViewModel.unreadNotificationCount.collectAsStateWithLifecycle()
     val bibleUi by bibleBooksViewModel.uiState.collectAsStateWithLifecycle()
     val bibleAudioPositionMs by bibleBooksViewModel.audioPositionMs.collectAsStateWithLifecycle()
+    val bibleAudioDurationMs by bibleBooksViewModel.audioPlayerReportedDurationMs.collectAsStateWithLifecycle()
+    val bibleAudioIsPlaying by bibleBooksViewModel.audioIsPlaying.collectAsStateWithLifecycle()
+    val miniPlayerTitle by bibleBooksViewModel.miniPlayerTitle.collectAsStateWithLifecycle()
+    val miniPlayerSubtitle by bibleBooksViewModel.miniPlayerSubtitle.collectAsStateWithLifecycle()
     val bibleTimerRunning by bibleBooksViewModel.isTimerRunning.collectAsStateWithLifecycle()
     val bibleTimerRemainingMs by bibleBooksViewModel.timerRemainingMs.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -510,6 +516,7 @@ fun AppBottomNavScreen(
         previousIsGuest = isGuest
 
         if (isGuest) {
+            bibleBooksViewModel.stopAudio()
             notificationPromptAttempted = false
             return@LaunchedEffect
         }
@@ -695,66 +702,108 @@ fun AppBottomNavScreen(
         currentActivityOrNull()?.moveTaskToBack(true)
     }
 
+    val miniBarVisible = remember(
+        bibleUi.audioBookNumber,
+        bibleUi.audioChapterNumber,
+        bibleUi.audioLoading,
+        bibleUi.audioUrl,
+        bibleAudioIsPlaying,
+        bibleAudioDurationMs,
+        bibleAudioPositionMs,
+    ) {
+        bibleBooksViewModel.hasMiniBarSession()
+    }
+    val miniBarProgress = if (bibleAudioDurationMs > 0L) {
+        (bibleAudioPositionMs.toFloat() / bibleAudioDurationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                tonalElevation = 0.dp
-            ) {
-                BottomTab.entries.forEach { tab ->
-                    val selected = selectedTab == tab
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            showCalendar = false
-                            showNotifications = false
-                            if (isGuest) {
-                                val gate = when (tab) {
-                                    BottomTab.Devotion -> GuestLoginReturn.AlarmTab
-                                    BottomTab.Profile -> GuestLoginReturn.ProfileTab
-                                    else -> null
-                                }
-                                if (gate != null) {
-                                    guestLoginGate = gate
-                                    return@NavigationBarItem
-                                }
-                            }
-                            selectedTab = tab
-                            if (tab != BottomTab.Devotion) {
-                                showCreateBlessedMoment = false
-                                editingBlessedAlarmId = null
-                            }
-                            if (tab != BottomTab.Profile) {
-                                showEditProfile = false
-                                showChangeVoice = false
-                                showPrivacySettings = false
-                                showHelpSupport = false
-                                showAbout = false
-                                aboutLegalKey = null
-                                showSavedVerses = false
-                                showAllSavedVerses = false
-                            }
-                        },
-                        icon = {
-                            val iconRes = when {
-                                selected -> tab.selectedIconRes
-                                isDark -> tab.unselectedDarkRes
-                                else -> tab.unselectedLightRes
-                            }
-                            Icon(
-                                painter = painterResource(iconRes),
-                                contentDescription = stringResource(tab.titleRes),
-                                tint = Color.Unspecified
+            Column {
+                if (miniBarVisible) {
+                    AudioMiniBar(
+                        title = miniPlayerTitle.ifBlank { "Bible Audio" },
+                        subtitle = miniPlayerSubtitle,
+                        progress = miniBarProgress,
+                        isPlaying = bibleAudioIsPlaying,
+                        onTap = {
+                            val bookNumber = bibleUi.audioBookNumber ?: return@AudioMiniBar
+                            val chapter = bibleUi.audioChapterNumber ?: return@AudioMiniBar
+                            val bookName = bibleUi.books.firstOrNull { it.sortOrder == bookNumber }?.name ?: "Bible"
+                            pendingHomeChapterJump = null
+                            pendingHomeListenJump = HomeListenJump(
+                                bookName = bookName,
+                                chapterNumber = chapter,
+                                resumePositionMs = bibleAudioPositionMs.coerceAtLeast(0L),
                             )
+                            homeLaunchedBibleFlow = false
+                            selectedTab = BottomTab.Bible
                         },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Color.Unspecified,
-                            unselectedIconColor = Color.Unspecified,
-                            indicatorColor = Color.Transparent
-                        )
+                        onPlayPause = { bibleBooksViewModel.toggleMiniBarPlayPause() },
+                        onStop = { bibleBooksViewModel.stopAudio() },
                     )
+                }
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    tonalElevation = 0.dp
+                ) {
+                    BottomTab.entries.forEach { tab ->
+                        val selected = selectedTab == tab
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                showCalendar = false
+                                showNotifications = false
+                                if (isGuest) {
+                                    val gate = when (tab) {
+                                        BottomTab.Devotion -> GuestLoginReturn.AlarmTab
+                                        BottomTab.Profile -> GuestLoginReturn.ProfileTab
+                                        else -> null
+                                    }
+                                    if (gate != null) {
+                                        guestLoginGate = gate
+                                        return@NavigationBarItem
+                                    }
+                                }
+                                selectedTab = tab
+                                if (tab != BottomTab.Devotion) {
+                                    showCreateBlessedMoment = false
+                                    editingBlessedAlarmId = null
+                                }
+                                if (tab != BottomTab.Profile) {
+                                    showEditProfile = false
+                                    showChangeVoice = false
+                                    showPrivacySettings = false
+                                    showHelpSupport = false
+                                    showAbout = false
+                                    aboutLegalKey = null
+                                    showSavedVerses = false
+                                    showAllSavedVerses = false
+                                }
+                            },
+                            icon = {
+                                val iconRes = when {
+                                    selected -> tab.selectedIconRes
+                                    isDark -> tab.unselectedDarkRes
+                                    else -> tab.unselectedLightRes
+                                }
+                                Icon(
+                                    painter = painterResource(iconRes),
+                                    contentDescription = stringResource(tab.titleRes),
+                                    tint = Color.Unspecified
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Color.Unspecified,
+                                unselectedIconColor = Color.Unspecified,
+                                indicatorColor = Color.Transparent
+                            )
+                        )
+                    }
                 }
             }
         }

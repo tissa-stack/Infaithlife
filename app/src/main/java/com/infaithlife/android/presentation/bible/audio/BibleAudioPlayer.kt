@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
@@ -62,6 +63,9 @@ class BibleAudioPlayer(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    private val _playbackSpeed = MutableStateFlow(1f)
+    val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+
     private var pollJob: Job? = null
 
     /** Invoked on [Player.STATE_ENDED] (one shot per ended playback). */
@@ -110,13 +114,30 @@ class BibleAudioPlayer(
      * (avoids showing incorrect duration/progress from hints alone).
      */
     @Suppress("UNUSED_PARAMETER")
-    fun prepare(url: String, durationHintMs: Long = 0L) {
+    fun prepare(
+        url: String,
+        durationHintMs: Long = 0L,
+        title: String = "",
+        artist: String = "InFaith",
+        album: String? = null,
+    ) {
         _error.value = null
         _positionMs.value = 0L
         _durationMs.value = 0L
         _isLoading.value = true
         player.stop()
-        player.setMediaItem(MediaItem.fromUri(url))
+        player.setMediaItem(
+            MediaItem.Builder()
+                .setUri(url)
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(title)
+                        .setArtist(artist)
+                        .setAlbumTitle(album)
+                        .build(),
+                )
+                .build(),
+        )
         player.playWhenReady = true
         player.prepare()
     }
@@ -126,13 +147,30 @@ class BibleAudioPlayer(
      * the shimmer loading state is suppressed (duration > 0 means the player UI stays stable).
      * Use when the user reopens the listen player for the same chapter that was already loaded.
      */
-    fun replay(url: String, knownDurationMs: Long) {
+    fun replay(
+        url: String,
+        knownDurationMs: Long,
+        title: String = "",
+        artist: String = "InFaith",
+        album: String? = null,
+    ) {
         _error.value = null
         _positionMs.value = 0L
         _durationMs.value = knownDurationMs
         _isLoading.value = true
         player.stop()
-        player.setMediaItem(MediaItem.fromUri(url))
+        player.setMediaItem(
+            MediaItem.Builder()
+                .setUri(url)
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(title)
+                        .setArtist(artist)
+                        .setAlbumTitle(album)
+                        .build(),
+                )
+                .build(),
+        )
         player.playWhenReady = true
         player.prepare()
     }
@@ -165,7 +203,9 @@ class BibleAudioPlayer(
     }
 
     fun setSpeed(speed: Float) {
-        player.setPlaybackSpeed(speed.coerceIn(0.25f, 3.0f))
+        val clamped = speed.coerceIn(0.25f, 3.0f)
+        player.setPlaybackSpeed(clamped)
+        _playbackSpeed.value = clamped
     }
 
     fun stop() {

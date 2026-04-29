@@ -645,13 +645,8 @@ fun BibleScreen(
         }
         if (showListenPlayer) {
             showListenPlayer = false
-            if (!timerRunning) {
-                listenMode = false
-                bibleBooksViewModel.stopAudio()
-            } else {
-                // Timer-active session should continue in background like media apps.
-                listenMode = true
-            }
+            // Closing the full player should keep session alive for the persistent mini-bar.
+            listenMode = true
             showSpeedSheet = false
             showTimerSheet = false
             showSavePanel = false
@@ -1094,13 +1089,8 @@ fun BibleScreen(
             },
             onDismiss = {
                 showListenPlayer = false
-                if (!timerRunning) {
-                    listenMode = false
-                    bibleBooksViewModel.stopAudio()
-                } else {
-                    // Keep chapter playback alive when timer is running; only hide sheet UI.
-                    listenMode = true
-                }
+                // Hide sheet only; keep playback/session running so mini-bar persists across tabs.
+                listenMode = true
                 showSpeedSheet = false
                 showTimerSheet = false
                 showSavePanel = false

@@ -2,6 +2,10 @@ package com.infaithlife.android.presentation.bible.screens
 
 import android.content.Context
 import android.os.SystemClock
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.R
@@ -23,10 +27,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
 
@@ -79,6 +86,7 @@ class BibleBooksViewModel @Inject constructor(
     private val bibleRepository: BibleRepository,
     private val engagementRepository: EngagementRepository,
     @ApplicationContext private val appContext: Context,
+    private val dataStore: DataStore<Preferences>,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BibleBooksUiState())
@@ -110,6 +118,23 @@ class BibleBooksViewModel @Inject constructor(
 
     val audioPlayerError: StateFlow<String?> = audioPlayer.error
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val miniPlayerTitle: StateFlow<String> = _uiState
+        .map { state ->
+            val bookNumber = state.audioBookNumber ?: return@map ""
+            val chapter = state.audioChapterNumber ?: return@map ""
+            val bookName = state.books.firstOrNull { it.sortOrder == bookNumber }?.name ?: "Bible"
+            "$bookName $chapter"
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "")
+
+    val miniPlayerSubtitle: StateFlow<String> = _uiState
+        .map { state ->
+            if (state.audioBookNumber == null || state.audioChapterNumber == null) return@map "InFaith"
+            val version = booksCacheVersion?.ifBlank { "Bible" } ?: "Bible"
+            "$version • Audio"
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "InFaith")
 
     private var timerJob: Job? = null
     private val _isTimerRunning = MutableStateFlow(false)
@@ -145,6 +170,29 @@ class BibleBooksViewModel @Inject constructor(
             when {
                 endOfChaptersTimerActive -> onEndOfChaptersTimerPlaybackEnded()
                 durationTimerAdvanceOnChapterEnd != null -> onFixedDurationTimerChapterEnded()
+            }
+        }
+        viewModelScope.launch {
+            hydratePlaybackMemory()
+        }
+        viewModelScope.launch {
+            audioPlayer.durationMs.collect { duration ->
+                if (duration <= 0L) return@collect
+                val resumeMs = pendingResumePositionMs ?: return@collect
+                val safeSeek = resumeMs.coerceAtMost((duration - 1_000L).coerceAtLeast(0L))
+                audioPlayer.seekTo(safeSeek)
+                pendingResumePositionMs = null
+                pendingResumeSpeed?.let {
+                    audioPlayer.setSpeed(it)
+                    pendingResumeSpeed = null
+                }
+            }
+        }
+        viewModelScope.launch {
+            combine(audioPositionMs, audioPlayerReportedDurationMs, audioPlayer.playbackSpeed) { pos, dur, speed ->
+                Triple(pos, dur, speed)
+            }.collect { (positionMs, durationMs, speed) ->
+                persistPlaybackMemory(positionMs, durationMs, speed)
             }
         }
     }
@@ -199,6 +247,10 @@ class BibleBooksViewModel @Inject constructor(
 
     /** Last version [loadBooks] / [ensureBooksForVersion] successfully targeted (for de-duping tab re-entry). */
     private var booksCacheVersion: String? = null
+    private var pendingResumePositionMs: Long? = null
+    private var pendingResumeSpeed: Float? = null
+    private val playbackMemory = mutableMapOf<String, PlaybackMemorySnapshot>()
+    private var lastMemoryPersistedAtMs: Long = 0L
 
     /**
      * Loads books for [versionCode] only if not already cached for that version (avoids empty-list blink when
@@ -393,12 +445,23 @@ class BibleBooksViewModel @Inject constructor(
                 snap.audioDurationMs > 0L &&
                 snap.audioUrl.isNotBlank()
             ) {
-                audioPlayer.replay(snap.audioUrl, snap.audioDurationMs)
+                val memory = playbackMemory[memoryKey(versionCode, targetBook, targetChapter)]
+                pendingResumePositionMs = memory?.lastTimeMs
+                pendingResumeSpeed = memory?.speed
+                audioPlayer.replay(
+                    url = snap.audioUrl,
+                    knownDurationMs = snap.audioDurationMs,
+                    title = resolveLockscreenTitle(targetBook, targetChapter),
+                    album = versionCode,
+                )
                 return@launch
             }
 
             val cacheKey = audioCacheKey(versionCode, targetBook, targetChapter)
             chapterAudioCache[cacheKey]?.let { cached ->
+                val memory = playbackMemory[memoryKey(versionCode, targetBook, targetChapter)]
+                pendingResumePositionMs = memory?.lastTimeMs
+                pendingResumeSpeed = memory?.speed
                 _uiState.update { s ->
                     s.copy(
                         audioBookNumber = targetBook,
@@ -410,7 +473,12 @@ class BibleBooksViewModel @Inject constructor(
                         verseTimings = cached.verseTimings,
                     )
                 }
-                audioPlayer.replay(cached.audioUrl, cached.audioDurationMs)
+                audioPlayer.replay(
+                    url = cached.audioUrl,
+                    knownDurationMs = cached.audioDurationMs,
+                    title = resolveLockscreenTitle(targetBook, targetChapter),
+                    album = versionCode,
+                )
                 return@launch
             }
 
@@ -432,6 +500,9 @@ class BibleBooksViewModel @Inject constructor(
                 versionCode = versionCode,
             ).fold(
                 onSuccess = { audio ->
+                    val memory = playbackMemory[memoryKey(versionCode, targetBook, targetChapter)]
+                    pendingResumePositionMs = memory?.lastTimeMs
+                    pendingResumeSpeed = memory?.speed
                     chapterAudioCache[audioCacheKey(versionCode, targetBook, targetChapter)] =
                         CachedChapterAudio(
                             audioUrl = audio.audioUrl,
@@ -450,7 +521,12 @@ class BibleBooksViewModel @Inject constructor(
                             verseTimings = audio.verseTimings,
                         )
                     }
-                    audioPlayer.prepare(audio.audioUrl, audio.audioDurationMs)
+                    audioPlayer.prepare(
+                        url = audio.audioUrl,
+                        durationHintMs = audio.audioDurationMs,
+                        title = resolveLockscreenTitle(targetBook, targetChapter),
+                        album = versionCode,
+                    )
                 },
                 onFailure = { e ->
                     _uiState.update { s ->
@@ -476,6 +552,33 @@ class BibleBooksViewModel @Inject constructor(
 
     fun togglePlayPause() = audioPlayer.togglePlayPause()
 
+    /**
+     * Mini-bar transport behavior:
+     * - If already playing -> pause.
+     * - If paused/idle but a chapter session exists -> resume that session.
+     */
+    fun toggleMiniBarPlayPause() {
+        if (audioPlayer.isPlaying.value) {
+            audioPlayer.pause()
+            return
+        }
+        val state = _uiState.value
+        val book = state.audioBookNumber ?: return
+        val chapter = state.audioChapterNumber ?: return
+        val url = state.audioUrl
+        if (url.isNotBlank() && audioPlayer.durationMs.value <= 0L) {
+            // Rehydrate player pipeline if it got into idle while UI session still exists.
+            audioPlayer.replay(
+                url = url,
+                knownDurationMs = state.audioDurationMs.coerceAtLeast(1L),
+                title = resolveLockscreenTitle(book, chapter),
+                album = booksCacheVersion,
+            )
+            return
+        }
+        audioPlayer.play()
+    }
+
     /** Pauses playback without releasing the current chapter (used when leaving Bible or backgrounding). */
     fun pauseBibleAudio() {
         audioPlayer.pause()
@@ -498,6 +601,33 @@ class BibleBooksViewModel @Inject constructor(
         _isTimerRunning.value = false
         _timerRemainingMs.value = null
         audioPlayer.stop()
+        pendingResumePositionMs = null
+        pendingResumeSpeed = null
+        _uiState.update { s ->
+            s.copy(
+                audioBookNumber = null,
+                audioChapterNumber = null,
+                audioLoading = false,
+                audioError = null,
+                audioDurationMs = 0L,
+                audioUrl = "",
+                verseTimings = emptyList(),
+            )
+        }
+    }
+
+    /** Skill-aligned "session exists" gate for mini-bar visibility. */
+    fun hasMiniBarSession(): Boolean {
+        val s = _uiState.value
+        return s.audioBookNumber != null &&
+            s.audioChapterNumber != null &&
+            (
+                s.audioLoading ||
+                    s.audioUrl.isNotBlank() ||
+                    audioPlayer.isPlaying.value ||
+                    audioPlayer.durationMs.value > 0L ||
+                    audioPlayer.positionMs.value > 0L
+                )
     }
 
     // ---- Timer -----------------------------------------------------------------------
@@ -675,6 +805,55 @@ class BibleBooksViewModel @Inject constructor(
         job.invokeOnCompletion { engagementViewJobs.remove(job) }
     }
 
+    private fun resolveLockscreenTitle(bookNumber: Int, chapterNumber: Int): String {
+        val bookName = _uiState.value.books.firstOrNull { it.sortOrder == bookNumber }?.name ?: "Bible"
+        return "$bookName $chapterNumber"
+    }
+
+    private fun memoryKey(versionCode: String, bookNumber: Int, chapterNumber: Int): String =
+        "${versionCode.trim()}|$bookNumber|$chapterNumber"
+
+    private suspend fun hydratePlaybackMemory() {
+        val key = stringPreferencesKey("audio_playback_memory")
+        val raw = dataStore.data.first()[key].orEmpty()
+        if (raw.isBlank()) return
+        raw.split(";").forEach { chunk ->
+            val kv = chunk.split("=")
+            if (kv.size != 2) return@forEach
+            val ctx = kv[0].trim()
+            val pieces = kv[1].split(",")
+            if (pieces.size < 4) return@forEach
+            val last = pieces[0].toLongOrNull() ?: return@forEach
+            val dur = pieces[1].toLongOrNull() ?: 0L
+            val updated = pieces[2].toLongOrNull() ?: 0L
+            val speed = pieces[3].toFloatOrNull() ?: 1f
+            playbackMemory[ctx] = PlaybackMemorySnapshot(last, dur, updated, speed)
+        }
+    }
+
+    private fun persistPlaybackMemory(positionMs: Long, durationMs: Long, speed: Float) {
+        val bookNumber = _uiState.value.audioBookNumber ?: return
+        val chapterNumber = _uiState.value.audioChapterNumber ?: return
+        val versionCode = booksCacheVersion ?: return
+        if (durationMs <= 0L) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastMemoryPersistedAtMs < 3_000L) return
+        lastMemoryPersistedAtMs = now
+        playbackMemory[memoryKey(versionCode, bookNumber, chapterNumber)] = PlaybackMemorySnapshot(
+            lastTimeMs = positionMs.coerceAtLeast(0L),
+            durationMs = durationMs.coerceAtLeast(0L),
+            updatedAtEpochMs = Instant.now().toEpochMilli(),
+            speed = speed,
+        )
+        val key = stringPreferencesKey("audio_playback_memory")
+        val encoded = playbackMemory.entries.joinToString(";") { (ctx, mem) ->
+            "$ctx=${mem.lastTimeMs},${mem.durationMs},${mem.updatedAtEpochMs},${mem.speed}"
+        }
+        viewModelScope.launch {
+            dataStore.edit { prefs -> prefs[key] = encoded }
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         endBibleChapterEngagement(SystemClock.elapsedRealtime())
@@ -683,3 +862,10 @@ class BibleBooksViewModel @Inject constructor(
         audioPlayer.release()
     }
 }
+
+private data class PlaybackMemorySnapshot(
+    val lastTimeMs: Long,
+    val durationMs: Long,
+    val updatedAtEpochMs: Long,
+    val speed: Float,
+)
