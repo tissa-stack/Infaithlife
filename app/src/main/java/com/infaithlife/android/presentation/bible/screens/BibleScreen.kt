@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -118,6 +119,7 @@ fun BibleScreen(
     onHomeListenJumpConsumed: () -> Unit = {},
     preferBackToHomeOnEntry: Boolean = false,
     onHomeLaunchHandled: () -> Unit = {},
+    contentBottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     val bibleSearchViewModel: BibleSearchViewModel = hiltViewModel()
@@ -783,6 +785,7 @@ fun BibleScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth(),
+                                contentPadding = PaddingValues(bottom = contentBottomPadding),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 item {
@@ -860,6 +863,7 @@ fun BibleScreen(
                         else -> {
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(bottom = contentBottomPadding),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 items(

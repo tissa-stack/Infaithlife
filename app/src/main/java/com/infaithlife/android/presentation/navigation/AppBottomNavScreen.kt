@@ -16,11 +16,23 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -718,13 +730,26 @@ fun AppBottomNavScreen(
     } else {
         0f
     }
+    // Transparent inset-aware runway so the last content can move above floating bars.
+    val navBarsBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val floatingBarsRunway = (if (miniBarVisible) 128.dp else 76.dp) + navBarsBottomInset
 
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0),
         bottomBar = {
-            Column {
-                if (miniBarVisible) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 15.dp)
+                    .navigationBarsPadding(),
+            ) {
+                AnimatedVisibility(
+                    visible = miniBarVisible,
+                    enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
+                    exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(),
+                ) {
                     AudioMiniBar(
                         title = miniPlayerTitle.ifBlank { "Bible Audio" },
                         subtitle = miniPlayerSubtitle,
@@ -745,64 +770,71 @@ fun AppBottomNavScreen(
                         },
                         onPlayPause = { bibleBooksViewModel.toggleMiniBarPlayPause() },
                         onStop = { bibleBooksViewModel.stopAudio() },
+                        modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    tonalElevation = 0.dp
+                Card(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(40.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 ) {
-                    BottomTab.entries.forEach { tab ->
-                        val selected = selectedTab == tab
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                showCalendar = false
-                                showNotifications = false
-                                if (isGuest) {
-                                    val gate = when (tab) {
-                                        BottomTab.Devotion -> GuestLoginReturn.AlarmTab
-                                        BottomTab.Profile -> GuestLoginReturn.ProfileTab
-                                        else -> null
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+                        tonalElevation = 0.dp
+                    ) {
+                        BottomTab.entries.forEach { tab ->
+                            val selected = selectedTab == tab
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    showCalendar = false
+                                    showNotifications = false
+                                    if (isGuest) {
+                                        val gate = when (tab) {
+                                            BottomTab.Devotion -> GuestLoginReturn.AlarmTab
+                                            BottomTab.Profile -> GuestLoginReturn.ProfileTab
+                                            else -> null
+                                        }
+                                        if (gate != null) {
+                                            guestLoginGate = gate
+                                            return@NavigationBarItem
+                                        }
                                     }
-                                    if (gate != null) {
-                                        guestLoginGate = gate
-                                        return@NavigationBarItem
+                                    selectedTab = tab
+                                    if (tab != BottomTab.Devotion) {
+                                        showCreateBlessedMoment = false
+                                        editingBlessedAlarmId = null
                                     }
-                                }
-                                selectedTab = tab
-                                if (tab != BottomTab.Devotion) {
-                                    showCreateBlessedMoment = false
-                                    editingBlessedAlarmId = null
-                                }
-                                if (tab != BottomTab.Profile) {
-                                    showEditProfile = false
-                                    showChangeVoice = false
-                                    showPrivacySettings = false
-                                    showHelpSupport = false
-                                    showAbout = false
-                                    aboutLegalKey = null
-                                    showSavedVerses = false
-                                    showAllSavedVerses = false
-                                }
-                            },
-                            icon = {
-                                val iconRes = when {
-                                    selected -> tab.selectedIconRes
-                                    isDark -> tab.unselectedDarkRes
-                                    else -> tab.unselectedLightRes
-                                }
-                                Icon(
-                                    painter = painterResource(iconRes),
-                                    contentDescription = stringResource(tab.titleRes),
-                                    tint = Color.Unspecified
+                                    if (tab != BottomTab.Profile) {
+                                        showEditProfile = false
+                                        showChangeVoice = false
+                                        showPrivacySettings = false
+                                        showHelpSupport = false
+                                        showAbout = false
+                                        aboutLegalKey = null
+                                        showSavedVerses = false
+                                        showAllSavedVerses = false
+                                    }
+                                },
+                                icon = {
+                                    val iconRes = when {
+                                        selected -> tab.selectedIconRes
+                                        isDark -> tab.unselectedDarkRes
+                                        else -> tab.unselectedLightRes
+                                    }
+                                    Icon(
+                                        painter = painterResource(iconRes),
+                                        contentDescription = stringResource(tab.titleRes),
+                                        tint = Color.Unspecified
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Color.Unspecified,
+                                    unselectedIconColor = Color.Unspecified,
+                                    indicatorColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f)
                                 )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Color.Unspecified,
-                                unselectedIconColor = Color.Unspecified,
-                                indicatorColor = Color.Transparent
                             )
-                        )
+                        }
                     }
                 }
             }
@@ -811,7 +843,8 @@ fun AppBottomNavScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(top = innerPadding.calculateTopPadding())
+
         ) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
@@ -914,6 +947,7 @@ fun AppBottomNavScreen(
                             selectedTab = BottomTab.Profile
                         }
                     },
+                    contentBottomPadding = floatingBarsRunway,
                 )
                 // Version picker — opened only when user taps the top-right version button
                 selectedTab == BottomTab.Bible && showSelectBibleScreen ->
@@ -966,6 +1000,7 @@ fun AppBottomNavScreen(
                     onHomeListenJumpConsumed = { pendingHomeListenJump = null },
                     preferBackToHomeOnEntry = homeLaunchedBibleFlow,
                     onHomeLaunchHandled = { homeLaunchedBibleFlow = false },
+                    contentBottomPadding = floatingBarsRunway,
                 )
                 selectedTab == BottomTab.Devotion && !isGuest && showCreateBlessedMoment -> {
                     val editingId = editingBlessedAlarmId

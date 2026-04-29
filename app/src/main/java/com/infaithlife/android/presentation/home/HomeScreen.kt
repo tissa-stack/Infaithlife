@@ -97,6 +97,7 @@ fun HomeScreen(
     onOpenContinueListening: (bookName: String, chapterNumber: Int, resumePositionMs: Long) -> Unit = { _, _, _ -> },
     onOpenSavedVerses: () -> Unit = {},
     continueListeningEntry: ContinueListeningUi? = null,
+    contentBottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -122,6 +123,7 @@ fun HomeScreen(
             continueListeningEntry = continueListeningEntry,
             unreadNotificationCount = unreadNotificationCount,
             onDailyVerseShareRecorded = viewModel::reportDailyVerseShared,
+            contentBottomPadding = contentBottomPadding,
             modifier = modifier,
         )
     }
@@ -147,6 +149,7 @@ fun HomeScreenContent(
     continueListeningEntry: ContinueListeningUi?,
     unreadNotificationCount: Int = 0,
     onDailyVerseShareRecorded: () -> Unit = {},
+    contentBottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     val isDark = isSystemInDarkTheme()
@@ -183,7 +186,7 @@ fun HomeScreenContent(
                         start = horizontalPadding,
                         end = horizontalPadding,
                         top = topPadding,
-                        bottom = 24.dp
+                        bottom = 24.dp + contentBottomPadding
                     ),
                 verticalArrangement = Arrangement.spacedBy(sectionSpacing)
             ) {
