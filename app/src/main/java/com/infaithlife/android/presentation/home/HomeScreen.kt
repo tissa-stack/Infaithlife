@@ -6,6 +6,7 @@ import android.media.MediaPlayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -288,7 +289,7 @@ private fun HomeTopBar(
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             IconButton(onClick = onOpenCalendar) {
                 Icon(
@@ -858,13 +859,15 @@ private fun ContinueReadingCard(
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(modifier= Modifier.height(2.dp))
                 Text(
                     text = bookChapter,
-                    style = MaterialTheme.typography.titleLarge.copy(
+                    style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = OnboardingInter,
                         fontWeight = FontWeight.SemiBold,
                     ),
                 )
+                Spacer(modifier= Modifier.height(2.dp))
                 Text(
                     text = "Opened 3 hr. ago",
                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
