@@ -109,11 +109,10 @@ fun BibleListenPlayerContent(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = if (timerRunning) {
-                    stringResource(R.string.bible_listen_time_remaining, formatRemainingShort(remainingMs))
-                } else {
-                    ""
-                },
+                text = stringResource(
+                    R.string.bible_listen_time_remaining,
+                    formatRemainingShort(remainingMs)
+                ),
                 modifier = Modifier
                     .weight(1f)
                     .widthIn(min = 0.dp),

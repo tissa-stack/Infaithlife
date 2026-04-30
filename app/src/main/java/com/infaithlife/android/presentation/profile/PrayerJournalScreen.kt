@@ -24,7 +24,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -348,10 +350,10 @@ private fun PrayerJournalEditor(
     var mood by rememberSaveable(entry.id) { mutableStateOf(entry.mood.orEmpty()) }
     var body by rememberSaveable(entry.id) { mutableStateOf(entry.body) }
 
+    val editorScrollState = rememberScrollState()
     Box(
         modifier = modifier
             .fillMaxSize()
-            .imePadding()
             .background(MaterialTheme.colorScheme.background),
     ) {
         Column(
@@ -361,8 +363,6 @@ private fun PrayerJournalEditor(
                     start = 20.dp,
                     end = 20.dp,
                     top = 16.dp + statusBarsTopPadding,
-                    // IME inset is already handled by imePadding on the parent; adding
-                    // floating-bars runway here causes the extra blank area above keyboard.
                     bottom = 16.dp + contentBottomPadding,
                 ),
         ) {
@@ -397,206 +397,200 @@ private fun PrayerJournalEditor(
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
-            LazyColumn(
+            Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f, fill = true)
+                    .fillMaxWidth()
+                    .imePadding()
+                    .verticalScroll(editorScrollState),
             ) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surfaceVariant.copy(
-                            alpha = 0.6f
-                        ) else MaterialTheme.colorScheme.primary.copy(alpha = 0.03f),
-                        tonalElevation = 1.dp,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Text(
-                                text = "How are you feeling?",
-                                fontFamily = OnboardingInter,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                letterSpacing = 0.7.sp,
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            val moodPages =
-                                remember(journalMoodChips) { journalMoodChips.chunked(chipsPerRow * 3) }
-                            val moodPagerState = rememberPagerState(pageCount = { moodPages.size })
-                            HorizontalPager(
-                                state = moodPagerState,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(168.dp),
-                                verticalAlignment = Alignment.Top,
-                            ) { page ->
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    moodPages[page].chunked(chipsPerRow).forEach { rowItems ->
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            modifier = Modifier.fillMaxWidth(),
-                                        ) {
-                                            rowItems.forEach { option ->
-                                                val moodValue = "${option.emoji} ${option.label}"
-                                                val selected = mood == moodValue
-                                                val containerColor = if (selected) {
-                                                    MaterialTheme.colorScheme.primaryContainer
-                                                } else {
-                                                    MaterialTheme.colorScheme.surface
-                                                }
-                                                val borderColor = if (selected) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                                                }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .height(48.dp)
-                                                        .clip(RoundedCornerShape(12.dp))
-                                                        .background(containerColor)
-                                                        .border(
-                                                            1.dp,
-                                                            borderColor,
-                                                            RoundedCornerShape(12.dp)
-                                                        )
-                                                        .clickable {
-                                                            mood = moodValue
-                                                            onSaveDraft(entry.id, title, body, mood)
-                                                        },
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Text(
-                                                        text = option.emoji,
-                                                        fontSize = 20.sp,
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surfaceVariant.copy(
+                        alpha = 0.6f
+                    ) else MaterialTheme.colorScheme.primary.copy(alpha = 0.03f),
+                    tonalElevation = 1.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            text = "How are you feeling?",
+                            fontFamily = OnboardingInter,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            letterSpacing = 0.7.sp,
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val moodPages =
+                            remember(journalMoodChips) { journalMoodChips.chunked(chipsPerRow * 3) }
+                        val moodPagerState = rememberPagerState(pageCount = { moodPages.size })
+                        HorizontalPager(
+                            state = moodPagerState,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(168.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) { page ->
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                moodPages[page].chunked(chipsPerRow).forEach { rowItems ->
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        rowItems.forEach { option ->
+                                            val moodValue = "${option.emoji} ${option.label}"
+                                            val selected = mood == moodValue
+                                            val containerColor = if (selected) {
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.surface
+                                            }
+                                            val borderColor = if (selected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(48.dp)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(containerColor)
+                                                    .border(
+                                                        1.dp,
+                                                        borderColor,
+                                                        RoundedCornerShape(12.dp)
                                                     )
-                                                }
+                                                    .clickable {
+                                                        mood = moodValue
+                                                        onSaveDraft(entry.id, title, body, mood)
+                                                    },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    text = option.emoji,
+                                                    fontSize = 20.sp,
+                                                )
                                             }
-                                            repeat(chipsPerRow - rowItems.size) {
-                                                Spacer(modifier = Modifier.weight(1f))
-                                            }
+                                        }
+                                        repeat(chipsPerRow - rowItems.size) {
+                                            Spacer(modifier = Modifier.weight(1f))
                                         }
                                     }
                                 }
                             }
-                            if (moodPages.size > 1) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 4.dp),
-                                    horizontalArrangement = Arrangement.End,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = "Swipe",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontFamily = OnboardingInter,
-                                        fontSize = 11.sp,
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_arrow_right),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(12.dp),
-                                    )
-                                }
-                            }
                         }
-                    }
-                }
-                item {
-                    Text(
-                        text = "Quick titles",
-                        fontFamily = OnboardingInter,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    journalTitleSuggestions.chunked(2).forEach { rowItems ->
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            rowItems.forEach { suggestion ->
-                                FilterChip(
-                                    selected = title == suggestion,
-                                    onClick = {
-                                        title = suggestion
-                                        onSaveDraft(entry.id, title, body, mood)
-                                    },
-                                    label = {
-                                        Text(
-                                            text = suggestion,
-                                            fontFamily = OnboardingInter
-                                        )
-                                    },
-                                    modifier = Modifier.weight(1f).heightIn(min=40.dp),
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = FilterChipDefaults.filterChipBorder(
-                                        enabled = true,
-                                        selected = title == suggestion,
-                                        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                                        selectedBorderColor = MaterialTheme.colorScheme.primary,
-                                    ),
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = MaterialTheme.colorScheme.surface,
-                                        labelColor = MaterialTheme.colorScheme.onSurface,
-                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    ),
+                        if (moodPages.size > 1) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Swipe",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontFamily = OnboardingInter,
+                                    fontSize = 11.sp,
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_arrow_right),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(12.dp),
                                 )
                             }
-                            if (rowItems.size < 2) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
-                item {
-                    OutlinedTextField(
-                        value = title,
-                        onValueChange = {
-                            title = it
-                            onSaveDraft(entry.id, title, body, mood)
-                        },
-                        label = { Text(stringResource(R.string.prayer_journal_entry_title)) },
-                        shape = RoundedCornerShape(18.dp),
-                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        ),
-                        singleLine = true,
+                Text(
+                    text = "Quick titles",
+                    fontFamily = OnboardingInter,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                journalTitleSuggestions.chunked(2).forEach { rowItems ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth(),
-                    )
+                    ) {
+                        rowItems.forEach { suggestion ->
+                            FilterChip(
+                                selected = title == suggestion,
+                                onClick = {
+                                    title = suggestion
+                                    onSaveDraft(entry.id, title, body, mood)
+                                },
+                                label = {
+                                    Text(
+                                        text = suggestion,
+                                        fontFamily = OnboardingInter
+                                    )
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 40.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = title == suggestion,
+                                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                                    selectedBorderColor = MaterialTheme.colorScheme.primary,
+                                ),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    labelColor = MaterialTheme.colorScheme.onSurface,
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
+                            )
+                        }
+                        if (rowItems.size < 2) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
-                item {
-                    OutlinedTextField(
-                        value = body,
-                        onValueChange = {
-                            body = it
-                            onSaveDraft(entry.id, title, body, mood)
-                        },
-                        label = { Text(stringResource(R.string.prayer_journal_body)) },
-                        shape = RoundedCornerShape(18.dp),
-                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        ),
-                        minLines = 8,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                item("journal_editor_bottom_inset") {
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = {
+                        title = it
+                        onSaveDraft(entry.id, title, body, mood)
+                    },
+                    label = { Text(stringResource(R.string.prayer_journal_entry_title)) },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    ),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = body,
+                    onValueChange = {
+                        body = it
+                        onSaveDraft(entry.id, title, body, mood)
+                    },
+                    label = { Text(stringResource(R.string.prayer_journal_body)) },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    ),
+                    minLines = 8,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }

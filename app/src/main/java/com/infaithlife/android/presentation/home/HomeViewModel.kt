@@ -28,7 +28,7 @@ data class HomeUiState(
     val verse: DailyVerse? = null,
     val loadError: String? = null,
     val isGuest: Boolean = true,
-    val isRentedUser: Boolean = true,
+    val isRentedUser: Boolean = false,
     val greetingName: String = "",
     val savedVerseMomentText: String? = null,
     val savedVerseMomentReference: String? = null,

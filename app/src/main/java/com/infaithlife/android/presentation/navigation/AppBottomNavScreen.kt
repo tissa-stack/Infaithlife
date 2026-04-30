@@ -25,14 +25,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -60,6 +59,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
@@ -157,6 +157,13 @@ private enum class BottomTab(
     )
 }
 
+/**
+ * Extra padding inside scrollable content so the last item is not flush against the layout edge.
+ * [Scaffold] content [PaddingValues] already reserve space above the bottom pill nav + optional mini player,
+ * so this must stay small to avoid double-counting.
+ */
+private val ShellScrollContentBottomInset = 16.dp
+
 @Composable
 fun AppBottomNavScreen(
     profileViewModel: ProfileViewModel,
@@ -175,6 +182,7 @@ fun AppBottomNavScreen(
     val helpSupportViewModel: HelpSupportViewModel = hiltViewModel()
     val prayerJournalViewModel: PrayerJournalViewModel = hiltViewModel()
     val profileUi by profileViewModel.uiState.collectAsStateWithLifecycle()
+    val homeUi by homeViewModel.uiState.collectAsStateWithLifecycle()
     val changeVoiceUi by changeVoiceViewModel.uiState.collectAsStateWithLifecycle()
     val helpSupportUi by helpSupportViewModel.uiState.collectAsStateWithLifecycle()
     val journalEntries by prayerJournalViewModel.entries.collectAsStateWithLifecycle()
@@ -247,6 +255,7 @@ fun AppBottomNavScreen(
             resumePositionMs = resume,
         )
     }
+    val keepResumeAfterMiniBarClose = !isGuest && homeUi.isRentedUser
 
     var homeLaunchedSavedVersesFlow by rememberSaveable { mutableStateOf(false) }
     // Default false: Bible tab goes directly to the reader, not the picker.
@@ -388,6 +397,61 @@ fun AppBottomNavScreen(
             c = c.baseContext
         }
         return null
+    }
+
+    fun consumeNotificationListenDeepLink() {
+        val activity = currentActivityOrNull() ?: return
+        val intent = activity.intent ?: return
+        val shouldOpenListen = intent.getBooleanExtra(
+            BiblePlaybackForegroundService.EXTRA_OPEN_LISTEN_FROM_NOTIFICATION,
+            false,
+        )
+        if (!shouldOpenListen) return
+        val bookName = intent.getStringExtra(BiblePlaybackForegroundService.EXTRA_BOOK_NAME).orEmpty()
+        val chapterNumber = intent.getIntExtra(BiblePlaybackForegroundService.EXTRA_CHAPTER_NUMBER, -1)
+        val resumePositionMs = intent.getLongExtra(
+            BiblePlaybackForegroundService.EXTRA_RESUME_POSITION_MS,
+            bibleAudioPositionMs,
+        ).coerceAtLeast(0L)
+
+        intent.removeExtra(BiblePlaybackForegroundService.EXTRA_OPEN_LISTEN_FROM_NOTIFICATION)
+        intent.removeExtra(BiblePlaybackForegroundService.EXTRA_BOOK_NAME)
+        intent.removeExtra(BiblePlaybackForegroundService.EXTRA_CHAPTER_NUMBER)
+        intent.removeExtra(BiblePlaybackForegroundService.EXTRA_RESUME_POSITION_MS)
+
+        val resolvedBookName = when {
+            bookName.isNotBlank() -> bookName
+            bibleUi.audioBookNumber != null ->
+                bibleUi.books.firstOrNull { it.sortOrder == bibleUi.audioBookNumber }?.name.orEmpty()
+            else -> ""
+        }
+        val resolvedChapter = if (chapterNumber > 0) chapterNumber else (bibleUi.audioChapterNumber ?: -1)
+        if (resolvedBookName.isBlank() || resolvedChapter <= 0) return
+
+        showCalendar = false
+        showNotifications = false
+        notificationDetailId = null
+        showCreateBlessedMoment = false
+        showPrayerJournal = false
+        editingBlessedAlarmId = null
+        showEditProfile = false
+        showChangeVoice = false
+        showPrivacySettings = false
+        showHelpSupport = false
+        showAbout = false
+        aboutLegalKey = null
+        showSavedVerses = false
+        showAllSavedVerses = false
+        homeLaunchedSavedVersesFlow = false
+        homeLaunchedBibleFlow = true
+        selectedTab = BottomTab.Bible
+        showSelectBibleScreen = false
+        pendingHomeChapterJump = null
+        pendingHomeListenJump = HomeListenJump(
+            bookName = resolvedBookName,
+            chapterNumber = resolvedChapter,
+            resumePositionMs = resumePositionMs,
+        )
     }
 
     fun canShowNotificationRuntimePromptAgain(): Boolean {
@@ -570,6 +634,7 @@ fun AppBottomNavScreen(
                         bibleBooksViewModel.awaitPendingEngagementViewUploads()
                         profileViewModel.refreshActivityStats()
                     }
+                    consumeNotificationListenDeepLink()
                 }
             }
         }
@@ -583,26 +648,16 @@ fun AppBottomNavScreen(
         }
     }
 
-    // Keep Bible audio running in background while timer is active; otherwise pause on app background.
-    DisposableEffect(lifecycleOwner, bibleBooksViewModel, bibleTimerRunning) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) {
-                if (!bibleTimerRunning) {
-                    bibleBooksViewModel.pauseBibleAudio()
-                }
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+    // Keep Bible audio playing across tab switches/background. User controls playback explicitly.
 
-    LaunchedEffect(selectedTab, bibleTimerRunning) {
-        if (selectedTab != BottomTab.Bible && !bibleTimerRunning) {
-            bibleBooksViewModel.pauseBibleAudio()
-        }
-    }
-
-    LaunchedEffect(bibleTimerRunning, bibleTimerRemainingMs) {
+    LaunchedEffect(
+        bibleTimerRunning,
+        bibleTimerRemainingMs,
+        bibleUi.audioBookNumber,
+        bibleUi.audioChapterNumber,
+        bibleAudioPositionMs,
+        bibleUi.books,
+    ) {
         val shouldRunForeground = bibleTimerRunning
         val timerText = bibleTimerRemainingMs?.let { ms ->
             val totalSec = (ms / 1000L).coerceAtLeast(0L)
@@ -611,7 +666,16 @@ fun AppBottomNavScreen(
             String.format("Timer remaining %02d:%02d", mm, ss)
         }.orEmpty()
         if (shouldRunForeground) {
-            BiblePlaybackForegroundService.start(context, timerText)
+            val activeBookName = bibleUi.audioBookNumber?.let { bn ->
+                bibleUi.books.firstOrNull { it.sortOrder == bn }?.name
+            }.orEmpty()
+            BiblePlaybackForegroundService.start(
+                context = context,
+                timerText = timerText,
+                bookName = activeBookName,
+                chapterNumber = bibleUi.audioChapterNumber ?: -1,
+                resumePositionMs = bibleAudioPositionMs.coerceAtLeast(0L),
+            )
         } else {
             BiblePlaybackForegroundService.stop(context)
         }
@@ -707,20 +771,9 @@ fun AppBottomNavScreen(
         if (!showAbout) aboutLegalKey = null
     }
 
-    val interceptBackToBackground =
-        bibleTimerRunning &&
-            selectedTab == BottomTab.Home &&
-            !showNotifications &&
-            !showCreateBlessedMoment &&
-            !showPrayerJournal &&
-            !showSelectBibleScreen &&
-            !showEditProfile &&
-            !showChangeVoice &&
-            !showPrivacySettings &&
-            !showHelpSupport &&
-            !showAbout &&
-            !showSavedVerses &&
-            !showAllSavedVerses
+    // While sleep timer is active, device back should background the app from anywhere in the
+    // main shell so playback keeps running and mini-bar session remains intact on return.
+    val interceptBackToBackground = bibleTimerRunning
     BackHandler(enabled = interceptBackToBackground) {
         currentActivityOrNull()?.moveTaskToBack(true)
     }
@@ -741,13 +794,9 @@ fun AppBottomNavScreen(
     } else {
         0f
     }
-    // Transparent inset-aware runway so the last content can move above floating bars.
-    val navBarsBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val floatingBarsRunway = (if (miniBarVisible) 128.dp else 76.dp) + navBarsBottomInset
-
     Scaffold(
         modifier = modifier,
-        containerColor = Color.Transparent,
+        containerColor = MaterialTheme.colorScheme.surfaceVariant,
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             Column(
@@ -770,17 +819,22 @@ fun AppBottomNavScreen(
                             val bookNumber = bibleUi.audioBookNumber ?: return@AudioMiniBar
                             val chapter = bibleUi.audioChapterNumber ?: return@AudioMiniBar
                             val bookName = bibleUi.books.firstOrNull { it.sortOrder == bookNumber }?.name ?: "Bible"
+                            val resumePositionMs = bibleBooksViewModel.currentAudioPositionMs()
                             pendingHomeChapterJump = null
                             pendingHomeListenJump = HomeListenJump(
                                 bookName = bookName,
                                 chapterNumber = chapter,
-                                resumePositionMs = bibleAudioPositionMs.coerceAtLeast(0L),
+                                resumePositionMs = resumePositionMs,
                             )
                             homeLaunchedBibleFlow = false
                             selectedTab = BottomTab.Bible
                         },
                         onPlayPause = { bibleBooksViewModel.toggleMiniBarPlayPause() },
-                        onStop = { bibleBooksViewModel.stopAudio() },
+                        onStop = {
+                            bibleBooksViewModel.stopAudio(
+                                clearCurrentChapterResume = !keepResumeAfterMiniBarClose
+                            )
+                        },
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
@@ -869,22 +923,21 @@ fun AppBottomNavScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding())
-
+                .padding(innerPadding)
         ) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.background
             ) {
             when {
-                showCalendar -> CalendarScreen(contentBottomPadding = floatingBarsRunway)
+                showCalendar -> CalendarScreen(contentBottomPadding = ShellScrollContentBottomInset)
                 showNotifications && notificationDetailId != null -> NotificationDetailScreen(
                     notificationId = notificationDetailId!!,
                     viewModel = notificationDetailViewModel,
                     onBack = { notificationDetailId = null },
                     onUnreadCountsChanged = { shellViewModel.refreshUnreadNotificationCount(isGuest) },
                     onMarkedRead = { id -> notificationsViewModel.markReadLocally(id) },
-                    contentBottomPadding = floatingBarsRunway,
+                    contentBottomPadding = ShellScrollContentBottomInset,
                 )
                 showNotifications -> NotificationScreen(
                     viewModel = notificationsViewModel,
@@ -893,7 +946,7 @@ fun AppBottomNavScreen(
                     onBack = { showNotifications = false },
                     onUnreadCountsChanged = { shellViewModel.refreshUnreadNotificationCount(isGuest) },
                     onOpenNotificationDetail = { notificationDetailId = it.id },
-                    contentBottomPadding = floatingBarsRunway,
+                    contentBottomPadding = ShellScrollContentBottomInset,
                 )
                 selectedTab == BottomTab.Home -> HomeScreen(
                     viewModel = homeViewModel,
@@ -978,7 +1031,7 @@ fun AppBottomNavScreen(
                             selectedTab = BottomTab.Profile
                         }
                     },
-                    contentBottomPadding = floatingBarsRunway,
+                    contentBottomPadding = ShellScrollContentBottomInset,
                 )
                 // Version picker — opened only when user taps the top-right version button
                 selectedTab == BottomTab.Bible && showSelectBibleScreen ->
@@ -999,7 +1052,7 @@ fun AppBottomNavScreen(
                         },
                         pendingAutoDownloadBibleId = pendingBibleAutoDownloadId,
                         onConsumedPendingAutoDownload = { pendingBibleAutoDownloadId = null },
-                        contentBottomPadding = floatingBarsRunway,
+                        contentBottomPadding = ShellScrollContentBottomInset,
                     )
                 // Versions still loading from cache on very first install — show a brief spinner
                 selectedTab == BottomTab.Bible && selectedBibleVersion == null ->
@@ -1032,7 +1085,7 @@ fun AppBottomNavScreen(
                     onHomeListenJumpConsumed = { pendingHomeListenJump = null },
                     preferBackToHomeOnEntry = homeLaunchedBibleFlow,
                     onHomeLaunchHandled = { homeLaunchedBibleFlow = false },
-                    contentBottomPadding = floatingBarsRunway,
+                    contentBottomPadding = ShellScrollContentBottomInset,
                 )
                 selectedTab == BottomTab.Devotion && !isGuest && showCreateBlessedMoment -> {
                     val editingId = editingBlessedAlarmId
@@ -1062,7 +1115,7 @@ fun AppBottomNavScreen(
                             } else {
                                 null
                             },
-                            contentBottomPadding = floatingBarsRunway,
+                            contentBottomPadding = ShellScrollContentBottomInset,
                         )
                     }
                 }
@@ -1076,7 +1129,7 @@ fun AppBottomNavScreen(
                     onCreateNew = prayerJournalViewModel::createDraft,
                     onSaveDraft = prayerJournalViewModel::scheduleAutosave,
                     onDeleteEntry = prayerJournalViewModel::deleteEntry,
-                    contentBottomPadding = floatingBarsRunway,
+                    contentBottomPadding = ShellScrollContentBottomInset,
                 )
                 selectedTab == BottomTab.Devotion && !isGuest -> BlessedMomentsScreen(
                     alarms = blessedAlarms,
@@ -1105,7 +1158,7 @@ fun AppBottomNavScreen(
                         showCreateBlessedMoment = true
                     },
                     listMutationLoading = alarmMutationLoading,
-                    contentBottomPadding = floatingBarsRunway,
+                    contentBottomPadding = ShellScrollContentBottomInset,
                 )
                 selectedTab == BottomTab.Profile && !isGuest && showSavedVerses && profileUi.openCollectionDetail != null ->
                     CollectionVersesScreen(
@@ -1129,7 +1182,7 @@ fun AppBottomNavScreen(
                         onDeleteCollection = { profileViewModel.deleteOpenCollection() },
                         onEnsureVerseAudio = { profileViewModel.ensureVerseAudioLoaded(it) },
                         onToggleVersePlayback = { profileViewModel.toggleSavedVersePlayback(it) },
-                        contentBottomPadding = floatingBarsRunway,
+                        contentBottomPadding = ShellScrollContentBottomInset,
                     )
                 selectedTab == BottomTab.Profile && !isGuest && showSavedVerses && showAllSavedVerses -> AllSavedVersesScreen(
                     verses = profileUi.allSavedVerses,
@@ -1163,7 +1216,7 @@ fun AppBottomNavScreen(
                     onUnsaveVerse = { profileViewModel.unsaveVerse(it) },
                     onEnsureVerseAudio = { profileViewModel.ensureVerseAudioLoaded(it) },
                     onToggleVersePlayback = { profileViewModel.toggleSavedVersePlayback(it) },
-                    contentBottomPadding = floatingBarsRunway,
+                    contentBottomPadding = ShellScrollContentBottomInset,
                 )
                 selectedTab == BottomTab.Profile && !isGuest && showSavedVerses -> SavedVersesScreen(
                     collections = profileUi.verseCollections,
@@ -1198,7 +1251,7 @@ fun AppBottomNavScreen(
                     onEnsureVerseAudio = { profileViewModel.ensureVerseAudioLoaded(it) },
                     onToggleVersePlayback = { profileViewModel.toggleSavedVersePlayback(it) },
                     onCollectionClick = { profileViewModel.openCollectionDetail(it) },
-                    contentBottomPadding = floatingBarsRunway,
+                    contentBottomPadding = ShellScrollContentBottomInset,
                 )
                 selectedTab == BottomTab.Profile && !isGuest && showAbout && aboutLegalKey != null -> {
                     val key = aboutLegalKey!!
@@ -1212,7 +1265,7 @@ fun AppBottomNavScreen(
                         documentKey = key,
                         title = legalTitle,
                         onBack = { aboutLegalKey = null },
-                        contentBottomPadding = floatingBarsRunway,
+                        contentBottomPadding = ShellScrollContentBottomInset,
                     )
                 }
                 selectedTab == BottomTab.Profile && !isGuest && showAbout -> AboutScreen(
@@ -1220,7 +1273,7 @@ fun AppBottomNavScreen(
                     onPrivacyPolicy = { aboutLegalKey = AboutLegalRoute.PRIVACY },
                     onTerms = { aboutLegalKey = AboutLegalRoute.TERMS },
                     onLicenses = { aboutLegalKey = AboutLegalRoute.LICENSES },
-                    contentBottomPadding = floatingBarsRunway,
+                    contentBottomPadding = ShellScrollContentBottomInset,
                 )
                 selectedTab == BottomTab.Profile && !isGuest && showHelpSupport -> HelpSupportScreen(
                     faqs = helpSupportUi.faqs,
@@ -1235,7 +1288,7 @@ fun AppBottomNavScreen(
                     onDismissTicketError = { helpSupportViewModel.consumeTicketError() },
                     onDismissFaqsError = { helpSupportViewModel.consumeFaqsError() },
                     onBack = { showHelpSupport = false },
-                    contentBottomPadding = floatingBarsRunway,
+                    contentBottomPadding = ShellScrollContentBottomInset,
                 )
                 selectedTab == BottomTab.Profile && !isGuest && showPrivacySettings -> PrivacySettingsScreen(
                     loading = profileUi.preferencesLoading && !profileUi.preferencesLoaded,
@@ -1252,7 +1305,7 @@ fun AppBottomNavScreen(
                     onDismissError = { profileViewModel.consumePreferencesError() },
                     onBack = { showPrivacySettings = false },
                     onDeleteAccount = { profileViewModel.deleteMyAccount() },
-                    contentBottomPadding = floatingBarsRunway,
+                    contentBottomPadding = ShellScrollContentBottomInset,
                 )
                 selectedTab == BottomTab.Profile && !isGuest && showChangeVoice -> ChangeVoiceScreen(
                     loading = changeVoiceUi.loading,
@@ -1264,7 +1317,7 @@ fun AppBottomNavScreen(
                     onDismissError = { changeVoiceViewModel.consumeError() },
                     onBack = { showChangeVoice = false },
                     onSave = { changeVoiceViewModel.saveVoice() },
-                    contentBottomPadding = floatingBarsRunway,
+                    contentBottomPadding = ShellScrollContentBottomInset,
                 )
                 selectedTab == BottomTab.Profile && !isGuest && showEditProfile -> EditProfileScreen(
                     googleProfile = profileUi.googleProfile,
@@ -1272,7 +1325,7 @@ fun AppBottomNavScreen(
                     profileLoading = profileUi.profileLoading,
                     onBack = { showEditProfile = false },
                     onSave = { showEditProfile = false },
-                    contentBottomPadding = floatingBarsRunway,
+                    contentBottomPadding = ShellScrollContentBottomInset,
                 )
                 selectedTab == BottomTab.Profile && !isGuest -> ProfileScreen(
                     googleProfile = profileUi.googleProfile,
@@ -1281,7 +1334,7 @@ fun AppBottomNavScreen(
                     activityStatsLoading = profileUi.activityStatsLoading,
                     daysActive = profileUi.daysActive,
                     versesRead = profileUi.versesRead,
-                    contentBottomPadding = floatingBarsRunway,
+                    contentBottomPadding = ShellScrollContentBottomInset,
                     onEditHeader = {
                         showEditProfile = true
                         showChangeVoice = false

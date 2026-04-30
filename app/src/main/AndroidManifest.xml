@@ -30,7 +30,8 @@
             android:name="com.infaithlife.android.MainActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:theme="@style/Theme.Infaith.Splash">
+            android:theme="@style/Theme.Infaith.Splash"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

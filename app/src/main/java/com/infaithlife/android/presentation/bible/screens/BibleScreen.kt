@@ -254,13 +254,22 @@ fun BibleScreen(
         showSavePanel = false
         showCarMode = false
         uiMode = BibleUiMode.VERSE_OVERVIEW
-        pendingHomeListenSeekMs = jump.third.coerceAtLeast(0L)
+        val requestedSeekMs = jump.third.coerceAtLeast(0L)
         waitingForHomeDirectJump = false
-        bibleBooksViewModel.loadChapterAudio(
-            selectedBibleShortName,
-            targetBook.sortOrder.coerceAtLeast(1),
-            chapter,
-        )
+        val targetBookNumber = targetBook.sortOrder.coerceAtLeast(1)
+        val alreadyActiveTargetChapter =
+            booksState.audioBookNumber == targetBookNumber &&
+                booksState.audioChapterNumber == chapter &&
+                (booksState.audioLoading || booksState.audioUrl.isNotBlank())
+        val shouldSeekIntoChapter = !(alreadyActiveTargetChapter && audioIsPlaying)
+        pendingHomeListenSeekMs = if (shouldSeekIntoChapter) requestedSeekMs else null
+        if (!alreadyActiveTargetChapter) {
+            bibleBooksViewModel.loadChapterAudio(
+                selectedBibleShortName,
+                targetBookNumber,
+                chapter,
+            )
+        }
         onHomeListenJumpConsumed()
     }
 
@@ -269,12 +278,16 @@ fun BibleScreen(
         booksState.audioBookNumber,
         booksState.audioChapterNumber,
         booksState.audioDurationMs,
+        audioPlayerReportedDurationMs,
     ) {
         val pending = pendingHomeListenSeekMs ?: return@LaunchedEffect
         val bn = selectedBook?.index ?: return@LaunchedEffect
         val cn = selectedChapter ?: return@LaunchedEffect
         if (booksState.audioBookNumber != bn || booksState.audioChapterNumber != cn) return@LaunchedEffect
-        val duration = booksState.audioDurationMs
+        val duration = when {
+            audioPlayerReportedDurationMs > 0L -> audioPlayerReportedDurationMs
+            else -> booksState.audioDurationMs
+        }
         if (duration <= 0L) return@LaunchedEffect
         val safeSeek = pending.coerceAtMost((duration - 1_000L).coerceAtLeast(0L))
         bibleBooksViewModel.seekTo(safeSeek)
@@ -292,6 +305,28 @@ fun BibleScreen(
             showSavePanel = false
             showCarMode = false
             showVerseActions = false
+        }
+    }
+
+    // Mini-bar close (stopAudio) must restore normal reader visuals on the verse screen.
+    LaunchedEffect(
+        booksState.audioBookNumber,
+        booksState.audioChapterNumber,
+        booksState.audioLoading,
+        booksState.audioUrl,
+        audioIsPlaying,
+    ) {
+        val hasActiveListenSession =
+            booksState.audioBookNumber != null &&
+                booksState.audioChapterNumber != null &&
+                (booksState.audioLoading || booksState.audioUrl.isNotBlank() || audioIsPlaying)
+        if (!hasActiveListenSession) {
+            listenMode = false
+            showListenPlayer = false
+            showSpeedSheet = false
+            showTimerSheet = false
+            showSavePanel = false
+            showCarMode = false
         }
     }
 
@@ -617,9 +652,6 @@ fun BibleScreen(
 
     fun onBackPressed() {
         if (launchedFromHome) {
-            if (!timerRunning) {
-                bibleBooksViewModel.stopAudio()
-            }
             showSearchOverlay = false
             showCarMode = false
             showListenPlayer = false
@@ -646,6 +678,17 @@ fun BibleScreen(
             showSpeedSheet = false
             showTimerSheet = false
             showSavePanel = false
+            return
+        }
+        if (uiMode == BibleUiMode.VERSE_OVERVIEW && listenMode) {
+            // In active listening mode, back should collapse Bible to the previous screen
+            // and leave playback to the global mini-bar.
+            showListenPlayer = false
+            showSpeedSheet = false
+            showTimerSheet = false
+            showSavePanel = false
+            showCarMode = false
+            onBack()
             return
         }
         if (showListenPlayer) {
@@ -761,10 +804,11 @@ fun BibleScreen(
 
             Spacer(modifier = Modifier.height(topSectionGap))
 
+            val hasIncomingDirectJump = homeChapterJump != null || homeListenJump != null
             when (uiMode) {
                 BibleUiMode.BOOKS -> {
                     when {
-                        waitingForHomeDirectJump -> {
+                        waitingForHomeDirectJump || hasIncomingDirectJump -> {
                             Box(
                                 modifier = Modifier
                                     .weight(1f)

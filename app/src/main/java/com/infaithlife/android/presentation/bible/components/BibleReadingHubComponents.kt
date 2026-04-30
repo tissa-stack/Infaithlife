@@ -8,6 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -438,6 +440,7 @@ fun VerseOverviewBody(
     val listenLooksEnabled = listenInteractive && !isGuest
     /** Guests always get the login prompt when tapping Listen, even when audio is unavailable. */
     val listenRowClickable = listenInteractive || isGuest
+    val listenButtonInteraction = remember { MutableInteractionSource() }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -479,7 +482,7 @@ fun VerseOverviewBody(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .widthIn(min = 0.dp),
+                    .wrapContentWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(
@@ -520,14 +523,18 @@ fun VerseOverviewBody(
                 modifier = Modifier
                     .weight(1f)
                     .widthIn(min = 0.dp)
+                    .border(width = 0.5.dp, color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(8.dp))
+                    .padding(horizontal=4.dp,vertical=6.dp)
                     .clickable(
                         enabled = listenRowClickable,
+                        interactionSource = listenButtonInteraction,
+                        indication = null,
                         onClick = {
                             if (isGuest) onGuestListenClick()
                             else onListenClick()
                         },
                     ),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(

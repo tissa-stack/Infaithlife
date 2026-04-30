@@ -13,6 +13,7 @@ import com.infaithlife.android.data.models.BibleBook
 import com.infaithlife.android.data.models.BibleChapter
 import com.infaithlife.android.data.models.BibleChapterDetail
 import com.infaithlife.android.data.models.BibleVerseTiming
+import com.infaithlife.android.data.bible.BiblePlaybackForegroundService
 import com.infaithlife.android.domain.repository.BibleRepository
 import com.infaithlife.android.domain.repository.EngagementRepository
 import com.infaithlife.android.presentation.bible.audio.BibleAudioPlayer
@@ -592,9 +593,14 @@ class BibleBooksViewModel @Inject constructor(
 
     fun seekRelative(deltaMs: Long) = audioPlayer.seekRelative(deltaMs)
 
+    fun currentAudioPositionMs(): Long = audioPlayer.positionMs.value.coerceAtLeast(0L)
+
     fun setPlaybackSpeed(speed: Float) = audioPlayer.setSpeed(speed)
 
-    fun stopAudio() {
+    fun stopAudio(clearCurrentChapterResume: Boolean = false) {
+        if (clearCurrentChapterResume) {
+            clearCurrentChapterPlaybackMemory()
+        }
         timerJob?.cancel()
         timerJob = null
         clearEndOfChaptersChain()
@@ -613,6 +619,29 @@ class BibleBooksViewModel @Inject constructor(
                 audioUrl = "",
                 verseTimings = emptyList(),
             )
+        }
+    }
+
+    private fun clearCurrentChapterPlaybackMemory() {
+        val state = _uiState.value
+        val bookNumber = state.audioBookNumber ?: return
+        val chapterNumber = state.audioChapterNumber ?: return
+        val suffix = "|$bookNumber|$chapterNumber"
+        val removed = playbackMemory.keys.removeAll { it.endsWith(suffix) }
+        if (!removed) return
+
+        val key = stringPreferencesKey("audio_playback_memory")
+        val encoded = playbackMemory.entries.joinToString(";") { (ctx, mem) ->
+            "$ctx=${mem.lastTimeMs},${mem.durationMs},${mem.updatedAtEpochMs},${mem.speed}"
+        }
+        viewModelScope.launch {
+            dataStore.edit { prefs ->
+                if (encoded.isBlank()) {
+                    prefs[key] = ""
+                } else {
+                    prefs[key] = encoded
+                }
+            }
         }
     }
 
@@ -685,6 +714,7 @@ class BibleBooksViewModel @Inject constructor(
             durationTimerAdvanceOnChapterEnd = advanceChapter
             _isTimerRunning.value = true
             _timerRemainingMs.value = pauseAfterMs
+            updateTimerForegroundNotification(pauseAfterMs)
             timerJob = viewModelScope.launch {
                 var remaining: Long = pauseAfterMs
                 while (remaining > 0L) {
@@ -692,14 +722,34 @@ class BibleBooksViewModel @Inject constructor(
                     if (audioPlayer.isPlaying.value) {
                         remaining = (remaining - 1_000L).coerceAtLeast(0L)
                         _timerRemainingMs.value = remaining
+                        updateTimerForegroundNotification(remaining)
                     }
                 }
                 audioPlayer.pause()
                 timerJob = null
                 _isTimerRunning.value = false
                 _timerRemainingMs.value = null
+                BiblePlaybackForegroundService.stop(appContext)
             }
         }
+    }
+
+    private fun updateTimerForegroundNotification(remainingMs: Long) {
+        val totalSec = (remainingMs / 1000L).coerceAtLeast(0L)
+        val mm = totalSec / 60L
+        val ss = totalSec % 60L
+        val timerText = String.format("Timer remaining %02d:%02d", mm, ss)
+        val state = _uiState.value
+        val bookName = state.audioBookNumber?.let { bn ->
+            state.books.firstOrNull { it.sortOrder == bn }?.name
+        }.orEmpty()
+        BiblePlaybackForegroundService.start(
+            context = appContext,
+            timerText = timerText,
+            bookName = bookName,
+            chapterNumber = state.audioChapterNumber ?: -1,
+            resumePositionMs = currentAudioPositionMs(),
+        )
     }
 
     // ---- Retries / misc --------------------------------------------------------------

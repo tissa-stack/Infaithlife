@@ -152,6 +152,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Ensure foreground-notification deep links are visible to Compose after SINGLE_TOP resume.
+        setIntent(intent)
+    }
+
     /**
      * Force a fresh window-inset dispatch every time this activity regains focus.
      *
