@@ -50,7 +50,7 @@ private val LightColorScheme = lightColorScheme(
     outline = Outline,
     outlineVariant = Outline,
     error = AlertDestructive,
-    surfaceContainer = Background,
+    surfaceContainer = Color.White,
 )
 
 @Composable

@@ -42,16 +42,32 @@ class PrayerJournalViewModel @Inject constructor(
             delay(500L)
             val now = Instant.now()
             val existing = entries.value.firstOrNull { it.id == entryId }
+            val normalizedTitle = title?.trim()?.ifBlank { null }
+            val normalizedMood = mood?.trim()?.ifBlank { null }
+            val normalizedBody = body.trim()
+            if (normalizedTitle == null && normalizedMood == null && normalizedBody.isBlank()) {
+                if (existing != null) {
+                    journalRepository.deleteById(entryId)
+                }
+                return@launch
+            }
             journalRepository.upsert(
                 JournalEntry(
                     id = entryId,
-                    title = title?.trim()?.ifBlank { null },
-                    body = body.trim(),
+                    title = normalizedTitle,
+                    body = normalizedBody,
                     createdAt = existing?.createdAt ?: now,
                     updatedAt = now,
-                    mood = mood?.trim()?.ifBlank { null },
+                    mood = normalizedMood,
                 ),
             )
+        }
+    }
+
+    fun deleteEntry(entryId: String) {
+        pendingSaveJob?.cancel()
+        viewModelScope.launch {
+            journalRepository.deleteById(entryId)
         }
     }
 }

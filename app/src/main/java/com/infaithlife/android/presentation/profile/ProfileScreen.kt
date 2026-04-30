@@ -30,6 +30,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -66,10 +67,20 @@ private val StatInnerShape = RoundedCornerShape(16.dp)
 private val SettingsIconShape = RoundedCornerShape(12.dp)
 private val LogoutRed = Color(0xFFC62828)
 
+private enum class ProfileSection(@StringRes val titleRes: Int) {
+    Account(R.string.profile_section_account),
+    Activity(R.string.profile_section_activity),
+    Subscription(R.string.profile_section_subscription),
+    Settings(R.string.profile_section_settings),
+    Help(R.string.profile_section_help),
+}
+
 enum class ProfileMenuOption {
     EditProfile,
+    PrayerJournal,
     ChangeVoice,
     SavedVerses,
+    Subscription,
     SavedDailyPromises,
     PrivacySettings,
     Help,
@@ -77,6 +88,7 @@ enum class ProfileMenuOption {
 }
 
 private data class ProfileMenuEntry(
+    val section: ProfileSection,
     val option: ProfileMenuOption,
     @DrawableRes val iconRes: Int,
     @StringRes val titleRes: Int,
@@ -85,42 +97,56 @@ private data class ProfileMenuEntry(
 
 private val profileMenuEntries = listOf(
     ProfileMenuEntry(
+        ProfileSection.Account,
         ProfileMenuOption.EditProfile,
         R.drawable.ic_edit,
         R.string.profile_menu_edit_profile_title,
         R.string.profile_menu_edit_profile_subtitle
     ),
     ProfileMenuEntry(
+        ProfileSection.Activity,
+        ProfileMenuOption.PrayerJournal,
+        R.drawable.ic_book,
+        R.string.profile_menu_prayer_journal_title,
+        R.string.profile_menu_prayer_journal_subtitle
+    ),
+    ProfileMenuEntry(
+        ProfileSection.Activity,
+        ProfileMenuOption.SavedVerses,
+        R.drawable.ic_save,
+        R.string.profile_menu_saved_verses_title,
+        R.string.profile_menu_saved_verses_subtitle
+    ),
+    ProfileMenuEntry(
+        ProfileSection.Subscription,
+        ProfileMenuOption.Subscription,
+        R.drawable.ic_sunshine_fill,
+        R.string.profile_menu_subscription_title,
+        R.string.profile_menu_subscription_subtitle
+    ),
+    ProfileMenuEntry(
+        ProfileSection.Settings,
         ProfileMenuOption.ChangeVoice,
         R.drawable.ic_voice,
         R.string.profile_menu_change_voice_title,
         R.string.profile_menu_change_voice_subtitle
     ),
     ProfileMenuEntry(
-        ProfileMenuOption.SavedVerses,
-        R.drawable.ic_noti_daily_verse,
-        R.string.profile_menu_saved_verses_title,
-        R.string.profile_menu_saved_verses_subtitle
-    ),
-//    ProfileMenuEntry(
-//        ProfileMenuOption.SavedDailyPromises,
-//        R.drawable.ic_heart,
-//        R.string.profile_menu_saved_promises_title,
-//        R.string.profile_menu_saved_promises_subtitle
-//    ),
-    ProfileMenuEntry(
+        ProfileSection.Settings,
         ProfileMenuOption.PrivacySettings,
         R.drawable.ic_privacy,
         R.string.profile_menu_privacy_title,
         R.string.profile_menu_privacy_subtitle
     ),
     ProfileMenuEntry(
+        ProfileSection.Help,
         ProfileMenuOption.Help,
         R.drawable.ic_help,
         R.string.profile_menu_help_title,
         R.string.profile_menu_help_subtitle
     ),
     ProfileMenuEntry(
+        ProfileSection.Help,
         ProfileMenuOption.About,
         R.drawable.ic_about,
         R.string.profile_menu_about_title,
@@ -156,13 +182,13 @@ fun ProfileScreen(
     val sectionCardColor = if (isDark) {
         MaterialTheme.colorScheme.surfaceVariant
     } else {
-        MaterialTheme.colorScheme.surface
+        Color(0xFFFFFBF7)
     }
     val cardElevation = if (isDark) 0.dp else 1.dp
     val settingsIconBg = if (isDark) {
-        primary.copy(alpha = 0.18f)
+        primary.copy(alpha = 0.16f)
     } else {
-        primary.copy(alpha = 0.14f)
+        primary.copy(alpha = 0.10f)
     }
     val dividerColor = primary.copy(alpha = if (isDark) 0.22f else 0.18f)
 
@@ -184,7 +210,11 @@ fun ProfileScreen(
             stringResource(R.string.profile_user_fallback)
         }
     }
+    val displayEmail = if (isGuest) "" else googleProfile.email
     val photoUrl = if (isGuest) null else googleProfile.photoUrl
+    val chaptersRead = (versesRead / 26).coerceAtLeast(0).coerceAtMost(1189)
+    val journeyProgress = (chaptersRead / 1189f).coerceIn(0f, 1f)
+    val groupedMenu = remember(profileMenuEntries) { profileMenuEntries.groupBy { it.section } }
 
     Box(modifier = modifier.fillMaxSize()) {
     if (profileLoading && !isGuest) {
@@ -210,47 +240,58 @@ fun ProfileScreen(
             )
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onEditHeader),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             ProfileAvatarImage(
                 photoUrl = photoUrl,
                 contentDescription = stringResource(R.string.profile_avatar_content_description),
-                size = 46.dp,
+                size = 48.dp,
             )
-            Spacer(modifier = Modifier.width(14.dp))
-            Text(
-                text = displayName,
-                style = MaterialTheme.typography.titleMedium.copy(fontFamily = OnboardingInter),
-                color = onBackground,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 20.sp,
-                modifier = Modifier.weight(1f)
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.End
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_edit),
-                    contentDescription = stringResource(R.string.profile_edit_header_content_description),
-                    modifier = Modifier.size(24.dp),
-                    tint = Color.Unspecified
-                )
-                Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.profile_edit),
-                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
-                    color = primary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
+                    text = displayName,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = OnboardingInter),
+                    color = onBackground,
+                    fontWeight = FontWeight.SemiBold,
                 )
+                if (displayEmail.isNotBlank()) {
+                    Text(
+                        text = displayEmail,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
+                        color = subtitleColor,
+                    )
+                }
+            }
+            Surface(
+                modifier = Modifier.clickable(onClick = onEditHeader),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, primary.copy(alpha = 0.3f)),
+            ){
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_edit),
+                        contentDescription = stringResource(R.string.profile_edit_header_content_description),
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.profile_edit),
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = OnboardingInter),
+                        color = primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         Text(
             text = stringResource(R.string.profile_your_activity),
@@ -272,71 +313,117 @@ fun ProfileScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = SectionCardShape,
-                colors = CardDefaults.cardColors(containerColor = sectionCardColor),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 elevation = CardDefaults.cardElevation(defaultElevation = cardElevation),
                 border = if (isDark) null else BorderStroke(
                     1.dp,
-                    onSurface.copy(alpha = 0.06f)
+                    primary.copy(alpha = 0.18f)
                 )
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    ActivityStatCard(
-                        iconRes = R.drawable.ic_calendar,
-                        value = daysActive.toString(),
-                        label = stringResource(R.string.profile_days_active_label),
-                        primary = primary,
-                        onBackground = onBackground,
-                        subtitleColor = subtitleColor,
-                        modifier = Modifier.weight(1f)
+                    Text(
+                        text = stringResource(R.string.profile_bible_journey),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = OnboardingInter,
+                            letterSpacing = 0.6.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = subtitleColor,
                     )
-                    ActivityStatCard(
-                        iconRes = R.drawable.ic_book,
-                        value = versesRead.toString(),
-                        label = stringResource(R.string.profile_verses_read_label),
-                        primary = primary,
-                        onBackground = onBackground,
-                        subtitleColor = subtitleColor,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(
+                                progress = { journeyProgress },
+                                modifier = Modifier.size(60.dp),
+                                color = primary,
+                                trackColor = primary.copy(alpha = 0.2f),
+                                strokeWidth = 5.dp,
+                            )
+                            Text(text = "📖", fontSize = 18.sp)
+                        }
+                        Column {
+                            Text(
+                                text = stringResource(R.string.profile_journey_progress, journeyProgress * 100f),
+                                style = MaterialTheme.typography.titleLarge.copy(fontFamily = OnboardingInter),
+                                color = onBackground,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(modifier=Modifier.height(5.dp))
+                            Text(
+                                text = stringResource(
+                                    R.string.profile_journey_summary,
+                                    versesRead,
+                                    chaptersRead,
+                                ),
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
+                                color = subtitleColor,
+                            )
+                            Spacer(modifier=Modifier.height(5.dp))
+                            Text(
+                                text = stringResource(R.string.profile_next_milestone),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = OnboardingInter),
+                                color = primary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
                 }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActivityStatCard(
+                    iconRes = R.drawable.ic_calendar,
+                    value = daysActive.toString(),
+                    label = stringResource(R.string.profile_days_active_label),
+                    primary = primary,
+                    onBackground = onBackground,
+                    subtitleColor = subtitleColor,
+                    sectionCardColor = sectionCardColor,
+                    modifier = Modifier.weight(1f)
+                )
+                ActivityStatCard(
+                    iconRes = R.drawable.ic_book,
+                    value = versesRead.toString(),
+                    label = stringResource(R.string.profile_verses_read_label),
+                    primary = primary,
+                    onBackground = onBackground,
+                    subtitleColor = subtitleColor,
+                    sectionCardColor = sectionCardColor,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 
-        Spacer(modifier = Modifier.height(30.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
-        Text(
-            text = stringResource(R.string.profile_settings_more),
-            style = MaterialTheme.typography.titleSmall.copy(fontFamily = OnboardingInter),
-            color = onBackground,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 16.sp
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = SectionCardShape,
-            colors = CardDefaults.cardColors(containerColor = sectionCardColor),
-            elevation = CardDefaults.cardElevation(defaultElevation = cardElevation),
-            border = if (isDark) null else BorderStroke(
-                1.dp,
-                onSurface.copy(alpha = 0.06f)
+        groupedMenu.forEach { (section, entries) ->
+            Text(
+                text = stringResource(section.titleRes),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = OnboardingInter,
+                    letterSpacing = 0.6.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                color = subtitleColor,
             )
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                profileMenuEntries.forEachIndexed { index, entry ->
-                    if (index > 0) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                            color = dividerColor,
-                            thickness = 1.dp
-                        )
-                    }
+            Spacer(modifier = Modifier.height(8.dp))
+            entries.forEachIndexed { index, entry ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = SectionCardShape,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    elevation = CardDefaults.cardElevation(defaultElevation = cardElevation),
+                    border = null,
+                ) {
                     ProfileSettingsRow(
                         entry = entry,
                         primary = primary,
@@ -346,7 +433,9 @@ fun ProfileScreen(
                         onClick = { onMenuItemClick(entry.option) }
                     )
                 }
+                if (index != entries.lastIndex) Spacer(modifier = Modifier.height(8.dp))
             }
+            Spacer(modifier = Modifier.height(16.dp))
         }
 
         Spacer(modifier = Modifier.height(28.dp))
@@ -442,37 +531,45 @@ private fun ActivityStatCard(
     primary: Color,
     onBackground: Color,
     subtitleColor: Color,
+    sectionCardColor: Color,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .border(width = 1.dp, color = primary, shape = StatInnerShape)
-            .clip(StatInnerShape)
-            .padding(vertical = 14.dp, horizontal = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    Card(
+        modifier = modifier,
+        shape = StatInnerShape,
+        colors = CardDefaults.cardColors(containerColor = sectionCardColor),
+        border = BorderStroke(1.dp, primary.copy(alpha = 0.22f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            modifier = Modifier.size(13.dp),
-            tint = Color.Unspecified
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge.copy(fontFamily = OnboardingInter),
-            color = onBackground,
-            fontWeight = FontWeight.Bold,
-            fontSize = 15.sp
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
-            color = subtitleColor,
-            fontSize = 11.sp,
-            textAlign = TextAlign.Center
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 14.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(13.dp),
+                tint = Color.Unspecified
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge.copy(fontFamily = OnboardingInter),
+                color = onBackground,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
+                color = subtitleColor,
+                fontSize = 11.sp,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
@@ -488,7 +585,6 @@ private fun ProfileSettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min=66.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically

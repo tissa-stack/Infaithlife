@@ -1,6 +1,7 @@
 package com.infaithlife.android.presentation.bible.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
@@ -50,6 +50,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,6 +60,7 @@ import com.infaithlife.android.data.models.BibleSearchHit
 import com.infaithlife.android.presentation.bible.components.BibleVersesShimmer
 import com.infaithlife.android.presentation.common.NetworkErrorState
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
+import com.infaithlife.android.ui.theme.InFaithTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
@@ -67,11 +69,39 @@ fun BibleSearchOverlay(
     viewModel: BibleSearchViewModel,
     onClose: () -> Unit,
     onResultClick: (BibleSearchHit) -> Unit,
-    contentBottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
+    contentBottomPadding: Dp = 0.dp,
+) {
+    val ui by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(versionCode) {
+        viewModel.setVersionCode(versionCode)
+    }
+
+    BibleSearchOverlayContent(
+        uiState = ui,
+        onQueryChange = viewModel::onQueryChange,
+        onLoadMore = viewModel::loadMore,
+        onRetry = viewModel::retry,
+        onClose = onClose,
+        onResultClick = onResultClick,
+        modifier = modifier,
+        contentBottomPadding = contentBottomPadding
+    )
+}
+
+@Composable
+fun BibleSearchOverlayContent(
+    uiState: BibleSearchUiState,
+    onQueryChange: (String) -> Unit,
+    onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
+    onClose: () -> Unit,
+    onResultClick: (BibleSearchHit) -> Unit,
+    modifier: Modifier = Modifier,
+    contentBottomPadding: Dp = 0.dp,
 ) {
     val statusBarsTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val ui by viewModel.uiState.collectAsStateWithLifecycle()
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
     val onBackground = MaterialTheme.colorScheme.onBackground
@@ -81,9 +111,6 @@ fun BibleSearchOverlay(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    LaunchedEffect(versionCode) {
-        viewModel.setVersionCode(versionCode)
-    }
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
         keyboardController?.show()
@@ -91,17 +118,17 @@ fun BibleSearchOverlay(
 
     val listState = rememberLazyListState()
 
-    LaunchedEffect(listState, ui.items.size, ui.canLoadMore, ui.loadingMore) {
-        if (ui.items.isEmpty()) return@LaunchedEffect
+    LaunchedEffect(listState, uiState.items.size, uiState.canLoadMore, uiState.loadingMore) {
+        if (uiState.items.isEmpty()) return@LaunchedEffect
         snapshotFlow {
             val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-            val lastIndex = ui.items.lastIndex
+            val lastIndex = uiState.items.lastIndex
             lastVisible >= 0 && lastIndex >= 0 && lastVisible >= lastIndex - 1
         }
             .distinctUntilChanged()
             .collect { nearEnd ->
-                if (nearEnd && ui.canLoadMore && !ui.loadingMore) {
-                    viewModel.loadMore()
+                if (nearEnd && uiState.canLoadMore && !uiState.loadingMore) {
+                    onLoadMore()
                 }
             }
     }
@@ -151,8 +178,8 @@ fun BibleSearchOverlay(
             Spacer(modifier = Modifier.height(16.dp))
 
             OutlinedTextField(
-                value = ui.queryInput,
-                onValueChange = viewModel::onQueryChange,
+                value = uiState.queryInput,
+                onValueChange = onQueryChange,
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester),
@@ -171,23 +198,24 @@ fun BibleSearchOverlay(
                     focusedContainerColor = MaterialTheme.colorScheme.surface,
                     unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                 ),
+                shape = RoundedCornerShape(12.dp),
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
             when {
-                ui.loading && ui.items.isEmpty() -> {
+                uiState.loading && uiState.items.isEmpty() -> {
                     BibleVersesShimmer(modifier = Modifier.fillMaxSize())
                 }
 
-                ui.showOfflineHelp && ui.items.isEmpty() && !ui.loading -> {
+                uiState.showOfflineHelp && uiState.items.isEmpty() -> {
                     NetworkErrorState(
-                        onRetry = { viewModel.retry() },
+                        onRetry = onRetry,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
 
-                ui.hasSearched && ui.items.isEmpty() && !ui.loading && !ui.showOfflineHelp -> {
+                uiState.hasSearched && uiState.items.isEmpty() -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
@@ -208,7 +236,7 @@ fun BibleSearchOverlay(
                         contentPadding = PaddingValues(bottom = 24.dp),
                     ) {
                         items(
-                            items = ui.items,
+                            items = uiState.items,
                             key = { hit -> hit.verseId },
                         ) { hit ->
                             BibleSearchHitRow(
@@ -221,7 +249,7 @@ fun BibleSearchOverlay(
                                 onClick = { onResultClick(hit) },
                             )
                         }
-                        if (ui.loadingMore) {
+                        if (uiState.loadingMore) {
                             item {
                                 Row(
                                     modifier = Modifier
@@ -295,5 +323,119 @@ private fun BibleSearchHitRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+@Preview(showBackground = true, name = "Search Results - Light")
+@Composable
+fun BibleSearchOverlayResultsPreview() {
+    InFaithTheme(darkTheme = false) {
+        BibleSearchOverlayContent(
+            uiState = BibleSearchUiState(
+                queryInput = "Faith",
+                hasSearched = true,
+                items = listOf(
+                    BibleSearchHit(
+                        verseId = "1",
+                        bookName = "Hebrews",
+                        bookNumber = 58,
+                        chapterNumber = 11,
+                        verseNumber = 1,
+                        text = "Now faith is the substance of things hoped for, the evidence of things not seen.",
+                        versionCode = "KJV"
+                    ),
+                    BibleSearchHit(
+                        verseId = "chapter_1_1",
+                        bookName = "Genesis",
+                        bookNumber = 1,
+                        chapterNumber = 1,
+                        verseNumber = 1,
+                        text = "Open chapter",
+                        versionCode = "KJV"
+                    )
+                )
+            ),
+            onQueryChange = {},
+            onLoadMore = {},
+            onRetry = {},
+            onClose = {},
+            onResultClick = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Search Results - Dark")
+@Composable
+fun BibleSearchOverlayResultsDarkPreview() {
+    InFaithTheme(darkTheme = true) {
+        BibleSearchOverlayContent(
+            uiState = BibleSearchUiState(
+                queryInput = "Faith",
+                hasSearched = true,
+                items = listOf(
+                    BibleSearchHit(
+                        verseId = "1",
+                        bookName = "Hebrews",
+                        bookNumber = 58,
+                        chapterNumber = 11,
+                        verseNumber = 1,
+                        text = "Now faith is the substance of things hoped for, the evidence of things not seen.",
+                        versionCode = "KJV"
+                    ),
+                    BibleSearchHit(
+                        verseId = "chapter_1_1",
+                        bookName = "Genesis",
+                        bookNumber = 1,
+                        chapterNumber = 1,
+                        verseNumber = 1,
+                        text = "Open chapter",
+                        versionCode = "KJV"
+                    )
+                )
+            ),
+            onQueryChange = {},
+            onLoadMore = {},
+            onRetry = {},
+            onClose = {},
+            onResultClick = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Loading")
+@Composable
+fun BibleSearchOverlayLoadingPreview() {
+    InFaithTheme {
+        BibleSearchOverlayContent(
+            uiState = BibleSearchUiState(
+                queryInput = "Faith",
+                loading = true,
+                items = emptyList()
+            ),
+            onQueryChange = {},
+            onLoadMore = {},
+            onRetry = {},
+            onClose = {},
+            onResultClick = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Empty")
+@Composable
+fun BibleSearchOverlayEmptyPreview() {
+    InFaithTheme {
+        BibleSearchOverlayContent(
+            uiState = BibleSearchUiState(
+                queryInput = "Nonexistent",
+                hasSearched = true,
+                items = emptyList()
+            ),
+            onQueryChange = {},
+            onLoadMore = {},
+            onRetry = {},
+            onClose = {},
+            onResultClick = {}
+        )
     }
 }

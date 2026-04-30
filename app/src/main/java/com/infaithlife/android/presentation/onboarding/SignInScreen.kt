@@ -51,6 +51,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.infaithlife.android.R
 import com.infaithlife.android.ui.theme.InFaithTheme
+import com.infaithlife.android.ui.theme.OnboardingBackgroundDark
+import com.infaithlife.android.ui.theme.OnboardingBackgroundLight
 import kotlinx.coroutines.flow.collectLatest
 
 @Composable
@@ -112,7 +114,8 @@ fun SignInScreen(
     showGuestOption: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    val logoRes = if (isSystemInDarkTheme()) {
+    val isDark = isSystemInDarkTheme()
+    val logoRes = if (isDark) {
         R.drawable.img_logo_on_dark
     } else {
         R.drawable.img_logo_on_light
@@ -121,7 +124,7 @@ fun SignInScreen(
 
     Surface(
         modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+        color = if (isDark) OnboardingBackgroundDark else OnboardingBackgroundLight
     ) {
         BoxWithConstraints(
             modifier = Modifier

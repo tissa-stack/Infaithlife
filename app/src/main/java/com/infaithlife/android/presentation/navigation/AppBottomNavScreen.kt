@@ -262,6 +262,7 @@ fun AppBottomNavScreen(
     }
     var showCreateBlessedMoment by rememberSaveable { mutableStateOf(false) }
     var showPrayerJournal by rememberSaveable { mutableStateOf(false) }
+    var prayerJournalFromProfile by rememberSaveable { mutableStateOf(false) }
     var editingBlessedAlarmId by rememberSaveable { mutableStateOf<String?>(null) }
     var showEditProfile by rememberSaveable { mutableStateOf(false) }
     var showChangeVoice by rememberSaveable { mutableStateOf(false) }
@@ -843,7 +844,7 @@ fun AppBottomNavScreen(
                                             painter = painterResource(iconRes),
                                             contentDescription = stringResource(tab.titleRes),
                                             tint = Color.Unspecified,
-                                            modifier = Modifier.size(28.dp)
+                                            modifier = Modifier.size(20.dp)
                                         )
                                         Spacer(modifier=Modifier.height(2.dp))
                                         Text(
@@ -1065,11 +1066,16 @@ fun AppBottomNavScreen(
                         )
                     }
                 }
-                selectedTab == BottomTab.Devotion && !isGuest && showPrayerJournal -> PrayerJournalScreen(
+                (selectedTab == BottomTab.Devotion || selectedTab == BottomTab.Profile) && !isGuest && showPrayerJournal -> PrayerJournalScreen(
                     entries = journalEntries,
-                    onBack = { showPrayerJournal = false },
+                    onBack = {
+                        showPrayerJournal = false
+                        if (prayerJournalFromProfile) selectedTab = BottomTab.Profile
+                        prayerJournalFromProfile = false
+                    },
                     onCreateNew = prayerJournalViewModel::createDraft,
                     onSaveDraft = prayerJournalViewModel::scheduleAutosave,
+                    onDeleteEntry = prayerJournalViewModel::deleteEntry,
                     contentBottomPadding = floatingBarsRunway,
                 )
                 selectedTab == BottomTab.Devotion && !isGuest -> BlessedMomentsScreen(
@@ -1089,6 +1095,7 @@ fun AppBottomNavScreen(
                     onOpenJournal = {
                         showCreateBlessedMoment = false
                         editingBlessedAlarmId = null
+                        prayerJournalFromProfile = false
                         showPrayerJournal = true
                     },
                     hasJournalEntries = journalEntries.isNotEmpty(),
@@ -1290,6 +1297,7 @@ fun AppBottomNavScreen(
                     onLogoutConfirm = { profileViewModel.confirmLogout() },
                     onMenuItemClick = { option ->
                         if (option == ProfileMenuOption.EditProfile) {
+                            prayerJournalFromProfile = false
                             showEditProfile = true
                             showChangeVoice = false
                             showPrivacySettings = false
@@ -1298,6 +1306,7 @@ fun AppBottomNavScreen(
                             showSavedVerses = false
                             showAllSavedVerses = false
                         } else if (option == ProfileMenuOption.ChangeVoice) {
+                            prayerJournalFromProfile = false
                             showChangeVoice = true
                             showEditProfile = false
                             showPrivacySettings = false
@@ -1306,6 +1315,7 @@ fun AppBottomNavScreen(
                             showSavedVerses = false
                             showAllSavedVerses = false
                         } else if (option == ProfileMenuOption.PrivacySettings) {
+                            prayerJournalFromProfile = false
                             showPrivacySettings = true
                             showEditProfile = false
                             showChangeVoice = false
@@ -1314,6 +1324,7 @@ fun AppBottomNavScreen(
                             showSavedVerses = false
                             showAllSavedVerses = false
                         } else if (option == ProfileMenuOption.Help) {
+                            prayerJournalFromProfile = false
                             showHelpSupport = true
                             showEditProfile = false
                             showChangeVoice = false
@@ -1322,6 +1333,7 @@ fun AppBottomNavScreen(
                             showSavedVerses = false
                             showAllSavedVerses = false
                         } else if (option == ProfileMenuOption.About) {
+                            prayerJournalFromProfile = false
                             showAbout = true
                             aboutLegalKey = null
                             showEditProfile = false
@@ -1331,6 +1343,7 @@ fun AppBottomNavScreen(
                             showSavedVerses = false
                             showAllSavedVerses = false
                         } else if (option == ProfileMenuOption.SavedVerses) {
+                            prayerJournalFromProfile = false
                             showSavedVerses = true
                             showAllSavedVerses = false
                             homeLaunchedSavedVersesFlow = false
@@ -1339,6 +1352,26 @@ fun AppBottomNavScreen(
                             showPrivacySettings = false
                             showHelpSupport = false
                             showAbout = false
+                        } else if (option == ProfileMenuOption.PrayerJournal) {
+                            prayerJournalFromProfile = true
+                            showPrayerJournal = true
+                            showSavedVerses = false
+                            showAllSavedVerses = false
+                            showEditProfile = false
+                            showChangeVoice = false
+                            showPrivacySettings = false
+                            showHelpSupport = false
+                            showAbout = false
+                        } else if (option == ProfileMenuOption.Subscription) {
+                            prayerJournalFromProfile = false
+                            showAbout = true
+                            aboutLegalKey = null
+                            showEditProfile = false
+                            showChangeVoice = false
+                            showPrivacySettings = false
+                            showHelpSupport = false
+                            showSavedVerses = false
+                            showAllSavedVerses = false
                         }
                     }
                 )

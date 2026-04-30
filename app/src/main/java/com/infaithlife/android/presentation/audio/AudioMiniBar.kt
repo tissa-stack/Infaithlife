@@ -1,7 +1,9 @@
 package com.infaithlife.android.presentation.audio
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +16,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,11 +23,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.infaithlife.android.R
+import com.infaithlife.android.ui.theme.InFaithTheme
 
 @Composable
 fun AudioMiniBar(
@@ -39,22 +43,35 @@ fun AudioMiniBar(
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isDark = isSystemInDarkTheme()
+    val miniBarBackground = if (isDark) {
+        MaterialTheme.colorScheme.surfaceVariant
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
+    val miniBarBorder = if (isDark) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.50f)
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(40.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+            containerColor = miniBarBackground,
         ),
+        border = BorderStroke(1.dp, miniBarBorder),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = 12.dp),
+                    .height(62.dp)
+                    .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Keep open-player tap on content area only.
                 Row(
@@ -66,22 +83,23 @@ fun AudioMiniBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(34.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.10f else 0.16f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_bible),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(17.dp),
                         )
                     }
                     Column {
                         Text(
                             text = title,
                             style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -97,7 +115,7 @@ fun AudioMiniBar(
                 MiniBarCircleButton(
                     icon = if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
                     onClick = onPlayPause,
-                    containerSize = 36.dp,
+                    containerSize = 38.dp,
                     iconSize = 18.dp,
                     containerColor = MaterialTheme.colorScheme.primary,
                     iconTint = MaterialTheme.colorScheme.onPrimary,
@@ -105,23 +123,23 @@ fun AudioMiniBar(
                 MiniBarCircleButton(
                     icon = R.drawable.ic_close,
                     onClick = onStop,
-                    containerSize = 30.dp,
-                    iconSize = 16.dp,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
-                    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    containerSize = 28.dp,
+                    iconSize = 14.dp,
+                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.34f else 0.16f),
+                    iconTint = MaterialTheme.colorScheme.primary,
                 )
             }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(2.dp)
+                    .height(4.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.outlineVariant),
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(progress.coerceIn(0f, 1f))
-                        .height(2.dp)
+                        .height(4.dp)
                         .background(MaterialTheme.colorScheme.primary),
                 )
             }
@@ -138,18 +156,36 @@ private fun MiniBarCircleButton(
     containerColor: androidx.compose.ui.graphics.Color,
     iconTint: androidx.compose.ui.graphics.Color,
 ) {
-    IconButton(
-        onClick = onClick,
+    Box(
         modifier = Modifier
             .size(containerSize)
             .clip(CircleShape)
-            .background(containerColor),
+            .background(containerColor)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(icon),
             contentDescription = null,
-            tint = iconTint,
+            tint = Color.White,
             modifier = Modifier.size(iconSize),
         )
-    } 
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun AudioMiniBarPreview() {
+    InFaithTheme {
+        AudioMiniBar(
+            title = "Genesis 1:1",
+            subtitle = "The Creation of the World",
+            progress = 0.45f,
+            isPlaying = true,
+            onTap = {},
+            onPlayPause = {},
+            onStop = {},
+            modifier = Modifier.padding(16.dp)
+        )
+    }
 }

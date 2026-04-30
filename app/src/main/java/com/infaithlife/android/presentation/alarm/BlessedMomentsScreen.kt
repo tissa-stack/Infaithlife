@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.infaithlife.android.R
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
+import com.infaithlife.android.presentation.onboarding.OnboardingPlayfairDisplay
 import com.infaithlife.android.ui.theme.InFaithTheme
 
 @Composable
@@ -93,9 +95,9 @@ fun BlessedMomentsScreen(
                 Text(
                     text = stringResource(R.string.devotion_title),
                     style = MaterialTheme.typography.headlineLarge.copy(
-                        fontFamily = OnboardingInter,
+                        fontFamily = OnboardingPlayfairDisplay,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 32.sp,
+                        fontSize = 22.sp,
                         lineHeight = 38.sp,
                     ),
                     color = MaterialTheme.colorScheme.onBackground,
@@ -233,13 +235,13 @@ private fun EmptyAddBlessedMomentCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 22.dp),
+                .padding(horizontal = 18.dp, vertical = 15.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
                     .background(primary),
                 contentAlignment = Alignment.Center,
@@ -248,7 +250,7 @@ private fun EmptyAddBlessedMomentCard(
                     painter = painterResource(R.drawable.ic_plus),
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(12.dp),
                 )
             }
             Spacer(modifier = Modifier.width(14.dp))

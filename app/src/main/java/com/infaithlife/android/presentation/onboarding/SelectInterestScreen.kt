@@ -59,6 +59,8 @@ import com.infaithlife.android.R
 import com.infaithlife.android.domain.model.InterestTopic
 import com.infaithlife.android.presentation.profile.ShimmerBox
 import com.infaithlife.android.ui.theme.InFaithTheme
+import com.infaithlife.android.ui.theme.OnboardingBackgroundDark
+import com.infaithlife.android.ui.theme.OnboardingBackgroundLight
 
 @Composable
 fun SelectInterestScreen(
@@ -96,7 +98,7 @@ private fun SelectInterestScreenContent(
 
     Surface(
         modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+        color = if (isDark) OnboardingBackgroundDark else OnboardingBackgroundLight
     ) {
         BoxWithConstraints(
             modifier = Modifier

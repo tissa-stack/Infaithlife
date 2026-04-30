@@ -791,42 +791,40 @@ fun BibleScreen(
                         )
 
                         else -> {
-                            LazyColumn(
+                            Column(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth(),
-                                contentPadding = PaddingValues(bottom = contentBottomPadding),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                item {
-                                    SearchCard(
-                                        showBorder = !isDark,
-                                        onClick = { showSearchOverlay = true },
-                                    )
-                                }
-                                item {
-                                    Spacer(modifier = Modifier.height(betweenSearchAndToggleGap))
-                                }
-                                item {
-                                    TestamentToggle(
-                                        oldTestamentSelected,
-                                        onOldSelected = { oldTestamentSelected = true },
-                                        onNewSelected = { oldTestamentSelected = false }
-                                    )
-                                }
-                                item {
-                                    Spacer(modifier = Modifier.height(afterToggleGap))
-                                }
-                                items(visibleBooks, key = { it.id.ifEmpty { it.title + it.index } }) { book ->
-                                    BookCard(
-                                        book = book,
-                                        showBorder = !isDark,
-                                        borderColor = outline,
-                                        onClick = {
-                                            selectedBook = book
-                                            uiMode = BibleUiMode.CHAPTERS
-                                        }
-                                    )
+                                SearchCard(
+                                    showBorder = !isDark,
+                                    onClick = { showSearchOverlay = true },
+                                )
+                                Spacer(modifier = Modifier.height(betweenSearchAndToggleGap))
+                                TestamentToggle(
+                                    oldTestamentSelected,
+                                    onOldSelected = { oldTestamentSelected = true },
+                                    onNewSelected = { oldTestamentSelected = false }
+                                )
+                                Spacer(modifier = Modifier.height(afterToggleGap))
+                                LazyColumn(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth(),
+                                    contentPadding = PaddingValues(bottom = contentBottomPadding),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    items(visibleBooks, key = { it.id.ifEmpty { it.title + it.index } }) { book ->
+                                        BookCard(
+                                            book = book,
+                                            showBorder = !isDark,
+                                            borderColor = outline,
+                                            onClick = {
+                                                selectedBook = book
+                                                uiMode = BibleUiMode.CHAPTERS
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
