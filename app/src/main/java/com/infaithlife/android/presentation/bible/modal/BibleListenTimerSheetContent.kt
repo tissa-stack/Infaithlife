@@ -61,6 +61,13 @@ enum class BibleTimerOption {
     END_OF_CHAPTERS
 }
 
+/** Snapshot of the timer the user started; restores the timer sheet while that timer is still active. */
+data class BibleActiveTimerSelection(
+    val option: BibleTimerOption,
+    val customMinutes: Int? = null,
+    val endOfChaptersCount: Int? = null,
+)
+
 @Composable
 fun BibleListenTimerSheetContent(
     selectedOption: BibleTimerOption,

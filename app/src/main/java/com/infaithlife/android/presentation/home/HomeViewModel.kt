@@ -13,6 +13,7 @@ import com.infaithlife.android.util.userMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +38,11 @@ data class HomeUiState(
      * Survives navigation away from Home so the play-button shimmer only runs once per verse.
      */
     val dailyVerseAudioPreparedIds: Set<String> = emptySet(),
+    /**
+     * When true, [isRentedUser] is ready for Bible cross-session resume policy (guest is always "ready").
+     * Used to avoid wiping persisted listen position for premium users before [getMyProfile] returns.
+     */
+    val bibleResumePolicyResolved: Boolean = false,
 )
 
 @HiltViewModel
@@ -70,7 +76,6 @@ class HomeViewModel @Inject constructor(
             _uiState.update { current ->
                 current.copy(
                     isGuest = isGuest,
-                    isRentedUser = if (isGuest) false else current.isRentedUser,
                     // Keep the last known non-blank signed-in name to avoid flicker when profile
                     // stream emits an empty snapshot transiently.
                     greetingName = when {
@@ -80,16 +85,34 @@ class HomeViewModel @Inject constructor(
                     },
                 )
             }
-            if (!isGuest) {
-                viewModelScope.launch {
-                    userProfileRepository.getMyProfile().onSuccess { profile ->
-                        val role = profile.role?.trim()?.lowercase(Locale.getDefault()).orEmpty()
-                        val isRented = role.contains("rent") || role.contains("premium") || role.contains("paid")
-                        _uiState.update { it.copy(isRentedUser = isRented) }
+        }.launchIn(viewModelScope)
+
+        sessionRepository.observeIsGuest()
+            .distinctUntilChanged()
+            .onEach { guest ->
+                if (guest) {
+                    _uiState.update {
+                        it.copy(
+                            isRentedUser = false,
+                            bibleResumePolicyResolved = true,
+                        )
+                    }
+                } else {
+                    _uiState.update { it.copy(bibleResumePolicyResolved = false) }
+                    viewModelScope.launch {
+                        try {
+                            userProfileRepository.getMyProfile().onSuccess { profile ->
+                                val role = profile.role?.trim()?.lowercase(Locale.getDefault()).orEmpty()
+                                val isRented =
+                                    role.contains("rent") || role.contains("premium") || role.contains("paid")
+                                _uiState.update { it.copy(isRentedUser = isRented) }
+                            }
+                        } finally {
+                            _uiState.update { it.copy(bibleResumePolicyResolved = true) }
+                        }
                     }
                 }
-            }
-        }.launchIn(viewModelScope)
+            }.launchIn(viewModelScope)
 
         bibleRepository.observeUserSavedContentSnapshot()
             .onEach { snapshot ->

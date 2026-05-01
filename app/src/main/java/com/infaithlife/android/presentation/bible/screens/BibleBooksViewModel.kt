@@ -17,10 +17,12 @@ import com.infaithlife.android.data.bible.BiblePlaybackForegroundService
 import com.infaithlife.android.domain.repository.BibleRepository
 import com.infaithlife.android.domain.repository.EngagementRepository
 import com.infaithlife.android.presentation.bible.audio.BibleAudioPlayer
+import com.infaithlife.android.presentation.bible.modal.BibleActiveTimerSelection
 import com.infaithlife.android.presentation.bible.modal.BibleTimerOption
 import com.infaithlife.android.util.userMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -143,6 +145,9 @@ class BibleBooksViewModel @Inject constructor(
     private val _timerRemainingMs = MutableStateFlow<Long?>(null)
     val timerRemainingMs: StateFlow<Long?> = _timerRemainingMs.asStateFlow()
 
+    private val _activeTimerSelection = MutableStateFlow<BibleActiveTimerSelection?>(null)
+    val activeTimerSelection: StateFlow<BibleActiveTimerSelection?> = _activeTimerSelection.asStateFlow()
+
     /** Sleep timer: pause after N chapter boundaries (each [Player.STATE_ENDED]). */
     private var endOfChaptersTimerActive = false
     private var endOfChaptersRemaining = 0
@@ -166,6 +171,8 @@ class BibleBooksViewModel @Inject constructor(
                 size > MAX_CACHED_AUDIO_CHAPTERS
         }
 
+    private val playbackMemoryHydrated = CompletableDeferred<Unit>()
+
     init {
         audioPlayer.onPlaybackEnded = {
             when {
@@ -174,7 +181,11 @@ class BibleBooksViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            hydratePlaybackMemory()
+            try {
+                hydratePlaybackMemory()
+            } finally {
+                playbackMemoryHydrated.complete(Unit)
+            }
         }
         viewModelScope.launch {
             audioPlayer.durationMs.collect { duration ->
@@ -236,6 +247,7 @@ class BibleBooksViewModel @Inject constructor(
             audioPlayer.pause()
             _isTimerRunning.value = false
             _timerRemainingMs.value = null
+            clearActiveTimerSelection()
             return
         }
         val adv = endOfChaptersAdvance
@@ -243,7 +255,12 @@ class BibleBooksViewModel @Inject constructor(
             adv.invoke()
         } else {
             clearEndOfChaptersChain()
+            clearActiveTimerSelection()
         }
+    }
+
+    private fun clearActiveTimerSelection() {
+        _activeTimerSelection.value = null
     }
 
     /** Last version [loadBooks] / [ensureBooksForVersion] successfully targeted (for de-duping tab re-entry). */
@@ -597,6 +614,27 @@ class BibleBooksViewModel @Inject constructor(
 
     fun setPlaybackSpeed(speed: Float) = audioPlayer.setSpeed(speed)
 
+    /**
+     * After process start, [hydratePlaybackMemory] runs first; then the shell calls this so non-premium
+     * users do not resume from an invisible persisted position (mini-bar missing until opening Listen).
+     * Premium signed-in users pass [allowPersistedResume] true so Home "Continue listening" still works.
+     */
+    suspend fun applyCrossSessionPlaybackMemoryPolicy(allowPersistedResume: Boolean) {
+        playbackMemoryHydrated.await()
+        if (allowPersistedResume) return
+        clearAllPersistedPlaybackMemory()
+    }
+
+    fun clearAllPersistedPlaybackMemory() {
+        playbackMemory.clear()
+        pendingResumePositionMs = null
+        pendingResumeSpeed = null
+        val key = stringPreferencesKey("audio_playback_memory")
+        viewModelScope.launch {
+            dataStore.edit { prefs -> prefs[key] = "" }
+        }
+    }
+
     fun stopAudio(clearCurrentChapterResume: Boolean = false) {
         if (clearCurrentChapterResume) {
             clearCurrentChapterPlaybackMemory()
@@ -606,7 +644,9 @@ class BibleBooksViewModel @Inject constructor(
         clearEndOfChaptersChain()
         _isTimerRunning.value = false
         _timerRemainingMs.value = null
+        clearActiveTimerSelection()
         audioPlayer.stop()
+        audioPlayer.resetSessionActivityToDefault()
         pendingResumePositionMs = null
         pendingResumeSpeed = null
         _uiState.update { s ->
@@ -684,8 +724,10 @@ class BibleBooksViewModel @Inject constructor(
         _timerRemainingMs.value = null
 
         when (option) {
-            BibleTimerOption.OFF -> return
-            BibleTimerOption.ON -> return
+            BibleTimerOption.OFF, BibleTimerOption.ON -> {
+                clearActiveTimerSelection()
+                return
+            }
             BibleTimerOption.END_OF_CHAPTERS -> {
                 val n = chaptersCount.coerceAtLeast(1)
                 endOfChaptersRemaining = n
@@ -693,6 +735,10 @@ class BibleBooksViewModel @Inject constructor(
                 endOfChaptersAdvance = advanceChapter
                 _isTimerRunning.value = true
                 _timerRemainingMs.value = null
+                _activeTimerSelection.value = BibleActiveTimerSelection(
+                    option = BibleTimerOption.END_OF_CHAPTERS,
+                    endOfChaptersCount = n,
+                )
                 return
             }
             else -> Unit
@@ -711,6 +757,15 @@ class BibleBooksViewModel @Inject constructor(
         }
 
         if (pauseAfterMs != null) {
+            val customM = if (option == BibleTimerOption.CUSTOM) {
+                (customMinutes ?: 30).coerceIn(1, 24 * 60)
+            } else {
+                null
+            }
+            _activeTimerSelection.value = BibleActiveTimerSelection(
+                option = option,
+                customMinutes = customM,
+            )
             durationTimerAdvanceOnChapterEnd = advanceChapter
             _isTimerRunning.value = true
             _timerRemainingMs.value = pauseAfterMs
@@ -729,6 +784,7 @@ class BibleBooksViewModel @Inject constructor(
                 timerJob = null
                 _isTimerRunning.value = false
                 _timerRemainingMs.value = null
+                clearActiveTimerSelection()
                 BiblePlaybackForegroundService.stop(appContext)
             }
         }
@@ -748,7 +804,8 @@ class BibleBooksViewModel @Inject constructor(
             timerText = timerText,
             bookName = bookName,
             chapterNumber = state.audioChapterNumber ?: -1,
-            resumePositionMs = currentAudioPositionMs(),
+            isPlaying = audioPlayer.isPlaying.value,
+            sessionToken = audioPlayer.sessionCompatToken(),
         )
     }
 

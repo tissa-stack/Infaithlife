@@ -197,6 +197,18 @@ fun AppBottomNavScreen(
     val miniPlayerSubtitle by bibleBooksViewModel.miniPlayerSubtitle.collectAsStateWithLifecycle()
     val bibleTimerRunning by bibleBooksViewModel.isTimerRunning.collectAsStateWithLifecycle()
     val bibleTimerRemainingMs by bibleBooksViewModel.timerRemainingMs.collectAsStateWithLifecycle()
+    val listenSessionActive = remember(
+        bibleUi.audioBookNumber,
+        bibleUi.audioChapterNumber,
+        bibleUi.audioLoading,
+        bibleUi.audioUrl,
+        bibleAudioIsPlaying,
+        bibleAudioDurationMs,
+        bibleAudioPositionMs,
+    ) {
+        bibleBooksViewModel.hasMiniBarSession()
+    }
+    val bibleNotificationPositionChunk = bibleAudioPositionMs / 5000L
     val lifecycleOwner = LocalLifecycleOwner.current
     val alarmModels by blessedMomentsViewModel.alarms.collectAsStateWithLifecycle()
     val alarmMutationLoading by blessedMomentsViewModel.alarmMutationLoading.collectAsStateWithLifecycle()
@@ -256,6 +268,12 @@ fun AppBottomNavScreen(
         )
     }
     val keepResumeAfterMiniBarClose = !isGuest && homeUi.isRentedUser
+
+    LaunchedEffect(isGuest, homeUi.isRentedUser, homeUi.bibleResumePolicyResolved) {
+        if (!homeUi.bibleResumePolicyResolved) return@LaunchedEffect
+        val allowPersistedResume = !isGuest && homeUi.isRentedUser
+        bibleBooksViewModel.applyCrossSessionPlaybackMemoryPolicy(allowPersistedResume)
+    }
 
     var homeLaunchedSavedVersesFlow by rememberSaveable { mutableStateOf(false) }
     // Default false: Bible tab goes directly to the reader, not the picker.
@@ -397,61 +415,6 @@ fun AppBottomNavScreen(
             c = c.baseContext
         }
         return null
-    }
-
-    fun consumeNotificationListenDeepLink() {
-        val activity = currentActivityOrNull() ?: return
-        val intent = activity.intent ?: return
-        val shouldOpenListen = intent.getBooleanExtra(
-            BiblePlaybackForegroundService.EXTRA_OPEN_LISTEN_FROM_NOTIFICATION,
-            false,
-        )
-        if (!shouldOpenListen) return
-        val bookName = intent.getStringExtra(BiblePlaybackForegroundService.EXTRA_BOOK_NAME).orEmpty()
-        val chapterNumber = intent.getIntExtra(BiblePlaybackForegroundService.EXTRA_CHAPTER_NUMBER, -1)
-        val resumePositionMs = intent.getLongExtra(
-            BiblePlaybackForegroundService.EXTRA_RESUME_POSITION_MS,
-            bibleAudioPositionMs,
-        ).coerceAtLeast(0L)
-
-        intent.removeExtra(BiblePlaybackForegroundService.EXTRA_OPEN_LISTEN_FROM_NOTIFICATION)
-        intent.removeExtra(BiblePlaybackForegroundService.EXTRA_BOOK_NAME)
-        intent.removeExtra(BiblePlaybackForegroundService.EXTRA_CHAPTER_NUMBER)
-        intent.removeExtra(BiblePlaybackForegroundService.EXTRA_RESUME_POSITION_MS)
-
-        val resolvedBookName = when {
-            bookName.isNotBlank() -> bookName
-            bibleUi.audioBookNumber != null ->
-                bibleUi.books.firstOrNull { it.sortOrder == bibleUi.audioBookNumber }?.name.orEmpty()
-            else -> ""
-        }
-        val resolvedChapter = if (chapterNumber > 0) chapterNumber else (bibleUi.audioChapterNumber ?: -1)
-        if (resolvedBookName.isBlank() || resolvedChapter <= 0) return
-
-        showCalendar = false
-        showNotifications = false
-        notificationDetailId = null
-        showCreateBlessedMoment = false
-        showPrayerJournal = false
-        editingBlessedAlarmId = null
-        showEditProfile = false
-        showChangeVoice = false
-        showPrivacySettings = false
-        showHelpSupport = false
-        showAbout = false
-        aboutLegalKey = null
-        showSavedVerses = false
-        showAllSavedVerses = false
-        homeLaunchedSavedVersesFlow = false
-        homeLaunchedBibleFlow = true
-        selectedTab = BottomTab.Bible
-        showSelectBibleScreen = false
-        pendingHomeChapterJump = null
-        pendingHomeListenJump = HomeListenJump(
-            bookName = resolvedBookName,
-            chapterNumber = resolvedChapter,
-            resumePositionMs = resumePositionMs,
-        )
     }
 
     fun canShowNotificationRuntimePromptAgain(): Boolean {
@@ -634,7 +597,6 @@ fun AppBottomNavScreen(
                         bibleBooksViewModel.awaitPendingEngagementViewUploads()
                         profileViewModel.refreshActivityStats()
                     }
-                    consumeNotificationListenDeepLink()
                 }
             }
         }
@@ -653,12 +615,14 @@ fun AppBottomNavScreen(
     LaunchedEffect(
         bibleTimerRunning,
         bibleTimerRemainingMs,
+        listenSessionActive,
         bibleUi.audioBookNumber,
         bibleUi.audioChapterNumber,
-        bibleAudioPositionMs,
         bibleUi.books,
+        bibleAudioIsPlaying,
+        bibleNotificationPositionChunk,
     ) {
-        val shouldRunForeground = bibleTimerRunning
+        val shouldRunForeground = bibleTimerRunning || listenSessionActive
         val timerText = bibleTimerRemainingMs?.let { ms ->
             val totalSec = (ms / 1000L).coerceAtLeast(0L)
             val mm = totalSec / 60L
@@ -674,7 +638,8 @@ fun AppBottomNavScreen(
                 timerText = timerText,
                 bookName = activeBookName,
                 chapterNumber = bibleUi.audioChapterNumber ?: -1,
-                resumePositionMs = bibleAudioPositionMs.coerceAtLeast(0L),
+                isPlaying = bibleAudioIsPlaying,
+                sessionToken = bibleBooksViewModel.audioPlayer.sessionCompatToken(),
             )
         } else {
             BiblePlaybackForegroundService.stop(context)
@@ -778,17 +743,7 @@ fun AppBottomNavScreen(
         currentActivityOrNull()?.moveTaskToBack(true)
     }
 
-    val miniBarVisible = remember(
-        bibleUi.audioBookNumber,
-        bibleUi.audioChapterNumber,
-        bibleUi.audioLoading,
-        bibleUi.audioUrl,
-        bibleAudioIsPlaying,
-        bibleAudioDurationMs,
-        bibleAudioPositionMs,
-    ) {
-        bibleBooksViewModel.hasMiniBarSession()
-    }
+    val miniBarVisible = listenSessionActive
     val miniBarProgress = if (bibleAudioDurationMs > 0L) {
         (bibleAudioPositionMs.toFloat() / bibleAudioDurationMs.toFloat()).coerceIn(0f, 1f)
     } else {

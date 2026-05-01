@@ -82,6 +82,7 @@ dependencies {
     implementation(libs.google.identity.googleid)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.activity.ktx)
+    implementation(libs.androidx.media)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.media3.common)

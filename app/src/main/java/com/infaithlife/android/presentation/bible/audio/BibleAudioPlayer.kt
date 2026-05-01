@@ -1,6 +1,9 @@
 package com.infaithlife.android.presentation.bible.audio
 
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.support.v4.media.session.MediaSessionCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -8,6 +11,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
+import com.infaithlife.android.MainActivity
 import com.infaithlife.android.util.writeLog
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -29,9 +33,12 @@ class BibleAudioPlayer(
     private val scope: CoroutineScope,
     sessionId: String,
 ) {
+    private val appContext: Context = context.applicationContext
+
     companion object {
         /** Tighter polling so UI tracks API windows closer to real time (no smoothing animation in API mode). */
         private const val POSITION_POLL_MS = 100L
+        private const val LISTEN_SESSION_ACTIVITY_REQUEST_CODE = 7004
     }
 
     private val player: ExoPlayer = ExoPlayer.Builder(context)
@@ -46,6 +53,23 @@ class BibleAudioPlayer(
 
     /** Routes headset / lock-screen / Bluetooth media keys to [player]. */
     private val mediaSession: MediaSession = createMediaSession(context, player, sessionId)
+
+    /** For [androidx.media.app.NotificationCompat.MediaStyle] on the Bible playback foreground notification. */
+    fun sessionCompatToken(): MediaSessionCompat.Token = mediaSession.sessionCompatToken
+
+    /** Lock screen / media hub: resume [MainActivity] without forcing a destination (mini-bar stays). */
+    fun resetSessionActivityToDefault() {
+        val intent = Intent(appContext, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pi = PendingIntent.getActivity(
+            appContext,
+            LISTEN_SESSION_ACTIVITY_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        mediaSession.setSessionActivity(pi)
+    }
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
@@ -245,9 +269,18 @@ class BibleAudioPlayer(
         player: ExoPlayer,
         requestedId: String,
     ): MediaSession {
+        val sessionActivity = PendingIntent.getActivity(
+            appContext,
+            LISTEN_SESSION_ACTIVITY_REQUEST_CODE,
+            Intent(appContext, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         return try {
             MediaSession.Builder(context, player)
                 .setId(requestedId)
+                .setSessionActivity(sessionActivity)
                 .build()
         } catch (e: IllegalStateException) {
             // Race-safe fallback: during guest->sign-in transitions the old VM may still be clearing
@@ -256,6 +289,7 @@ class BibleAudioPlayer(
             writeLog("BibleAudioPlayer: duplicate media session id '$requestedId'; fallback '$fallbackId'")
             MediaSession.Builder(context, player)
                 .setId(fallbackId)
+                .setSessionActivity(sessionActivity)
                 .build()
         }
     }

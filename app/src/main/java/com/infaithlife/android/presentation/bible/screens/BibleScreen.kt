@@ -136,6 +136,7 @@ fun BibleScreen(
     val audioPlayerError by bibleBooksViewModel.audioPlayerError.collectAsStateWithLifecycle()
     val timerRunning by bibleBooksViewModel.isTimerRunning.collectAsStateWithLifecycle()
     val timerRemainingMs by bibleBooksViewModel.timerRemainingMs.collectAsStateWithLifecycle()
+    val activeTimerSelection by bibleBooksViewModel.activeTimerSelection.collectAsStateWithLifecycle()
 
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
@@ -476,6 +477,22 @@ fun BibleScreen(
     val timerEndOfChapterCountMax = remember(selectedChapter, maxChapterForNav) {
         val sc = selectedChapter ?: 1
         (maxChapterForNav - sc + 1).coerceAtLeast(1)
+    }
+
+    LaunchedEffect(
+        showTimerSheet,
+        showListenPlayer,
+        timerRunning,
+        activeTimerSelection,
+        timerEndOfChapterCountMax,
+    ) {
+        if (!showTimerSheet || !showListenPlayer || !timerRunning) return@LaunchedEffect
+        val sel = activeTimerSelection ?: return@LaunchedEffect
+        bibleTimerOptionName = sel.option.name
+        sel.customMinutes?.let { bibleTimerCustomMinutesText = it.toString() }
+        sel.endOfChaptersCount?.let { c ->
+            bibleTimerChapterCount = c.coerceIn(1, timerEndOfChapterCountMax)
+        }
     }
 
     val chapterContentLoading = chapterContentAligned && booksState.chapterContentLoading
