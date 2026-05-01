@@ -3,7 +3,9 @@ package com.infaithlife.android.presentation.popup
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -96,44 +99,115 @@ fun DestructiveConfirmationDialog(
                         lineHeight = 20.sp
                     )
                 }
-                Spacer(modifier = Modifier.height(24.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onDismissRequest,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(24.dp),
-                        border = BorderStroke(1.dp, primary),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Color.Transparent,
-                            contentColor = primary
+                Spacer(modifier = Modifier.height(if (message.isNullOrBlank()) 16.dp else 20.dp))
+                val compactButtonPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val stackVertically = maxWidth < 292.dp
+                    val labelStyle =
+                        MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = OnboardingInter,
+                            fontSize = 13.sp,
                         )
-                    ) {
-                        Text(
-                            text = cancelLabel,
-                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            onConfirm()
-                            onDismissRequest()
-                        },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = DestructiveButtonRed,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Text(
-                            text = confirmButtonLabel,
-                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = OnboardingInter),
-                            fontWeight = FontWeight.Bold
-                        )
+                    if (stackVertically) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = onDismissRequest,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(24.dp),
+                                border = BorderStroke(1.dp, primary),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = Color.Transparent,
+                                    contentColor = primary,
+                                ),
+                                contentPadding = compactButtonPadding,
+                            ) {
+                                Text(
+                                    text = cancelLabel,
+                                    style = labelStyle,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    onConfirm()
+                                    onDismissRequest()
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(24.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = DestructiveButtonRed,
+                                    contentColor = Color.White,
+                                ),
+                                contentPadding = compactButtonPadding,
+                            ) {
+                                Text(
+                                    text = confirmButtonLabel,
+                                    style = labelStyle,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = onDismissRequest,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(24.dp),
+                                border = BorderStroke(1.dp, primary),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = Color.Transparent,
+                                    contentColor = primary,
+                                ),
+                                contentPadding = compactButtonPadding,
+                            ) {
+                                Text(
+                                    text = cancelLabel,
+                                    style = labelStyle,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    onConfirm()
+                                    onDismissRequest()
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(24.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = DestructiveButtonRed,
+                                    contentColor = Color.White,
+                                ),
+                                contentPadding = compactButtonPadding,
+                            ) {
+                                Text(
+                                    text = confirmButtonLabel,
+                                    style = labelStyle,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
                     }
                 }
             }

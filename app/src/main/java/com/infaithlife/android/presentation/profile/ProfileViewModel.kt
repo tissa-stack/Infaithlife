@@ -44,6 +44,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 
 @HiltViewModel
@@ -72,6 +73,7 @@ class ProfileViewModel @Inject constructor(
     private val _activeSavedVerseId = MutableStateFlow<String?>(null)
     private val _savedVersePlayback = MutableStateFlow(SavedVersePlaybackUi())
     val savedVersePlayback: StateFlow<SavedVersePlaybackUi> = _savedVersePlayback.asStateFlow()
+    private var pendingSavedVerseAutoPlayId: String? = null
 
     private var activityStatsJob: Job? = null
     private var serverProfileJob: Job? = null
@@ -169,15 +171,24 @@ class ProfileViewModel @Inject constructor(
                 .collectLatest { (guest, snap, filters) ->
                     if (guest) return@collectLatest
                     val (q, f) = filters
-                    if (q.isNotBlank() || f.hasAnySelection) return@collectLatest
-                    val entries = snap.verses.map { it.toListEntry() }
-                    _uiState.update {
-                        it.copy(
-                            allSavedVerses = entries,
-                            savedVersesTotalCount = snap.serverTotal.coerceAtLeast(entries.size),
-                            allSavedVersesLoading = false,
-                            savedVersesError = null,
+                    val facets = buildSavedVerseFilterFacets(snap.verses)
+                    _uiState.update { s ->
+                        val withFacets = s.copy(
+                            savedVersesFilterLanguages = facets.first,
+                            savedVersesFilterVersions = facets.second,
+                            savedVersesFilterChapters = facets.third,
                         )
+                        if (q.isNotBlank() || f.hasAnySelection) {
+                            withFacets
+                        } else {
+                            val entries = snap.verses.map { it.toListEntry() }
+                            withFacets.copy(
+                                allSavedVerses = entries,
+                                savedVersesTotalCount = snap.serverTotal.coerceAtLeast(entries.size),
+                                allSavedVersesLoading = false,
+                                savedVersesError = null,
+                            )
+                        }
                     }
                 }
         }
@@ -571,7 +582,8 @@ class ProfileViewModel @Inject constructor(
         if (verseId.isBlank()) return
         val snap = _uiState.value.savedVerseAudio[verseId]
         if (snap?.loading == true) return
-        if (snap != null && !snap.loading) return
+        // Cache successful audio once; failed loads can retry on demand.
+        if (snap != null && !snap.loading && !snap.url.isNullOrBlank()) return
         if (!audioFetchInFlight.add(verseId)) return
         viewModelScope.launch {
             try {
@@ -582,16 +594,18 @@ class ProfileViewModel @Inject constructor(
                 bibleRepository.getVerseAudio(verseId).fold(
                     onSuccess = { audio ->
                         val url = audio.audioUrl?.takeIf { it.isNotBlank() }
+                        val next = SavedVerseAudioUiState(
+                            url = url,
+                            durationMs = audio.durationMs,
+                            loading = false,
+                        )
                         _uiState.update { s ->
-                            s.copy(
-                                savedVerseAudio = s.savedVerseAudio + (
-                                    verseId to SavedVerseAudioUiState(
-                                        url = url,
-                                        durationMs = audio.durationMs,
-                                        loading = false,
-                                    )
-                                ),
-                            )
+                            s.copy(savedVerseAudio = s.savedVerseAudio + (verseId to next))
+                        }
+                        if (pendingSavedVerseAutoPlayId == verseId && !url.isNullOrBlank()) {
+                            pendingSavedVerseAutoPlayId = null
+                            _activeSavedVerseId.value = verseId
+                            audioPlayer.prepare(url, next.durationMs)
                         }
                     },
                     onFailure = {
@@ -606,6 +620,9 @@ class ProfileViewModel @Inject constructor(
                                 ),
                             )
                         }
+                        if (pendingSavedVerseAutoPlayId == verseId) {
+                            pendingSavedVerseAutoPlayId = null
+                        }
                     },
                 )
             } finally {
@@ -615,14 +632,22 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun toggleSavedVersePlayback(verseId: String) {
-        val audio = _uiState.value.savedVerseAudio[verseId] ?: return
-        val url = audio.url ?: return
-        if (_activeSavedVerseId.value == verseId) {
-            audioPlayer.togglePlayPause()
-        } else {
-            _activeSavedVerseId.value = verseId
-            audioPlayer.prepare(url, audio.durationMs)
+        val audio = _uiState.value.savedVerseAudio[verseId]
+        if (audio?.loading == true) return
+        val url = audio?.url
+        if (!url.isNullOrBlank()) {
+            pendingSavedVerseAutoPlayId = null
+            if (_activeSavedVerseId.value == verseId) {
+                audioPlayer.togglePlayPause()
+            } else {
+                _activeSavedVerseId.value = verseId
+                audioPlayer.prepare(url, audio.durationMs)
+            }
+            return
         }
+        // First tap queues playback and loads audio if needed.
+        pendingSavedVerseAutoPlayId = verseId
+        ensureVerseAudioLoaded(verseId)
     }
 
     fun createVerseCollection(name: String, onResult: (Result<String>) -> Unit) {
@@ -870,6 +895,9 @@ class ProfileViewModel @Inject constructor(
                 audioPlayer.stop()
                 _activeSavedVerseId.value = null
             }
+            if (pendingSavedVerseAutoPlayId == verseId) {
+                pendingSavedVerseAutoPlayId = null
+            }
             val before = _uiState.value
             val updatedList = before.allSavedVerses.filterNot { it.verseId == verseId }
             _uiState.update {
@@ -970,13 +998,15 @@ class ProfileViewModel @Inject constructor(
                 collected += page.items.map { it.toListEntry() }
                 pageNumber++
             }
-            profileOfflineContentCache.writeSavedVerses(collected, serverTotalCount.coerceAtLeast(collected.size))
+            // Backend may return rows that do not honor query filters; enforce locally so UI matches chips.
+            val refined = collected.filter { matchesSavedVersesFilters(it, filters) }
+            // Do not write filtered results to offline cache or overwrite global [savedVersesTotalCount];
+            // those power the hub screen “View all” and offline preview for the full library.
             _uiState.update {
                 it.copy(
-                    allSavedVerses = collected,
+                    allSavedVerses = refined,
                     allSavedVersesLoading = false,
                     savedVersesError = null,
-                    savedVersesTotalCount = serverTotalCount.coerceAtLeast(collected.size),
                 )
             }
         }
@@ -1017,6 +1047,10 @@ data class ProfileUiState(
     val savedVersesError: String? = null,
     val savedVersesSearchQuery: String = "",
     val savedVersesFilters: SavedVersesFilters = SavedVersesFilters(),
+    /** Distinct filter choices from locally synced saved verses (full library, not the filtered subset). */
+    val savedVersesFilterLanguages: List<SavedVerseFilterOption> = emptyList(),
+    val savedVersesFilterVersions: List<SavedVerseFilterOption> = emptyList(),
+    val savedVersesFilterChapters: List<Int> = emptyList(),
     val savedVersesTotalCount: Int = 0,
     val savedVersesMutating: Boolean = false,
     val savedVerseAudio: Map<String, SavedVerseAudioUiState> = emptyMap(),
@@ -1071,3 +1105,55 @@ private fun SavedVerse.toListEntry(): SavedVerseListEntry =
         bookNumber = bookNumber,
         chapterNumber = chapterNumber,
     )
+
+private fun matchesSavedVersesFilters(entry: SavedVerseListEntry, filters: SavedVersesFilters): Boolean {
+    val lang = filters.languageCode?.trim()?.takeIf { it.isNotEmpty() }?.lowercase(Locale.getDefault())
+    if (lang != null) {
+        val v = entry.languageCode.trim().lowercase(Locale.getDefault())
+        if (v != lang) return false
+    }
+    val ver = filters.versionCode?.trim()?.takeIf { it.isNotEmpty() }?.lowercase(Locale.getDefault())
+    if (ver != null) {
+        val v = entry.versionCode.trim().lowercase(Locale.getDefault())
+        if (v != ver) return false
+    }
+    val ch = filters.chapterNumber
+    if (ch != null && entry.chapterNumber != ch) return false
+    return true
+}
+
+private fun buildSavedVerseFilterFacets(
+    verses: List<SavedVerse>,
+): Triple<List<SavedVerseFilterOption>, List<SavedVerseFilterOption>, List<Int>> {
+    val languages = verses
+        .asSequence()
+        .filter { it.languageCode.isNotBlank() }
+        .distinctBy { it.languageCode }
+        .map { v ->
+            SavedVerseFilterOption(
+                value = v.languageCode,
+                label = v.languageName.takeIf { it.isNotBlank() } ?: v.languageCode,
+            )
+        }
+        .sortedBy { it.label.lowercase(Locale.getDefault()) }
+        .toList()
+    val versions = verses
+        .asSequence()
+        .filter { it.versionCode.isNotBlank() }
+        .distinctBy { it.versionCode }
+        .map { v ->
+            val code = v.versionCode.trim()
+            SavedVerseFilterOption(
+                value = code,
+                label = code.uppercase(Locale.US),
+            )
+        }
+        .sortedBy { it.label.lowercase(Locale.US) }
+        .toList()
+    val chapters = verses
+        .map { it.chapterNumber }
+        .filter { it > 0 }
+        .distinct()
+        .sorted()
+    return Triple(languages, versions, chapters)
+}

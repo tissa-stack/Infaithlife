@@ -45,6 +45,12 @@ import com.infaithlife.android.R
 import com.infaithlife.android.presentation.bible.modal.BibleBottomSheetDragHandle
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 
+/** Single option in a saved-verse filter dropdown ([value] is sent to the API, [label] is shown in UI). */
+data class SavedVerseFilterOption(
+    val value: String,
+    val label: String,
+)
+
 data class SavedVersesFilters(
     val languageCode: String? = null,
     val versionCode: String? = null,
@@ -59,6 +65,9 @@ data class SavedVersesFilters(
 fun SavedVersesFilterBottomSheet(
     visible: Boolean,
     currentFilters: SavedVersesFilters,
+    languageOptions: List<SavedVerseFilterOption>,
+    versionOptions: List<SavedVerseFilterOption>,
+    chapterNumbers: List<Int>,
     onDismiss: () -> Unit,
     onApply: (SavedVersesFilters) -> Unit
 ) {
@@ -75,6 +84,9 @@ fun SavedVersesFilterBottomSheet(
     ) {
         SavedVersesFilterSheetContent(
             currentFilters = currentFilters,
+            languageOptions = languageOptions,
+            versionOptions = versionOptions,
+            chapterNumbers = chapterNumbers,
             onDismiss = onDismiss,
             onApply = onApply
         )
@@ -85,6 +97,9 @@ fun SavedVersesFilterBottomSheet(
 @Composable
 private fun SavedVersesFilterSheetContent(
     currentFilters: SavedVersesFilters,
+    languageOptions: List<SavedVerseFilterOption>,
+    versionOptions: List<SavedVerseFilterOption>,
+    chapterNumbers: List<Int>,
     onDismiss: () -> Unit,
     onApply: (SavedVersesFilters) -> Unit
 ) {
@@ -97,11 +112,9 @@ private fun SavedVersesFilterSheetContent(
     var bible by remember(currentFilters.versionCode) { mutableStateOf(currentFilters.versionCode) }
     var chapter by remember(currentFilters.chapterNumber) { mutableStateOf(currentFilters.chapterNumber?.toString()) }
 
-    val languageOptions = remember { listOf("en", "ta", "hi") }
-    val bibleOptions = remember { listOf("KJV", "NIV", "ESV") }
-    val chapterOptions = remember { (1..10).map { it.toString() } }
-
     val scrollState = rememberScrollState()
+    val anyLabel = stringResource(R.string.profile_saved_filter_any)
+    val hasAnyFacet = languageOptions.isNotEmpty() || versionOptions.isNotEmpty() || chapterNumbers.isNotEmpty()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -136,34 +149,49 @@ private fun SavedVersesFilterSheetContent(
             }
         }
 
-        FilterDropDownField(
+        if (!hasAnyFacet) {
+            Text(
+                text = stringResource(R.string.profile_saved_filter_no_options_hint),
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = OnboardingInter),
+                color = onSurface.copy(alpha = 0.65f),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        FilterCodedDropDownField(
             label = stringResource(R.string.profile_saved_filter_select_language),
-            selectedValue = language,
+            selectedCode = language,
             options = languageOptions,
+            anyLabel = anyLabel,
+            enabled = languageOptions.isNotEmpty(),
             onSelect = { language = it },
             primary = primary,
             onSurface = onSurface,
-            fieldBg = fieldBg
+            fieldBg = fieldBg,
         )
         Spacer(modifier = Modifier.height(12.dp))
-        FilterDropDownField(
+        FilterCodedDropDownField(
             label = stringResource(R.string.profile_saved_filter_select_bible),
-            selectedValue = bible,
-            options = bibleOptions,
+            selectedCode = bible,
+            options = versionOptions,
+            anyLabel = anyLabel,
+            enabled = versionOptions.isNotEmpty(),
             onSelect = { bible = it },
             primary = primary,
             onSurface = onSurface,
-            fieldBg = fieldBg
+            fieldBg = fieldBg,
         )
         Spacer(modifier = Modifier.height(12.dp))
-        FilterDropDownField(
+        FilterChapterDropDownField(
             label = stringResource(R.string.profile_saved_filter_select_chapter),
-            selectedValue = chapter,
-            options = chapterOptions,
-            onSelect = { chapter = it },
+            selectedChapter = chapter?.toIntOrNull(),
+            chapters = chapterNumbers,
+            anyLabel = anyLabel,
+            enabled = chapterNumbers.isNotEmpty(),
+            onSelectChapter = { chapter = it?.toString() },
             primary = primary,
             onSurface = onSurface,
-            fieldBg = fieldBg
+            fieldBg = fieldBg,
         )
 
         Spacer(modifier = Modifier.height(18.dp))
@@ -197,16 +225,20 @@ private fun SavedVersesFilterSheetContent(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FilterDropDownField(
+private fun FilterCodedDropDownField(
     label: String,
-    selectedValue: String?,
-    options: List<String>,
-    onSelect: (String) -> Unit,
+    selectedCode: String?,
+    options: List<SavedVerseFilterOption>,
+    anyLabel: String,
+    enabled: Boolean,
+    onSelect: (String?) -> Unit,
     primary: Color,
     onSurface: Color,
-    fieldBg: Color
+    fieldBg: Color,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val displayText =
+        selectedCode?.let { c -> options.find { it.value == c }?.label } ?: anyLabel
     Column {
         Text(
             text = label,
@@ -216,17 +248,18 @@ private fun FilterDropDownField(
         )
         Spacer(modifier = Modifier.height(8.dp))
         ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = !expanded }
+            expanded = expanded && enabled,
+            onExpandedChange = { if (enabled) expanded = !expanded }
         ) {
             OutlinedTextField(
-                value = selectedValue ?: label,
+                value = displayText,
                 onValueChange = {},
                 readOnly = true,
+                enabled = enabled,
                 modifier = Modifier
                     .menuAnchor()
                     .fillMaxWidth()
-                    .clickable { expanded = true },
+                    .clickable(enabled = enabled) { expanded = true },
                 shape = RoundedCornerShape(10.dp),
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                 colors = OutlinedTextFieldDefaults.colors(
@@ -235,21 +268,113 @@ private fun FilterDropDownField(
                     focusedContainerColor = fieldBg,
                     unfocusedContainerColor = fieldBg,
                     focusedTextColor = onSurface,
-                    unfocusedTextColor = onSurface.copy(alpha = if (selectedValue == null) 0.55f else 1f),
+                    unfocusedTextColor = onSurface.copy(alpha = if (selectedCode == null) 0.55f else 1f),
                     focusedTrailingIconColor = onSurface.copy(alpha = 0.75f),
-                    unfocusedTrailingIconColor = onSurface.copy(alpha = 0.75f)
+                    unfocusedTrailingIconColor = onSurface.copy(alpha = 0.75f),
+                    disabledTextColor = onSurface.copy(alpha = 0.45f),
+                    disabledBorderColor = primary.copy(alpha = 0.35f),
+                    disabledTrailingIconColor = onSurface.copy(alpha = 0.35f),
                 ),
                 singleLine = true
             )
             DropdownMenu(
-                expanded = expanded,
+                expanded = expanded && enabled,
                 onDismissRequest = { expanded = false }
             ) {
+                DropdownMenuItem(
+                    text = { Text(anyLabel) },
+                    onClick = {
+                        onSelect(null)
+                        expanded = false
+                    }
+                )
                 options.forEach { option ->
                     DropdownMenuItem(
-                        text = { Text(option) },
+                        text = { Text(option.label) },
                         onClick = {
-                            onSelect(option)
+                            onSelect(option.value)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FilterChapterDropDownField(
+    label: String,
+    selectedChapter: Int?,
+    chapters: List<Int>,
+    anyLabel: String,
+    enabled: Boolean,
+    onSelectChapter: (Int?) -> Unit,
+    primary: Color,
+    onSurface: Color,
+    fieldBg: Color,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val displayText = selectedChapter?.let { ch ->
+        stringResource(R.string.profile_saved_filter_chapter_n, ch)
+    } ?: anyLabel
+    Column {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = OnboardingInter),
+            color = onSurface,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        ExposedDropdownMenuBox(
+            expanded = expanded && enabled,
+            onExpandedChange = { if (enabled) expanded = !expanded }
+        ) {
+            OutlinedTextField(
+                value = displayText,
+                onValueChange = {},
+                readOnly = true,
+                enabled = enabled,
+                modifier = Modifier
+                    .menuAnchor()
+                    .fillMaxWidth()
+                    .clickable(enabled = enabled) { expanded = true },
+                shape = RoundedCornerShape(10.dp),
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = primary,
+                    unfocusedBorderColor = primary.copy(alpha = 0.8f),
+                    focusedContainerColor = fieldBg,
+                    unfocusedContainerColor = fieldBg,
+                    focusedTextColor = onSurface,
+                    unfocusedTextColor = onSurface.copy(alpha = if (selectedChapter == null) 0.55f else 1f),
+                    focusedTrailingIconColor = onSurface.copy(alpha = 0.75f),
+                    unfocusedTrailingIconColor = onSurface.copy(alpha = 0.75f),
+                    disabledTextColor = onSurface.copy(alpha = 0.45f),
+                    disabledBorderColor = primary.copy(alpha = 0.35f),
+                    disabledTrailingIconColor = onSurface.copy(alpha = 0.35f),
+                ),
+                singleLine = true
+            )
+            DropdownMenu(
+                expanded = expanded && enabled,
+                onDismissRequest = { expanded = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text(anyLabel) },
+                    onClick = {
+                        onSelectChapter(null)
+                        expanded = false
+                    }
+                )
+                chapters.forEach { ch ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(stringResource(R.string.profile_saved_filter_chapter_n, ch))
+                        },
+                        onClick = {
+                            onSelectChapter(ch)
                             expanded = false
                         }
                     )

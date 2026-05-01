@@ -745,6 +745,9 @@ private fun ShareInfaithCard(
     onPrimary: Color,
     isDark: Boolean
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var shareInProgress by remember { mutableStateOf(false) }
     val surface = MaterialTheme.colorScheme.surface
     val onSurface = MaterialTheme.colorScheme.onSurface
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -798,7 +801,29 @@ private fun ShareInfaithCard(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
-                    onClick = { /* TODO: share app */ },
+                    onClick = {
+                        if (shareInProgress) return@Button
+                        shareInProgress = true
+                        val title = context.getString(R.string.home_share_infaith_title)
+                        val subtitle = context.getString(R.string.home_share_infaith_subtitle)
+                        val shareText = buildString {
+                            appendLine(title)
+                            appendLine()
+                            appendLine(subtitle)
+                        }
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, title)
+                            putExtra(Intent.EXTRA_TEXT, shareText.trim())
+                        }
+                        runCatching {
+                            context.startActivity(Intent.createChooser(send, title))
+                        }
+                        scope.launch {
+                            delay(900)
+                            shareInProgress = false
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp)
@@ -806,8 +831,11 @@ private fun ShareInfaithCard(
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = primary,
-                        contentColor = onPrimary
+                        contentColor = onPrimary,
+                        disabledContainerColor = primary.copy(alpha = 0.35f),
+                        disabledContentColor = onPrimary.copy(alpha = 0.6f),
                     ),
+                    enabled = !shareInProgress,
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
                 ) {
                     Icon(

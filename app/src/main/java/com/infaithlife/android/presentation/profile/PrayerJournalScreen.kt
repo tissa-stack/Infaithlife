@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -398,7 +399,7 @@ private fun PrayerJournalEditor(
             }
             Spacer(modifier = Modifier.height(12.dp))
             Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .weight(1f, fill = true)
                     .fillMaxWidth()
@@ -515,10 +516,11 @@ private fun PrayerJournalEditor(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                journalTitleSuggestions.chunked(2).forEach { rowItems ->
+                Spacer(modifier = Modifier.height(4.dp))
+                val titleRows = remember { journalTitleSuggestions.chunked(2) }
+                titleRows.forEachIndexed { index, rowItems ->
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         rowItems.forEach { suggestion ->
@@ -531,10 +533,15 @@ private fun PrayerJournalEditor(
                                 label = {
                                     Text(
                                         text = suggestion,
-                                        fontFamily = OnboardingInter
+                                        fontFamily = OnboardingInter,
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.sp,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2,
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
                                 },
-                                modifier = Modifier.weight(1f).heightIn(min = 40.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 36.dp, max = 52.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 border = FilterChipDefaults.filterChipBorder(
                                     enabled = true,
@@ -554,7 +561,9 @@ private fun PrayerJournalEditor(
                             Spacer(modifier = Modifier.weight(1f))
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    if (index < titleRows.lastIndex) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
                 }
                 OutlinedTextField(
                     value = title,

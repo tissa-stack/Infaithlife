@@ -101,7 +101,8 @@ fun SavedVersesScreen(
     val primary = MaterialTheme.colorScheme.primary
     val onBackground = MaterialTheme.colorScheme.onBackground
     val subtitleColor = onBackground.copy(alpha = if (isDark) 0.85f else 0.55f)
-    val showViewAll = latestVerse != null && totalSavedVersesCount > 0
+    // Use global count (not filtered) so “View all” stays available after visiting the full list with filters.
+    val showViewAll = totalSavedVersesCount > 0 || latestVerse != null
     val showVerseShimmer = loadingLatestVerse || mutatingSavedVerse
 
     Column(
@@ -212,7 +213,7 @@ fun SavedVersesScreen(
                     title = latestVerse.title,
                     reference = latestVerse.reference,
                     body = latestVerse.body,
-                    audioLoading = audio?.loading == true,
+                    audioLoading = audio == null || audio.loading,
                     playEnabled = !audio?.url.isNullOrBlank(),
                     playTimeLabel = savedVersePlayTimeLabel(vId, audio, savedVersePlayback),
                     isPlaying = savedVersePlayback.activeVerseId == vId && savedVersePlayback.isPlaying,

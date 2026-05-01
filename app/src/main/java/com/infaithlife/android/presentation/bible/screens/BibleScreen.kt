@@ -1406,8 +1406,7 @@ fun BibleScreen(
                     bibleSearchViewModel.resetForClose()
                 },
                 onResultClick = { hit: BibleSearchHit ->
-                    bibleBooksViewModel.stopAudio()
-                    listenMode = false
+                    // Keep Bible audio and mini-bar session; search navigation should not interrupt playback.
                     showListenPlayer = false
                     showSpeedSheet = false
                     showTimerSheet = false

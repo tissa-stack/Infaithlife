@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -80,10 +81,38 @@ fun NotificationScreen(
     onBack: () -> Unit,
     onUnreadCountsChanged: () -> Unit,
     onOpenNotificationDetail: (AppNotification) -> Unit,
-    contentBottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
+    contentBottomPadding: Dp = 0.dp,
 ) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
+
+    NotificationContent(
+        uiState = ui,
+        isGuest = isGuest,
+        headerUnreadCount = headerUnreadCount,
+        onBack = onBack,
+        onMarkAllRead = { viewModel.markAllRead(onUnreadCountsChanged) },
+        onRetry = { viewModel.loadInitial() },
+        onLoadMore = { viewModel.loadMore() },
+        onOpenNotificationDetail = onOpenNotificationDetail,
+        modifier = modifier,
+        contentBottomPadding = contentBottomPadding
+    )
+}
+
+@Composable
+private fun NotificationContent(
+    uiState: NotificationsUiState,
+    isGuest: Boolean,
+    headerUnreadCount: Int,
+    onBack: () -> Unit,
+    onMarkAllRead: () -> Unit,
+    onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+    onOpenNotificationDetail: (AppNotification) -> Unit,
+    modifier: Modifier = Modifier,
+    contentBottomPadding: Dp = 0.dp,
+) {
     val statusBarsTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val isDark = isSystemInDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
@@ -102,7 +131,7 @@ fun NotificationScreen(
         }
             .distinctUntilChanged()
             .collect { nearEnd ->
-                if (nearEnd) viewModel.loadMore()
+                if (nearEnd) onLoadMore()
             }
     }
 
@@ -115,11 +144,7 @@ fun NotificationScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(
-                            start = 20.dp,
-                            end = 20.dp,
-                            top = statusBarsTopPadding,
-                        )
+                        .padding(top = statusBarsTopPadding)
                 ) {
                     NotificationTopBar(
                         onBack = onBack,
@@ -129,13 +154,10 @@ fun NotificationScreen(
                     )
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(
-                                start = 24.dp,
-                                end = 24.dp,
-                                top = 24.dp,
-                                bottom = 24.dp + contentBottomPadding,
-                            ),
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .padding(top = 24.dp, bottom = 24.dp + contentBottomPadding),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -149,93 +171,92 @@ fun NotificationScreen(
             else -> Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(
-                        start = 20.dp,
-                        end = 20.dp,
-                        top = statusBarsTopPadding,
-                    )
+                    .padding(top = statusBarsTopPadding)
             ) {
                 NotificationTopBar(
                     onBack = onBack,
-                    onMarkAllRead = { viewModel.markAllRead(onUnreadCountsChanged) },
+                    onMarkAllRead = onMarkAllRead,
                     onSurface = onSurface,
-                    markAllEnabled = !ui.initialLoading && ui.items.any { !it.isRead },
+                    markAllEnabled = !uiState.initialLoading && uiState.items.any { !it.isRead },
                     subtitle = notificationSubtitle(headerUnreadCount),
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                when {
-                    ui.initialLoading -> {
-                        NotificationListShimmer(contentBottomPadding = contentBottomPadding)
-                    }
-                    ui.listError != null && ui.items.isEmpty() -> {
-                        NetworkErrorState(
-                            onRetry = { viewModel.loadInitial() },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    start = 20.dp,
-                                    end = 20.dp,
-                                    top = 24.dp,
-                                    bottom = 24.dp + contentBottomPadding,
-                                ),
-                        )
-                    }
-                    ui.items.isEmpty() -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(
-                                    start = 24.dp,
-                                    end = 24.dp,
-                                    top = 24.dp,
-                                    bottom = 24.dp + contentBottomPadding,
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = stringResource(R.string.notifications_empty),
-                                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = OnboardingInter),
-                                color = onSurfaceVariant,
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                ) {
+                    when {
+                        uiState.initialLoading -> {
+                            NotificationListShimmer(contentBottomPadding = contentBottomPadding)
+                        }
+                        uiState.listError != null && uiState.items.isEmpty() -> {
+                            NetworkErrorState(
+                                onRetry = onRetry,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        top = 24.dp,
+                                        bottom = 24.dp + contentBottomPadding,
+                                    ),
                             )
                         }
-                    }
-                    else -> {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
-                                top = 8.dp,
-                                bottom = 8.dp + contentBottomPadding,
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(24.dp)
-                        ) {
-                            if (ui.listError != null) {
-                                item {
-                                    NetworkErrorState(
-                                        onRetry = { viewModel.loadInitial() },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                            }
-                            items(
-                                items = ui.items,
-                                key = { it.id },
-                            ) { row ->
-                                NotificationCard(
-                                    notification = row,
-                                    iconRes = notificationIconForType(row.notificationType),
-                                    isDark = isDark,
-                                    primary = primary,
-                                    onSurface = onSurface,
-                                    onSurfaceVariant = onSurfaceVariant,
-                                    onClick = { onOpenNotificationDetail(row) },
+                        uiState.items.isEmpty() -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(
+                                        top = 24.dp,
+                                        bottom = 24.dp + contentBottomPadding,
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.notifications_empty),
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = OnboardingInter),
+                                    color = onSurfaceVariant,
                                 )
                             }
-                            if (ui.loadingMore) {
-                                items(3) {
-                                    NotificationRowShimmer()
+                        }
+                        else -> {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    top = 8.dp,
+                                    bottom = 8.dp + contentBottomPadding,
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(24.dp)
+                            ) {
+                                if (uiState.listError != null) {
+                                    item {
+                                        NetworkErrorState(
+                                            onRetry = onRetry,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+                                }
+                                items(
+                                    items = uiState.items,
+                                    key = { it.id },
+                                ) { row ->
+                                    NotificationCard(
+                                        notification = row,
+                                        iconRes = notificationIconForType(row.notificationType),
+                                        isDark = isDark,
+                                        primary = primary,
+                                        onSurface = onSurface,
+                                        onSurfaceVariant = onSurfaceVariant,
+                                        onClick = { onOpenNotificationDetail(row) },
+                                    )
+                                }
+                                if (uiState.loadingMore) {
+                                    items(3) {
+                                        NotificationRowShimmer()
+                                    }
                                 }
                             }
                         }
@@ -262,12 +283,30 @@ private fun NotificationTopBar(
     markAllEnabled: Boolean,
     subtitle: String? = null,
 ) {
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val compactHeader = screenWidthDp < 420
+    val titleEndPadding = if (compactHeader) 76.dp else 96.dp
+    val titleFontSize = when {
+        screenWidthDp < 360 -> 15.sp
+        screenWidthDp < 420 -> 16.sp
+        else -> 18.sp
+    }
+    val titleLineHeight = when {
+        screenWidthDp < 360 -> 20.sp
+        screenWidthDp < 420 -> 22.sp
+        else -> 24.sp
+    }
+    val titleLetterSpacing = if (compactHeader) 0.3.sp else 1.sp
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp, horizontal = 10.dp)
+            .padding(vertical = 8.dp)
     ) {
-        IconButton(onClick = onBack) {
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier.align(Alignment.TopStart),
+        ) {
             Icon(
                 painter = painterResource(R.drawable.ic_arrow_back),
                 contentDescription = stringResource(R.string.notifications_back_content_description),
@@ -276,8 +315,11 @@ private fun NotificationTopBar(
             )
         }
         Column(
-            modifier = Modifier.padding(horizontal = 56.dp),
-            horizontalAlignment = Alignment.Start
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 48.dp, end = titleEndPadding)
+                .align(Alignment.TopStart),
+            horizontalAlignment = Alignment.Start,
         ) {
             Spacer(modifier = Modifier.height(4.dp))
             Text(
@@ -285,9 +327,14 @@ private fun NotificationTopBar(
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = OnboardingPlayfairDisplay,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.sp
+                    letterSpacing = titleLetterSpacing,
+                    fontSize = titleFontSize,
+                    lineHeight = titleLineHeight,
                 ),
-                color = onSurface
+                color = onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
@@ -296,7 +343,8 @@ private fun NotificationTopBar(
                     fontFamily = OnboardingInter,
                     fontWeight = FontWeight.Normal
                 ),
-                color = onSurface
+                color = onSurface,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         Text(
@@ -308,8 +356,8 @@ private fun NotificationTopBar(
             fontSize = 12.sp,
             color = if (markAllEnabled) onSurface else onSurface.copy(alpha = 0.38f),
             modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 8.dp)
+                .align(Alignment.TopEnd)
+                .padding(top = 8.dp, end = 16.dp)
                 .clickable(enabled = markAllEnabled, onClick = onMarkAllRead)
         )
     }
@@ -476,5 +524,61 @@ private fun NotificationScreenPreviewDark() {
         Column(Modifier.padding(16.dp)) {
             NotificationRowShimmer()
         }
+    }
+}
+
+@Preview(showBackground = true, name = "Notification Screen - Content")
+@Composable
+private fun NotificationScreenContentPreview() {
+    InFaithTheme {
+        NotificationContent(
+            uiState = NotificationsUiState(
+                items = listOf(
+                    AppNotification(
+                        id = "1",
+                        title = "Daily Verse",
+                        body = "For God so loved the world that he gave his one and only Son...",
+                        notificationType = "daily_verse",
+                        isRead = false,
+                        createdAt = "2023-10-27T10:00:00Z"
+                    ),
+                    AppNotification(
+                        id = "2",
+                        title = "Prayer Reminder",
+                        body = "It's time for your morning prayer.",
+                        notificationType = "alarm",
+                        isRead = true,
+                        createdAt = "2023-10-27T08:00:00Z"
+                    )
+                ),
+                hasMore = true
+            ),
+            isGuest = false,
+            headerUnreadCount = 1,
+            onBack = {},
+            onMarkAllRead = {},
+            onRetry = {},
+            onLoadMore = {},
+            onOpenNotificationDetail = {},
+            contentBottomPadding = 0.dp
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Notification Screen - Guest")
+@Composable
+private fun NotificationScreenGuestPreview() {
+    InFaithTheme {
+        NotificationContent(
+            uiState = NotificationsUiState(),
+            isGuest = true,
+            headerUnreadCount = 0,
+            onBack = {},
+            onMarkAllRead = {},
+            onRetry = {},
+            onLoadMore = {},
+            onOpenNotificationDetail = {},
+            contentBottomPadding = 0.dp
+        )
     }
 }

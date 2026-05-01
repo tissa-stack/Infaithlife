@@ -225,6 +225,9 @@
     <string name="profile_saved_filter_chip_language">Language</string>
     <string name="profile_saved_filter_chip_bible">Bible</string>
     <string name="profile_saved_filter_chip_chapter">Chapter</string>
+    <string name="profile_saved_filter_any">Any</string>
+    <string name="profile_saved_filter_chapter_n">Ch. %1$d</string>
+    <string name="profile_saved_filter_no_options_hint">Filters use your saved verses. Save a verse to see language, Bible version, and chapter options.</string>
     <string name="profile_saved_filter_chip_remove_content_description">Remove filter</string>
     <string name="profile_new_collection_section_label">Collection</string>
     <string name="profile_new_collection_name_title">New collection name</string>

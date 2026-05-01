@@ -18,13 +18,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -56,6 +53,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -86,6 +85,9 @@ fun AllSavedVersesScreen(
     error: String? = null,
     searchQuery: String = "",
     appliedFilters: SavedVersesFilters = SavedVersesFilters(),
+    filterLanguageOptions: List<SavedVerseFilterOption> = emptyList(),
+    filterVersionOptions: List<SavedVerseFilterOption> = emptyList(),
+    filterChapterNumbers: List<Int> = emptyList(),
     savedVerseAudio: Map<String, SavedVerseAudioUiState> = emptyMap(),
     savedVersePlayback: SavedVersePlaybackUi = SavedVersePlaybackUi(),
     onBack: () -> Unit = {},
@@ -137,7 +139,6 @@ fun AllSavedVersesScreen(
     val afterHeaderSpacer = if (tightVertical) 6.dp else 10.dp
     val preListSpacer = if (tightVertical) 8.dp else 16.dp
     val shimmerHeight = if (tightVertical) 132.dp else 220.dp
-    val filterChipScrollState = rememberScrollState()
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(
@@ -315,35 +316,49 @@ fun AllSavedVersesScreen(
                 Spacer(modifier = Modifier.height(if (tightVertical) 6.dp else 10.dp))
                 Row(
                     modifier = Modifier
-                        .horizontalScroll(filterChipScrollState)
+                        .fillMaxWidth()
                         .padding(horizontal = headerPadH),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (appliedFilters.languageCode != null) {
+                    appliedFilters.languageCode?.let { code ->
+                        val label =
+                            filterLanguageOptions.find { it.value == code }?.label ?: code
                         SavedVerseFilterChip(
-                            label = stringResource(R.string.profile_saved_filter_chip_language),
+                            label = label,
                             isDark = isDark,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
                             onRemove = {
                                 onFiltersApplied(appliedFilters.copy(languageCode = null))
-                            }
+                            },
                         )
                     }
-                    if (appliedFilters.versionCode != null) {
+                    appliedFilters.versionCode?.let { code ->
+                        val label =
+                            filterVersionOptions.find { it.value == code }?.label ?: code
                         SavedVerseFilterChip(
-                            label = stringResource(R.string.profile_saved_filter_chip_bible),
+                            label = label,
                             isDark = isDark,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
                             onRemove = {
                                 onFiltersApplied(appliedFilters.copy(versionCode = null))
-                            }
+                            },
                         )
                     }
-                    if (appliedFilters.chapterNumber != null) {
+                    appliedFilters.chapterNumber?.let { ch ->
                         SavedVerseFilterChip(
-                            label = stringResource(R.string.profile_saved_filter_chip_chapter),
+                            label = stringResource(R.string.profile_saved_filter_chapter_n, ch),
                             isDark = isDark,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
                             onRemove = {
                                 onFiltersApplied(appliedFilters.copy(chapterNumber = null))
-                            }
+                            },
                         )
                     }
                 }
@@ -407,7 +422,7 @@ fun AllSavedVersesScreen(
                                 selectedIds =
                                     if (entry.id in selectedIds) selectedIds - entry.id else selectedIds + entry.id
                             },
-                            audioLoading = audio?.loading == true,
+                            audioLoading = audio == null || audio.loading,
                             playEnabled = !audio?.url.isNullOrBlank(),
                             playTimeLabel = savedVersePlayTimeLabel(vId, audio, savedVersePlayback),
                             isPlaying = savedVersePlayback.activeVerseId == vId && savedVersePlayback.isPlaying,
@@ -452,8 +467,11 @@ fun AllSavedVersesScreen(
         SavedVersesFilterBottomSheet(
             visible = showFilterSheet,
             currentFilters = appliedFilters,
+            languageOptions = filterLanguageOptions,
+            versionOptions = filterVersionOptions,
+            chapterNumbers = filterChapterNumbers,
             onDismiss = { showFilterSheet = false },
-            onApply = onFiltersApplied
+            onApply = onFiltersApplied,
         )
     }
 }
@@ -472,6 +490,7 @@ private fun SavedVerseListItemShimmer(height: Dp) {
 private fun SavedVerseFilterChip(
     label: String,
     isDark: Boolean,
+    modifier: Modifier = Modifier,
     onRemove: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -480,29 +499,34 @@ private fun SavedVerseFilterChip(
     val closeIconTint = scheme.primary
     val bg =
         if (isDark) scheme.surfaceVariant else scheme.surface
+    val chipShape = RoundedCornerShape(8.dp)
     Row(
-        modifier = Modifier
-            .background(bg, RoundedCornerShape(8.dp))
-            .widthIn(min = 100.dp)
-            .heightIn(min = 34.dp)
+        modifier = modifier
+            .height(40.dp)
+            .background(bg, chipShape)
             .border(
                 BorderStroke(1.dp, primary.copy(alpha = if (isDark) 0f else 0.45f)),
-                RoundedCornerShape(8.dp)
+                chipShape,
             )
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(start = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium.copy(fontFamily = OnboardingInter),
             color = onSurface,
             fontWeight = FontWeight.Medium,
-            fontSize = 12.sp
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 2.dp),
         )
         Box(
             modifier = Modifier
-                .size(18.dp)
+                .size(28.dp)
                 .clickable(onClick = onRemove),
             contentAlignment = Alignment.Center
         ) {

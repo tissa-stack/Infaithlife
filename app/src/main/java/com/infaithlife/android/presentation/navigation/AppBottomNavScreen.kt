@@ -738,9 +738,15 @@ fun AppBottomNavScreen(
 
     // While sleep timer is active, device back should background the app from anywhere in the
     // main shell so playback keeps running and mini-bar session remains intact on return.
+    // Calendar overlay: back returns to Home instead of leaving the app.
     val interceptBackToBackground = bibleTimerRunning
-    BackHandler(enabled = interceptBackToBackground) {
-        currentActivityOrNull()?.moveTaskToBack(true)
+    BackHandler(enabled = showCalendar || interceptBackToBackground) {
+        if (showCalendar) {
+            showCalendar = false
+            selectedTab = BottomTab.Home
+        } else {
+            currentActivityOrNull()?.moveTaskToBack(true)
+        }
     }
 
     val miniBarVisible = listenSessionActive
@@ -751,7 +757,7 @@ fun AppBottomNavScreen(
     }
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             Column(
@@ -1147,6 +1153,9 @@ fun AppBottomNavScreen(
                     error = profileUi.savedVersesError,
                     searchQuery = profileUi.savedVersesSearchQuery,
                     appliedFilters = profileUi.savedVersesFilters,
+                    filterLanguageOptions = profileUi.savedVersesFilterLanguages,
+                    filterVersionOptions = profileUi.savedVersesFilterVersions,
+                    filterChapterNumbers = profileUi.savedVersesFilterChapters,
                     savedVerseAudio = profileUi.savedVerseAudio,
                     savedVersePlayback = savedVersePlayback,
                     onBack = {
