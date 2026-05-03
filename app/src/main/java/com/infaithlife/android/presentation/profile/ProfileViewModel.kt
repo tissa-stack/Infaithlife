@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -152,15 +153,32 @@ class ProfileViewModel @Inject constructor(
                 audioPlayer.positionMs,
                 audioPlayer.durationMs,
                 audioPlayer.isPlaying,
+                audioPlayer.isLoading,
                 _activeSavedVerseId,
-            ) { pos, dur, playing, verseId ->
+            ) { pos, dur, playing, preparing, verseId ->
                 SavedVersePlaybackUi(
                     activeVerseId = verseId,
                     positionMs = pos,
                     durationMs = dur,
                     isPlaying = playing,
+                    playerPreparing = preparing,
                 )
             }.collect { _savedVersePlayback.value = it }
+        }
+        viewModelScope.launch {
+            uiState
+                .map { s ->
+                    s.allSavedVerses.map { it.verseId }.take(8) to s.latestSavedVerse?.verseId
+                }
+                .distinctUntilChanged()
+                .collect { (headIds, latestId) ->
+                    if (_uiState.value.isGuest) return@collect
+                    headIds.forEach { id ->
+                        if (id.isNotBlank()) ensureVerseAudioLoaded(id)
+                    }
+                    val latest = latestId?.trim().orEmpty()
+                    if (latest.isNotEmpty()) ensureVerseAudioLoaded(latest)
+                }
         }
         viewModelScope.launch {
             combine(
@@ -605,7 +623,7 @@ class ProfileViewModel @Inject constructor(
                         if (pendingSavedVerseAutoPlayId == verseId && !url.isNullOrBlank()) {
                             pendingSavedVerseAutoPlayId = null
                             _activeSavedVerseId.value = verseId
-                            audioPlayer.prepare(url, next.durationMs)
+                            startSavedVerseAudio(url, next.durationMs)
                         }
                     },
                     onFailure = {
@@ -641,13 +659,22 @@ class ProfileViewModel @Inject constructor(
                 audioPlayer.togglePlayPause()
             } else {
                 _activeSavedVerseId.value = verseId
-                audioPlayer.prepare(url, audio.durationMs)
+                startSavedVerseAudio(url, audio.durationMs)
             }
             return
         }
         // First tap queues playback and loads audio if needed.
         pendingSavedVerseAutoPlayId = verseId
         ensureVerseAudioLoaded(verseId)
+    }
+
+    /** Uses [BibleAudioPlayer.replay] when we know duration so the clock/UI does not reset to 0 during buffer. */
+    private fun startSavedVerseAudio(url: String, durationMs: Long) {
+        if (durationMs > 0L) {
+            audioPlayer.replay(url, durationMs)
+        } else {
+            audioPlayer.prepare(url, durationMs)
+        }
     }
 
     fun createVerseCollection(name: String, onResult: (Result<String>) -> Unit) {
@@ -1079,6 +1106,8 @@ data class SavedVersePlaybackUi(
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val isPlaying: Boolean = false,
+    /** ExoPlayer buffering / preparing — combined with [isPlaying] for stable transport UI. */
+    val playerPreparing: Boolean = false,
 )
 
 /** Earliest verse in scripture order in this collection, for list preview. */

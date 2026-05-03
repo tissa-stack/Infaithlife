@@ -985,6 +985,7 @@ fun BibleScreen(
                             borderColor = outline,
                             selectedVerse = selectedVerse,
                             audioAvailable = chapterAudioAvailable,
+                            listenDisabledWhilePlaying = audioAligned && audioIsPlaying,
                             chapterPrevEnabled = cn > 1,
                             chapterNextEnabled = cn < maxChapterForNav,
                             onVerseClick = { verse ->

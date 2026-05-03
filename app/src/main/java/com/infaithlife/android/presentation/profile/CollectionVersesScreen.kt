@@ -179,10 +179,10 @@ fun CollectionVersesScreen(
                                 title = entry.title,
                                 reference = entry.reference,
                                 body = entry.body,
-                                audioLoading = audio?.loading == true,
+                                audioLoading = savedVerseAudioRowLoading(audio),
                                 playEnabled = !audio?.url.isNullOrBlank(),
                                 playTimeLabel = savedVersePlayTimeLabel(vId, audio, savedVersePlayback),
-                                isPlaying = savedVersePlayback.activeVerseId == vId && savedVersePlayback.isPlaying,
+                                isPlaying = savedVerseShowsPauseTransport(vId, savedVersePlayback),
                                 onPlayClick = { onToggleVersePlayback(vId) },
                                 onRemoveFromCollectionClick = if (mutating) null else {
                                     { onRemoveVerseFromCollection(vId) }

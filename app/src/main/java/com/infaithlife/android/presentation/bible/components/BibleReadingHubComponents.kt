@@ -410,6 +410,11 @@ fun VerseOverviewBody(
     onRetryContent: (() -> Unit)? = null,
     /** Whether the current chapter has audio on the server. Disables the Listen button when false. */
     audioAvailable: Boolean = true,
+    /**
+     * When this chapter is already the active listen session and audio is playing, the Listen
+     * control is disabled (use the player / mini-bar). Other chapters stay enabled.
+     */
+    listenDisabledWhilePlaying: Boolean = false,
     /** Fractional progress (0f–1f) within the currently active verse for the partial side bar. */
     activeVerseFraction: Float = 1f,
     /**
@@ -436,7 +441,8 @@ fun VerseOverviewBody(
     val safeListenIndex =
         if (verses.isEmpty()) 0 else listenActiveVerseIndex.coerceIn(0, verses.lastIndex)
     val listenInteractive =
-        !contentLoading && contentError == null && verses.isNotEmpty() && audioAvailable
+        !contentLoading && contentError == null && verses.isNotEmpty() && audioAvailable &&
+            !listenDisabledWhilePlaying
     val listenLooksEnabled = listenInteractive && !isGuest
     /** Guests always get the login prompt when tapping Listen, even when audio is unavailable. */
     val listenRowClickable = listenInteractive || isGuest

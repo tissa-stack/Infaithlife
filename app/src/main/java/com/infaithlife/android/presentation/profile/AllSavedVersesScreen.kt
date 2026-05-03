@@ -422,10 +422,10 @@ fun AllSavedVersesScreen(
                                 selectedIds =
                                     if (entry.id in selectedIds) selectedIds - entry.id else selectedIds + entry.id
                             },
-                            audioLoading = audio == null || audio.loading,
+                            audioLoading = savedVerseAudioRowLoading(audio),
                             playEnabled = !audio?.url.isNullOrBlank(),
                             playTimeLabel = savedVersePlayTimeLabel(vId, audio, savedVersePlayback),
-                            isPlaying = savedVersePlayback.activeVerseId == vId && savedVersePlayback.isPlaying,
+                            isPlaying = savedVerseShowsPauseTransport(vId, savedVersePlayback),
                             onPlayClick = { onToggleVersePlayback(vId) },
                             onUnsaveClick = { onUnsaveVerse(vId) },
                         )
