@@ -512,17 +512,10 @@ class ProfileViewModel @Inject constructor(
                     _events.send(ProfileEvent.SignedOut)
                 }
                 .onFailure { e ->
-                    val message = e.userMessage(appContext)
-                    val displayMessage =
-                        if (message.contains("deactiv", ignoreCase = true)) {
-                            appContext.getString(R.string.profile_delete_account_deactivated_message)
-                        } else {
-                            message
-                        }
                     _uiState.update {
                         it.copy(
                             deleteAccountInProgress = false,
-                            preferencesError = displayMessage,
+                            preferencesError = e.userMessage(appContext),
                         )
                     }
                 }

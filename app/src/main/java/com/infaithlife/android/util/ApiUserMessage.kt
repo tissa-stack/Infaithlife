@@ -100,13 +100,25 @@ private fun looksLikeRawHttpLine(message: String): Boolean {
 }
 
 /**
+ * Backend often appends "contact support" without actionable contact; keep UX to one clear line.
+ */
+private fun userFacingParsedErrorMessage(context: Context, raw: String): String =
+    if (raw.contains("deactiv", ignoreCase = true)) {
+        context.getString(R.string.profile_delete_account_deactivated_message)
+    } else {
+        raw
+    }
+
+/**
  * Human-readable message for API/network failures shown in toasts and inline errors.
  * Prefers server `error.message` from JSON, then known `error.code` strings, then HTTP status.
  */
 fun Throwable.userMessage(context: Context): String {
     findHttpException()?.let { http ->
         val parsed = http.parsedErrorBody()
-        parsed?.message?.takeIf { it.isNotBlank() }?.let { return it }
+        parsed?.message?.takeIf { it.isNotBlank() }?.let {
+            return userFacingParsedErrorMessage(context, it)
+        }
         parsed?.code?.let { mapApiErrorCodeToMessage(context, it) }?.let { return it }
         return httpStatusUserMessage(context, http.code())
     }
