@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.infaithlife.android.data.auth.AccessTokenJwtParser
 import com.infaithlife.android.data.auth.AuthRefreshCoordinator
 import com.infaithlife.android.data.auth.AuthTokenStore
 import com.infaithlife.android.data.offline.OfflineDownloadOwnerResolver
@@ -60,56 +61,81 @@ class SessionRepositoryImpl @Inject constructor(
             writeLog("SessionRepository: proactiveRefresh skipped (no refresh token)")
             return false
         }
+        val access = prefs[KEY_ACCESS].orEmpty()
+        if (AccessTokenJwtParser.isStillFresh(access)) {
+            writeLog("SessionRepository: proactiveRefresh skipped (access JWT still fresh)")
+            return true
+        }
         writeLog("SessionRepository: proactiveRefresh started")
 
         return withContext(Dispatchers.IO) {
             val slot = authRefreshCoordinator.runSerializedRefresh {
-                val result = try {
-                    tokenRefreshApi.refreshToken(TokenRefreshRequest(refreshToken = storedRefresh)).execute()
-                } catch (_: Exception) {
-                    writeLog("SessionRepository: proactiveRefresh transient network failure")
-                    return@runSerializedRefresh AuthRefreshCoordinator.SerializedRefreshResult.Failure(
-                        unrecoverable = false,
-                    )
-                }
+                var attempt = 0
+                while (true) {
+                    val result = try {
+                        tokenRefreshApi.refreshToken(TokenRefreshRequest(refreshToken = storedRefresh)).execute()
+                    } catch (_: Exception) {
+                        writeLog(
+                            "SessionRepository: proactiveRefresh network error " +
+                                "(attempt ${attempt + 1}/$REFRESH_MAX_ATTEMPTS)",
+                        )
+                        if (attempt >= REFRESH_MAX_ATTEMPTS - 1) {
+                            return@runSerializedRefresh AuthRefreshCoordinator.SerializedRefreshResult.Failure(
+                                unrecoverable = false,
+                            )
+                        }
+                        attempt++
+                        Thread.sleep(REFRESH_RETRY_BASE_MS * attempt)
+                        continue
+                    }
 
-                if (!result.isSuccessful || result.body() == null) {
-                    val code = result.code()
-                    result.errorBody()?.close()
-                    if (code == 401 || code == 403) {
-                        writeLog("SessionRepository: proactiveRefresh rejected ($code); clearing auth")
+                    if (!result.isSuccessful || result.body() == null) {
+                        val code = result.code()
+                        result.errorBody()?.close()
+                        if (code == 401 || code == 403) {
+                            writeLog("SessionRepository: proactiveRefresh rejected ($code); clearing auth")
+                            return@runSerializedRefresh AuthRefreshCoordinator.SerializedRefreshResult.Failure(
+                                unrecoverable = true,
+                            )
+                        }
+                        writeLog(
+                            "SessionRepository: proactiveRefresh transient http=$code " +
+                                "(attempt ${attempt + 1}/$REFRESH_MAX_ATTEMPTS)",
+                        )
+                        if (attempt >= REFRESH_MAX_ATTEMPTS - 1) {
+                            return@runSerializedRefresh AuthRefreshCoordinator.SerializedRefreshResult.Failure(
+                                unrecoverable = false,
+                            )
+                        }
+                        attempt++
+                        Thread.sleep(REFRESH_RETRY_BASE_MS * attempt)
+                        continue
+                    }
+
+                    val body = result.body()!!
+                    val newAccess = body.accessToken?.trim().orEmpty()
+                    val newRefresh = body.refreshToken?.trim().orEmpty()
+
+                    if (newAccess.isBlank()) {
+                        writeLog("SessionRepository: proactiveRefresh invalid body (blank access); clearing auth")
                         return@runSerializedRefresh AuthRefreshCoordinator.SerializedRefreshResult.Failure(
                             unrecoverable = true,
                         )
                     }
-                    writeLog("SessionRepository: proactiveRefresh transient http=$code")
-                    return@runSerializedRefresh AuthRefreshCoordinator.SerializedRefreshResult.Failure(
-                        unrecoverable = false,
-                    )
-                }
 
-                val body = result.body()!!
-                val newAccess = body.accessToken?.trim().orEmpty()
-                val newRefresh = body.refreshToken?.trim().orEmpty()
-
-                if (newAccess.isBlank()) {
-                    writeLog("SessionRepository: proactiveRefresh invalid body (blank access); clearing auth")
-                    return@runSerializedRefresh AuthRefreshCoordinator.SerializedRefreshResult.Failure(
-                        unrecoverable = true,
-                    )
+                    val resolvedRefresh = newRefresh.ifBlank { storedRefresh }
+                    runBlocking(Dispatchers.IO) {
+                        applyRefreshedTokens(
+                            accessToken = newAccess,
+                            refreshToken = resolvedRefresh,
+                            expiresInSeconds = body.expiresIn?.toLong(),
+                        )
+                    }
+                    authTokenStore.setSession(newAccess, resolvedRefresh)
+                    writeLog("SessionRepository: proactiveRefresh succeeded")
+                    return@runSerializedRefresh AuthRefreshCoordinator.SerializedRefreshResult.Success(Unit)
                 }
-
-                val resolvedRefresh = newRefresh.ifBlank { storedRefresh }
-                runBlocking(Dispatchers.IO) {
-                    applyRefreshedTokens(
-                        accessToken = newAccess,
-                        refreshToken = resolvedRefresh,
-                        expiresInSeconds = body.expiresIn?.toLong(),
-                    )
-                }
-                authTokenStore.setSession(newAccess, resolvedRefresh)
-                writeLog("SessionRepository: proactiveRefresh succeeded")
-                AuthRefreshCoordinator.SerializedRefreshResult.Success(Unit)
+                error("SessionRepository: proactiveRefresh exhausted retries without return")
             }
             when (slot) {
                 is AuthRefreshCoordinator.RefreshSlot.Follower -> {
@@ -305,7 +331,14 @@ class SessionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun clearAll() {
-        dataStore.edit { it.clear() }
+        val keepMarketingOnboardingDone = dataStore.data.first()[KEY_ONBOARDING_SEEN] == true
+        dataStore.edit { prefs ->
+            prefs.clear()
+            if (keepMarketingOnboardingDone) {
+                prefs[KEY_ONBOARDING_SEEN] = true
+            }
+        }
+        authTokenStore.clearSession()
     }
 
     private fun androidx.datastore.preferences.core.MutablePreferences.clearUserProfile() {
@@ -329,5 +362,8 @@ class SessionRepositoryImpl @Inject constructor(
         private val KEY_USER_FAMILY_NAME = stringPreferencesKey("user_family_name")
         private val KEY_USER_EMAIL = stringPreferencesKey("user_email")
         private val KEY_USER_PHOTO_URL = stringPreferencesKey("user_photo_url")
+
+        private const val REFRESH_MAX_ATTEMPTS = 3
+        private const val REFRESH_RETRY_BASE_MS = 250L
     }
 }

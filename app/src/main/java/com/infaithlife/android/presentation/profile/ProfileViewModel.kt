@@ -202,6 +202,7 @@ class ProfileViewModel @Inject constructor(
                             val entries = snap.verses.map { it.toListEntry() }
                             withFacets.copy(
                                 allSavedVerses = entries,
+                                latestSavedVerse = entries.firstOrNull(),
                                 savedVersesTotalCount = snap.serverTotal.coerceAtLeast(entries.size),
                                 allSavedVersesLoading = false,
                                 savedVersesError = null,
@@ -511,10 +512,17 @@ class ProfileViewModel @Inject constructor(
                     _events.send(ProfileEvent.SignedOut)
                 }
                 .onFailure { e ->
+                    val message = e.userMessage(appContext)
+                    val displayMessage =
+                        if (message.contains("deactiv", ignoreCase = true)) {
+                            appContext.getString(R.string.profile_delete_account_deactivated_message)
+                        } else {
+                            message
+                        }
                     _uiState.update {
                         it.copy(
                             deleteAccountInProgress = false,
-                            preferencesError = e.userMessage(appContext),
+                            preferencesError = displayMessage,
                         )
                     }
                 }

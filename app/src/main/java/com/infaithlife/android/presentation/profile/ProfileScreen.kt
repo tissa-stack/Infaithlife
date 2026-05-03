@@ -61,6 +61,7 @@ import com.infaithlife.android.domain.model.GoogleProfileSnapshot
 import com.infaithlife.android.presentation.popup.DestructiveConfirmationDialog
 import com.infaithlife.android.presentation.onboarding.OnboardingInter
 import com.infaithlife.android.ui.theme.InFaithTheme
+import com.infaithlife.android.util.writeLog
 
 private val SectionCardShape = RoundedCornerShape(12.dp)
 private val StatInnerShape = RoundedCornerShape(16.dp)
@@ -212,6 +213,7 @@ fun ProfileScreen(
     }
     val displayEmail = if (isGuest) "" else googleProfile.email
     val photoUrl = if (isGuest) null else googleProfile.photoUrl
+    writeLog("photoUrl: $photoUrl")
     val chaptersRead = (versesRead / 26).coerceAtLeast(0).coerceAtMost(1189)
     val journeyProgress = (chaptersRead / 1189f).coerceIn(0f, 1f)
     val groupedMenu = remember(profileMenuEntries) { profileMenuEntries.groupBy { it.section } }

@@ -146,32 +146,49 @@ class TokenRefreshInterceptor @Inject constructor(
     }
 
     private fun performRefresh(refreshToken: String): RefreshResult {
-        val refreshHttp = try {
-            tokenRefreshApi.refreshToken(TokenRefreshRequest(refreshToken = refreshToken)).execute()
-        } catch (e: Exception) {
-            return RefreshResult.TransientFailure(reason = "network_error:$e")
-        }
-
-        if (!refreshHttp.isSuccessful || refreshHttp.body() == null) {
-            val httpCode = refreshHttp.code()
-            refreshHttp.errorBody()?.close()
-            return if (httpCode == 401 || httpCode == 403) {
-                RefreshResult.Unrecoverable(reason = "http_$httpCode")
-            } else {
-                RefreshResult.TransientFailure(reason = "http_$httpCode")
+        var attempt = 0
+        while (true) {
+            val refreshHttp = try {
+                tokenRefreshApi.refreshToken(TokenRefreshRequest(refreshToken = refreshToken)).execute()
+            } catch (e: Exception) {
+                writeLog("TokenRefreshInterceptor: refresh network error (attempt ${attempt + 1}/$REFRESH_MAX_ATTEMPTS): $e")
+                if (attempt >= REFRESH_MAX_ATTEMPTS - 1) {
+                    return RefreshResult.TransientFailure(reason = "network_error:$e")
+                }
+                attempt++
+                Thread.sleep(REFRESH_RETRY_BASE_MS * attempt)
+                continue
             }
-        }
 
-        val body = refreshHttp.body()!!
-        val newAccess = body.accessToken?.trim().orEmpty()
-        if (newAccess.isBlank()) {
-            return RefreshResult.Unrecoverable(reason = "blank_access_token")
+            if (!refreshHttp.isSuccessful || refreshHttp.body() == null) {
+                val httpCode = refreshHttp.code()
+                refreshHttp.errorBody()?.close()
+                if (httpCode == 401 || httpCode == 403) {
+                    return RefreshResult.Unrecoverable(reason = "http_$httpCode")
+                }
+                writeLog(
+                    "TokenRefreshInterceptor: refresh transient http=$httpCode " +
+                        "(attempt ${attempt + 1}/$REFRESH_MAX_ATTEMPTS)",
+                )
+                if (attempt >= REFRESH_MAX_ATTEMPTS - 1) {
+                    return RefreshResult.TransientFailure(reason = "http_$httpCode")
+                }
+                attempt++
+                Thread.sleep(REFRESH_RETRY_BASE_MS * attempt)
+                continue
+            }
+
+            val body = refreshHttp.body()!!
+            val newAccess = body.accessToken?.trim().orEmpty()
+            if (newAccess.isBlank()) {
+                return RefreshResult.Unrecoverable(reason = "blank_access_token")
+            }
+            return RefreshResult.Success(
+                newAccessToken = newAccess,
+                newRefreshToken = body.refreshToken?.trim()?.takeIf { it.isNotBlank() },
+                expiresInSeconds = body.expiresIn?.toLong(),
+            )
         }
-        return RefreshResult.Success(
-            newAccessToken = newAccess,
-            newRefreshToken = body.refreshToken?.trim()?.takeIf { it.isNotBlank() },
-            expiresInSeconds = body.expiresIn?.toLong(),
-        )
     }
 
     private fun shouldRefreshForAuthFailure(response: Response): Boolean {
@@ -207,5 +224,10 @@ class TokenRefreshInterceptor @Inject constructor(
 
         data class Unrecoverable(val reason: String) : RefreshResult
         data class TransientFailure(val reason: String) : RefreshResult
+    }
+
+    private companion object {
+        private const val REFRESH_MAX_ATTEMPTS = 3
+        private const val REFRESH_RETRY_BASE_MS = 250L
     }
 }

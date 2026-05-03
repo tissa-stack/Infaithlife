@@ -52,6 +52,7 @@ import com.infaithlife.android.data.remote.dto.SavedVersesResponseDto
 import com.google.gson.Gson
 import com.google.gson.JsonElement
 import com.infaithlife.android.domain.repository.BibleRepository
+import com.infaithlife.android.util.writeLog
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -364,6 +365,10 @@ class BibleRepositoryImpl @Inject constructor(
         val id = verseId.trim()
         require(id.isNotEmpty()) { "verse_id required" }
         bibleApi.saveVerse(verseId = id, body = SaveVerseRequest(note = note))
+        // Profile / saved-verses UI observes Room; refresh cache so the new verse appears immediately.
+        syncUserSavedBibleContentToLocal().onFailure { e ->
+            writeLog("BibleRepository: saveVerse succeeded but syncUserSavedBibleContentToLocal failed: $e")
+        }
         Unit
     }
 

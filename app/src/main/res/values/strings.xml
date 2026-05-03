@@ -128,6 +128,7 @@
     <string name="profile_logout_failed">Could not reach the server to revoke your session. You have been signed out on this device.</string>
     <string name="profile_logout_confirm_title">Are you sure you want to logout?</string>
     <string name="profile_delete_account_confirm_title">Are you sure you want to delete your account?</string>
+    <string name="profile_delete_account_deactivated_message">Your account has been deactivated.</string>
     <string name="profile_dialog_cancel">Cancel</string>
     <string name="profile_dialog_delete">Delete</string>
     <string name="profile_edit_title">Edit profile</string>
