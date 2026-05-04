@@ -56,15 +56,9 @@ class PaywallViewModel @Inject constructor(
 
     fun subscribe(activity: Activity) {
         val pid = _selectedProductId.value ?: InFaithProductIds.YEARLY
-        viewModelScope.launch {
-            try {
-                _bannerError.value = null
-                iap.clearPendingNotice()
-                iap.purchaseWhenReady(activity, pid)
-            } catch (e: Exception) {
-                _bannerError.value = e.message ?: "Couldn't start purchase. Try again."
-            }
-        }
+        _bannerError.value = null
+        iap.clearPendingNotice()
+        iap.enqueuePurchaseWhenReady(activity, pid)
     }
 
     fun restorePurchases() {

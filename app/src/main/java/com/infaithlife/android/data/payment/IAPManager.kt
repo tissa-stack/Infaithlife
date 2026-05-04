@@ -184,6 +184,20 @@ class IAPManager @Inject constructor(
         writeLog("IAPManager: purchaseWhenReady timed out for $productId")
     }
 
+    /**
+     * Starts [purchaseWhenReady] on the manager scope so billing can continue after a UI
+     * (e.g. paywall sheet) that owns a short-lived ViewModel is torn down.
+     */
+    fun enqueuePurchaseWhenReady(activity: Activity, productId: String, maxWaitMs: Long = 15_000L) {
+        scope.launch {
+            try {
+                purchaseWhenReady(activity, productId, maxWaitMs)
+            } catch (e: Exception) {
+                writeLog("IAPManager: enqueuePurchaseWhenReady failed ${e.message}")
+            }
+        }
+    }
+
     suspend fun purchase(activity: Activity, productId: String) {
         if (!billingClient.isReady) return
         val product = _products.value.firstOrNull { it.productId == productId } ?: return

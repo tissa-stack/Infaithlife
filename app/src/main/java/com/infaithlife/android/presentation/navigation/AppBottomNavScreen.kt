@@ -1492,6 +1492,7 @@ fun AppBottomNavScreen(
                     PaywallScreen(
                         viewModel = paywallVm,
                         welcomeName = homeUi.greetingName,
+                        onDismissSheet = { shellViewModel.dismissPaywall() },
                     )
                 }
             }
