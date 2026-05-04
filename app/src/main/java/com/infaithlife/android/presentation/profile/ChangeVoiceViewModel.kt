@@ -27,7 +27,8 @@ data class ChangeVoiceUiState(
 )
 
 sealed interface ChangeVoiceEvent {
-    data object Saved : ChangeVoiceEvent
+    /** [maleVoiceComingSoon] is true when the saved preference is male (audio not yet available). */
+    data class Saved(val maleVoiceComingSoon: Boolean) : ChangeVoiceEvent
 }
 
 @HiltViewModel
@@ -95,7 +96,10 @@ class ChangeVoiceViewModel @Inject constructor(
                             selectedVoice = updated.voiceGender?.ifBlank { null } ?: it.selectedVoice,
                         )
                     }
-                    _events.send(ChangeVoiceEvent.Saved)
+                    val savedGender =
+                        updated.voiceGender?.ifBlank { null } ?: snap.selectedVoice
+                    val maleComingSoon = savedGender.equals("male", ignoreCase = true)
+                    _events.send(ChangeVoiceEvent.Saved(maleVoiceComingSoon = maleComingSoon))
                 }
                 .onFailure { e ->
                     _uiState.update {

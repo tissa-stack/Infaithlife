@@ -149,6 +149,7 @@
     <string name="profile_change_voice_male">Male</string>
     <string name="profile_change_voice_female">Female</string>
     <string name="profile_change_voice_info">Changing the voice will apply to alarm and prayers</string>
+    <string name="profile_change_voice_male_coming_soon">Male voice audio is coming soon. We\'ve saved your preference.</string>
     <string name="profile_privacy_title">Privacy Settings</string>
     <string name="profile_privacy_subtitle">Manage your data</string>
     <string name="profile_privacy_data_analytics">Data &amp; Analytics</string>

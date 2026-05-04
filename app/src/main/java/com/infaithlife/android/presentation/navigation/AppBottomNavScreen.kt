@@ -747,7 +747,16 @@ fun AppBottomNavScreen(
     LaunchedEffect(changeVoiceViewModel) {
         changeVoiceViewModel.events.collect { event ->
             when (event) {
-                ChangeVoiceEvent.Saved -> showChangeVoice = false
+                is ChangeVoiceEvent.Saved -> {
+                    if (event.maleVoiceComingSoon) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.profile_change_voice_male_coming_soon),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                    showChangeVoice = false
+                }
             }
         }
     }
