@@ -111,6 +111,7 @@ fun BiblePlaybackSpeedSheetContent(
                 trackHeight = 3.dp,
                 thumbRadius = 7.dp
             )
+
             SpeedStepButton(
                 isMinus = false,
                 onClick = {
