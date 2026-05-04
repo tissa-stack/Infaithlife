@@ -749,6 +749,63 @@ fun AppBottomNavScreen(
         }
     }
 
+    // Profile uses overlay flags (not NavController); system back must pop these instead of exiting the app.
+    val profileInnerScreensOpen =
+        selectedTab == BottomTab.Profile &&
+            !isGuest &&
+            (
+                showEditProfile ||
+                    showChangeVoice ||
+                    showPrivacySettings ||
+                    showHelpSupport ||
+                    showAbout ||
+                    showSavedVerses ||
+                    (showPrayerJournal && prayerJournalFromProfile)
+                )
+    BackHandler(
+        enabled = profileInnerScreensOpen && !interceptBackToBackground && !showCalendar,
+    ) {
+        when {
+            showSavedVerses && profileUi.openCollectionDetail != null -> {
+                profileViewModel.closeCollectionDetail()
+                if (homeLaunchedSavedVersesFlow) {
+                    showSavedVerses = false
+                    showAllSavedVerses = false
+                    homeLaunchedSavedVersesFlow = false
+                    selectedTab = BottomTab.Home
+                }
+            }
+            showSavedVerses && showAllSavedVerses -> {
+                if (homeLaunchedSavedVersesFlow) {
+                    showSavedVerses = false
+                    showAllSavedVerses = false
+                    homeLaunchedSavedVersesFlow = false
+                    selectedTab = BottomTab.Home
+                } else {
+                    showAllSavedVerses = false
+                }
+            }
+            showSavedVerses -> {
+                showSavedVerses = false
+                showAllSavedVerses = false
+                if (homeLaunchedSavedVersesFlow) {
+                    homeLaunchedSavedVersesFlow = false
+                    selectedTab = BottomTab.Home
+                }
+            }
+            showAbout && aboutLegalKey != null -> aboutLegalKey = null
+            showAbout -> showAbout = false
+            showHelpSupport -> showHelpSupport = false
+            showPrivacySettings -> showPrivacySettings = false
+            showChangeVoice -> showChangeVoice = false
+            showEditProfile -> showEditProfile = false
+            showPrayerJournal && prayerJournalFromProfile -> {
+                showPrayerJournal = false
+                prayerJournalFromProfile = false
+            }
+        }
+    }
+
     val miniBarVisible = listenSessionActive
     val miniBarProgress = if (bibleAudioDurationMs > 0L) {
         (bibleAudioPositionMs.toFloat() / bibleAudioDurationMs.toFloat()).coerceIn(0f, 1f)
