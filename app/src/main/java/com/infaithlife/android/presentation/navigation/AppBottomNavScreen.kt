@@ -756,10 +756,11 @@ fun AppBottomNavScreen(
         if (!showAbout) aboutLegalKey = null
     }
 
-    // While sleep timer is active, device back should background the app from anywhere in the
-    // main shell so playback keeps running and mini-bar session remains intact on return.
+    // While a Bible listen session exists (mini-bar) or the sleep timer is active, device back
+    // should background the app from anywhere in the main shell instead of finishing the
+    // activity — otherwise [BibleBooksViewModel.onCleared] releases ExoPlayer and playback stops.
     // Calendar overlay: back returns to Home instead of leaving the app.
-    val interceptBackToBackground = bibleTimerRunning
+    val interceptBackToBackground = bibleTimerRunning || listenSessionActive
     BackHandler(enabled = showCalendar || interceptBackToBackground) {
         if (showCalendar) {
             showCalendar = false
