@@ -176,17 +176,17 @@ private fun SpeedPresetColumn(
             modifier = Modifier
                 .width(52.dp)
                 .height(40.dp)
-                .clip(RoundedCornerShape(12.dp))
                 .then(
-                    if (selected) Modifier.background(primary)
+                    if (selected) Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(primary)
                     else Modifier
                         .border(
                             width = 1.dp,
-                            color = if (isDark) onSurface.copy(alpha = 0.85f) else primary.copy(
-                                alpha = 0.55f
-                            ),
+                            color = if (isDark) onSurface.copy(alpha = 0.85f) else primary.copy(alpha = 0.55f),
                             shape = RoundedCornerShape(10.dp)
                         )
+                        .clip(RoundedCornerShape(10.dp))
                         .background(
                             if (isDark) Color.Transparent else MaterialTheme.colorScheme.surface
                         )
