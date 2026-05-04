@@ -3,6 +3,7 @@ package com.infaithlife.android.presentation.home
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -198,7 +199,7 @@ fun HomeScreenContent(
                         start = horizontalPadding,
                         end = horizontalPadding,
                         top = topPadding,
-                        bottom = 24.dp + contentBottomPadding
+                        bottom = 8.dp + contentBottomPadding
                     ),
                 verticalArrangement = Arrangement.spacedBy(sectionSpacing)
             ) {
@@ -609,56 +610,76 @@ private fun DailyPromiseCard(
                             shape = RoundedCornerShape(8.dp),
                         )
                     } else {
-                        Button(
-                            onClick = {
-                                val player = mediaPlayer ?: return@Button
-                                if (isAudioPlaying) {
-                                    pendingPlayRequest = false
-                                    runCatching { player.pause() }
-                                    isAudioPlaying = false
-                                } else {
-                                    if (isAudioPrepared) {
-                                        runCatching { player.start() }
-                                            .onSuccess { isAudioPlaying = true }
-                                            .onFailure { isAudioPlaying = false }
-                                    } else {
-                                        pendingPlayRequest = true
-                                        isAudioBuffering = true
-                                    }
-                                }
-                            },
+                        Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .widthIn(min = 0.dp)
                                 .height(41.dp),
-                            enabled = hasAudio,
-                            shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = primary,
-                                contentColor = onPrimary,
-                                disabledContainerColor = primary.copy(alpha = 0.35f),
-                                disabledContentColor = onPrimary.copy(alpha = 0.6f),
-                            ),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
                         ) {
-                            Icon(
-                                painter = painterResource(if (isAudioPlaying) R.drawable.ic_pause else R.drawable.ic_play),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = onPrimary
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = when {
-                                    isAudioPlaying -> stringResource(R.string.home_pause)
-                                    isAudioBuffering -> stringResource(R.string.home_play)
-                                    else -> stringResource(R.string.home_play)
+                            Button(
+                                onClick = {
+                                    val player = mediaPlayer ?: return@Button
+                                    if (isAudioPlaying) {
+                                        pendingPlayRequest = false
+                                        runCatching { player.pause() }
+                                        isAudioPlaying = false
+                                    } else {
+                                        if (isAudioPrepared) {
+                                            runCatching { player.start() }
+                                                .onSuccess { isAudioPlaying = true }
+                                                .onFailure { isAudioPlaying = false }
+                                        } else {
+                                            pendingPlayRequest = true
+                                            isAudioBuffering = true
+                                        }
+                                    }
                                 },
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontFamily = OnboardingInter,
-                                    fontWeight = FontWeight.Bold
+                                modifier = Modifier.fillMaxSize(),
+                                enabled = hasAudio,
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = primary,
+                                    contentColor = onPrimary,
+                                    disabledContainerColor = primary.copy(alpha = 0.35f),
+                                    disabledContentColor = onPrimary.copy(alpha = 0.6f),
+                                ),
+                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(
+                                        if (isAudioPlaying) R.drawable.ic_pause else R.drawable.ic_play,
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = onPrimary,
                                 )
-                            )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = when {
+                                        isAudioPlaying -> stringResource(R.string.home_pause)
+                                        isAudioBuffering -> stringResource(R.string.home_play)
+                                        else -> stringResource(R.string.home_play)
+                                    },
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = OnboardingInter,
+                                        fontWeight = FontWeight.Bold,
+                                    ),
+                                )
+                            }
+                            if (!hasAudio) {
+                                Spacer(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.home_daily_verse_no_audio),
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        },
+                                )
+                            }
                         }
                     }
                     OutlinedButton(

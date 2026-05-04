@@ -768,7 +768,7 @@ fun BibleScreen(
                         start = horizontalPad,
                         end = horizontalPad,
                         top = verticalPad + statusBarsTopPadding,
-                        bottom = verticalPad,
+                        bottom = 8.dp,
                     )
             ) {
             Row(
@@ -870,7 +870,7 @@ fun BibleScreen(
                                 Spacer(modifier = Modifier.height(afterToggleGap))
                                 LazyColumn(
                                     modifier = Modifier
-                                        .weight(1f)
+                                        .weight(1f, fill = false)
                                         .fillMaxWidth(),
                                     contentPadding = PaddingValues(bottom = contentBottomPadding),
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -935,9 +935,11 @@ fun BibleScreen(
 
                         else -> {
                             LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f, fill = false),
                                 contentPadding = PaddingValues(bottom = contentBottomPadding),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 items(
                                     chaptersForUi,

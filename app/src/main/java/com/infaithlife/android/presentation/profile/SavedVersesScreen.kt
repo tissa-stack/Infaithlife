@@ -113,7 +113,7 @@ fun SavedVersesScreen(
                 start = 24.dp,
                 end = 24.dp,
                 top = 28.dp + statusBarsTopPadding,
-                bottom = 28.dp + contentBottomPadding,
+                bottom = 8.dp + contentBottomPadding,
             )
     ) {
         Row(

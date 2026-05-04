@@ -53,6 +53,6 @@ fun SelectBibleScreenShimmer(
                 shape = RoundedCornerShape(16.dp)
             )
         }
-        Spacer(modifier = Modifier.height(28.dp + contentBottomPadding))
+        Spacer(modifier = Modifier.height(8.dp + contentBottomPadding))
     }
 }

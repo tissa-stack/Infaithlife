@@ -136,7 +136,7 @@ fun BibleCarModeScreen(
                 start = 20.dp,
                 end = 20.dp,
                 top = 12.dp,
-                bottom = 48.dp + contentBottomPadding,
+                bottom = 16.dp + contentBottomPadding,
             ),
         ) {
             item(key = "car_close") {

@@ -389,7 +389,7 @@ fun AllSavedVersesScreen(
                     .padding(horizontal = headerPadH),
                 verticalArrangement = Arrangement.spacedBy(if (tightVertical) 10.dp else 14.dp),
                 contentPadding = PaddingValues(
-                    bottom = (if (tightVertical) 12.dp else 24.dp) + contentBottomPadding
+                    bottom = (if (tightVertical) 4.dp else 8.dp) + contentBottomPadding
                 )
             ) {
                 if (showShimmer) {

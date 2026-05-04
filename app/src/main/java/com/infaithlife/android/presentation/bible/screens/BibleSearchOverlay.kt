@@ -150,7 +150,7 @@ fun BibleSearchOverlayContent(
                     start = 20.dp,
                     end = 20.dp,
                     top = 16.dp + statusBarsTopPadding,
-                    bottom = 16.dp + contentBottomPadding,
+                    bottom = 8.dp + contentBottomPadding,
                 )
         ) {
             Row(

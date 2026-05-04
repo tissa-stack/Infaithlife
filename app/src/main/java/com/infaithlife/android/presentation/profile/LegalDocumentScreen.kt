@@ -86,7 +86,7 @@ fun LegalDocumentScreen(
                 start = 24.dp,
                 end = 24.dp,
                 top = 30.dp + statusBarsTopPadding,
-                bottom = 30.dp + contentBottomPadding,
+                bottom = 10.dp + contentBottomPadding,
             )
     ) {
         Row(

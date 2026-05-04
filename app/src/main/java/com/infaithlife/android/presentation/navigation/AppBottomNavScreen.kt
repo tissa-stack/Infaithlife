@@ -163,11 +163,11 @@ private enum class BottomTab(
 }
 
 /**
- * Extra padding inside scrollable content so the last item is not flush against the layout edge.
- * [Scaffold] content [PaddingValues] already reserve space above the bottom pill nav + optional mini player,
- * so this must stay small to avoid double-counting.
+ * Extra padding for scrollable content **inside** the area already inset by [Scaffold] content padding
+ * (which clears the pill nav + optional mini player). Keep at **0** so lists sit close to the nav bar;
+ * use small per-screen padding only where the last row would otherwise touch the bar edge.
  */
-private val ShellScrollContentBottomInset = 16.dp
+private val ShellScrollContentBottomInset = 0.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -847,46 +847,50 @@ fun AppBottomNavScreen(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 15.dp)
-                    .navigationBarsPadding(),
-            ) {
-                AnimatedVisibility(
-                    visible = miniBarVisible,
-                    enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
-                    exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(),
+            // Journal is full-screen over content; keeping the tab bar slot reserves a tall
+            // [innerPadding.bottom] so a large empty band sits above the IME. Hide bar while open.
+            if (!showPrayerJournal) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 15.dp)
+                        .navigationBarsPadding(),
                 ) {
-                    AudioMiniBar(
-                        title = miniPlayerTitle.ifBlank { "Bible Audio" },
-                        subtitle = miniPlayerSubtitle,
-                        progress = miniBarProgress,
-                        isPlaying = bibleAudioIsPlaying,
-                        onTap = {
-                            val bookNumber = bibleUi.audioBookNumber ?: return@AudioMiniBar
-                            val chapter = bibleUi.audioChapterNumber ?: return@AudioMiniBar
-                            val bookName = bibleUi.books.firstOrNull { it.sortOrder == bookNumber }?.name ?: "Bible"
-                            val resumePositionMs = bibleBooksViewModel.currentAudioPositionMs()
-                            pendingHomeChapterJump = null
-                            pendingHomeListenJump = HomeListenJump(
-                                bookName = bookName,
-                                chapterNumber = chapter,
-                                resumePositionMs = resumePositionMs,
-                            )
-                            homeLaunchedBibleFlow = false
-                            selectedTab = BottomTab.Bible
-                        },
-                        onPlayPause = { bibleBooksViewModel.toggleMiniBarPlayPause() },
-                        onStop = {
-                            bibleBooksViewModel.stopAudio(
-                                clearCurrentChapterResume = !keepResumeAfterMiniBarClose
-                            )
-                        },
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
-                }
-                Card(
+                    AnimatedVisibility(
+                        visible = miniBarVisible,
+                        enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
+                        exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(),
+                    ) {
+                        AudioMiniBar(
+                            title = miniPlayerTitle.ifBlank { "Bible Audio" },
+                            subtitle = miniPlayerSubtitle,
+                            progress = miniBarProgress,
+                            isPlaying = bibleAudioIsPlaying,
+                            onTap = {
+                                val bookNumber = bibleUi.audioBookNumber ?: return@AudioMiniBar
+                                val chapter = bibleUi.audioChapterNumber ?: return@AudioMiniBar
+                                val bookName =
+                                    bibleUi.books.firstOrNull { it.sortOrder == bookNumber }?.name ?: "Bible"
+                                val resumePositionMs = bibleBooksViewModel.currentAudioPositionMs()
+                                pendingHomeChapterJump = null
+                                pendingHomeListenJump = HomeListenJump(
+                                    bookName = bookName,
+                                    chapterNumber = chapter,
+                                    resumePositionMs = resumePositionMs,
+                                )
+                                homeLaunchedBibleFlow = false
+                                selectedTab = BottomTab.Bible
+                            },
+                            onPlayPause = { bibleBooksViewModel.toggleMiniBarPlayPause() },
+                            onStop = {
+                                bibleBooksViewModel.stopAudio(
+                                    clearCurrentChapterResume = !keepResumeAfterMiniBarClose
+                                )
+                            },
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
+                    Card(
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(40.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -965,6 +969,7 @@ fun AppBottomNavScreen(
                         }
                     }
                 }
+            }
             }
         }
     ) { innerPadding ->

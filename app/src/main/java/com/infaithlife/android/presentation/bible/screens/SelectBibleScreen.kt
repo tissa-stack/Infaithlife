@@ -191,7 +191,7 @@ private fun SelectBibleScreenContent(
                             LazyColumn(
                                 state = listState,
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(bottom = 28.dp + contentBottomPadding)
+                                contentPadding = PaddingValues(bottom = 8.dp + contentBottomPadding)
                             ) {
                                 item { Spacer(modifier = Modifier.height(20.dp)) }
                                 item {

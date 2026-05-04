@@ -400,7 +400,7 @@ fun EditProfileScreen(
                     start = 20.dp,
                     end = 20.dp,
                     top = 14.dp + statusBarsTopPadding,
-                    bottom = 14.dp + contentBottomPadding,
+                    bottom = 8.dp + contentBottomPadding,
                 ),
         ) {
                 if (shouldShimmer) {

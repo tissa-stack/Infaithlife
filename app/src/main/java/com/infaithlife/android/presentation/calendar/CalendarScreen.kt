@@ -136,7 +136,7 @@ private fun CalendarContent(
                 start = horizontalPad,
                 end = horizontalPad,
                 top = 16.dp + statusBarsTopPadding,
-                bottom = 16.dp + contentBottomPadding,
+                bottom = 8.dp + contentBottomPadding,
             )
     ) {
         Text(

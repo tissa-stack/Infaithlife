@@ -62,7 +62,7 @@ fun HomeScreenShimmer(
                     start = 20.dp,
                     end = 20.dp,
                     top = 8.dp,
-                    bottom = 24.dp + contentBottomPadding
+                    bottom = 8.dp + contentBottomPadding
                 ),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -55,7 +56,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.infaithlife.android.R
 import com.infaithlife.android.domain.model.JournalEntry
@@ -152,11 +152,12 @@ fun PrayerJournalScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .navigationBarsPadding()
                 .padding(
                     start = 20.dp,
                     end = 20.dp,
                     top = 16.dp + statusBarsTopPadding,
-                    bottom = 16.dp + contentBottomPadding,
+                    bottom = 8.dp + contentBottomPadding,
                 ),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -231,7 +232,8 @@ fun PrayerJournalScreen(
             contentColor = Color.White,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 24.dp, bottom = 24.dp + contentBottomPadding),
+                .navigationBarsPadding()
+                .padding(end = 24.dp, bottom = 12.dp + contentBottomPadding),
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_plus),
@@ -355,7 +357,8 @@ private fun PrayerJournalEditor(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding(),
     ) {
         Column(
             modifier = Modifier
@@ -364,7 +367,7 @@ private fun PrayerJournalEditor(
                     start = 20.dp,
                     end = 20.dp,
                     top = 16.dp + statusBarsTopPadding,
-                    bottom = 16.dp + contentBottomPadding,
+                    bottom = 8.dp + contentBottomPadding,
                 ),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -398,10 +401,12 @@ private fun PrayerJournalEditor(
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
+            // Do not use [ColumnScope.weight] here: it forces this column to fill all space below the
+            // toolbar, so the scroll viewport becomes a tall empty band above the IME. Wrap content
+            // height instead; [verticalScroll] still allows long entries to scroll when needed.
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
-                    .weight(1f, fill = true)
                     .fillMaxWidth()
                     .imePadding()
                     .verticalScroll(editorScrollState),
@@ -596,7 +601,7 @@ private fun PrayerJournalEditor(
                         focusedContainerColor = MaterialTheme.colorScheme.surface,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                     ),
-                    minLines = 8,
+                    minLines = 3,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(16.dp))

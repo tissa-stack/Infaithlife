@@ -157,7 +157,7 @@ private fun NotificationContent(
                             .weight(1f)
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp)
-                            .padding(top = 24.dp, bottom = 24.dp + contentBottomPadding),
+                            .padding(top = 24.dp, bottom = 8.dp + contentBottomPadding),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -198,7 +198,7 @@ private fun NotificationContent(
                                     .fillMaxWidth()
                                     .padding(
                                         top = 24.dp,
-                                        bottom = 24.dp + contentBottomPadding,
+                                        bottom = 8.dp + contentBottomPadding,
                                     ),
                             )
                         }
@@ -208,7 +208,7 @@ private fun NotificationContent(
                                     .fillMaxSize()
                                     .padding(
                                         top = 24.dp,
-                                        bottom = 24.dp + contentBottomPadding,
+                                        bottom = 8.dp + contentBottomPadding,
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {

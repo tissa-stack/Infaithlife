@@ -120,7 +120,7 @@ private fun NotificationDetailScreenContent(
                                 start = 20.dp,
                                 end = 20.dp,
                                 top = 24.dp,
-                                bottom = 24.dp + contentBottomPadding,
+                                bottom = 8.dp + contentBottomPadding,
                             ),
                     )
                 }
@@ -312,7 +312,7 @@ private fun NotificationDetailShimmer(contentBottomPadding: Dp = 0.dp) {
                 start = 16.dp,
                 end = 16.dp,
                 top = 12.dp,
-                bottom = 12.dp + contentBottomPadding,
+                bottom = 8.dp + contentBottomPadding,
             ),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {

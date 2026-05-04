@@ -89,7 +89,7 @@ fun BlessedMomentsScreen(
                     bottom = 16.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(bottom = 12.dp + contentBottomPadding),
+            contentPadding = PaddingValues(bottom = 4.dp + contentBottomPadding),
         ) {
             item {
                 Text(
