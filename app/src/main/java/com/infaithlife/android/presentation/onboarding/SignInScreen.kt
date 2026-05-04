@@ -124,7 +124,7 @@ fun SignInScreen(
 
     Surface(
         modifier = modifier.fillMaxSize(),
-        color = if (isDark) OnboardingBackgroundDark else OnboardingBackgroundLight
+        color = if (isDark) OnboardingBackgroundDark else MaterialTheme.colorScheme.background
     ) {
         BoxWithConstraints(
             modifier = Modifier

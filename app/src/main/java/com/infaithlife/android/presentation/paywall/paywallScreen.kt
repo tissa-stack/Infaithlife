@@ -62,12 +62,12 @@ import com.infaithlife.android.ui.theme.AlertDestructive
 import com.infaithlife.android.ui.theme.IconFill
 import com.infaithlife.android.ui.theme.InFaithTheme
 import com.infaithlife.android.ui.theme.OnboardingBackgroundDark
-import com.infaithlife.android.ui.theme.OnboardingBackgroundLight
 
 @Composable
 fun PaywallScreen(
     viewModel: PaywallViewModel,
     welcomeName: String,
+    onDismissSheet: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -124,7 +124,10 @@ fun PaywallScreen(
         bannerError = bannerError,
         pendingNotice = pendingNotice,
         onSelectProduct = { viewModel.selectProduct(it) },
-        onSubscribe = { activity?.let { viewModel.subscribe(it) } },
+        onSubscribe = {
+            activity?.let { viewModel.subscribe(it) }
+            onDismissSheet()
+        },
         onRestorePurchases = { viewModel.restorePurchases() },
         isSubscribeEnabled = activity != null,
         modifier = modifier,
@@ -152,12 +155,13 @@ fun PaywallScreenContent(
     val isDark = isSystemInDarkTheme()
     val gradientColors =
         if (isDark) {
-            listOf(OnboardingBackgroundDark, Color(0xFF2A2220))
+            listOf(Color(0xFF2A2220), OnboardingBackgroundDark)
         } else {
+            // Top/bottom reversed vs earlier mock: deeper peach at top, lightest cream at bottom.
             listOf(
-                Color(0xFFFFF6F0),
-                Color(0xFFFFE8D8),
                 Color(0xFFFFD4BC),
+                Color(0xFFFFE8D8),
+                Color(0xFFFFF6F0),
             )
         }
 
