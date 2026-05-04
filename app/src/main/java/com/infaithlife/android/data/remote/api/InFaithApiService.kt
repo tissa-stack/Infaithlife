@@ -8,7 +8,9 @@ import com.infaithlife.android.data.remote.dto.EngagementShareRequestDto
 import com.infaithlife.android.data.remote.dto.EngagementViewRequestDto
 import com.infaithlife.android.data.remote.dto.FaqItemDto
 import com.infaithlife.android.data.remote.dto.GuestTokenResponse
+import com.infaithlife.android.data.remote.dto.IapTransactionRequestDto
 import com.infaithlife.android.data.remote.dto.InterestCatalogEntryDto
+import com.infaithlife.android.data.remote.dto.MeIapResponseDto
 import com.infaithlife.android.data.remote.dto.LogoutRequest
 import com.infaithlife.android.data.remote.dto.LogoutResponse
 import com.infaithlife.android.data.remote.dto.OauthLoginRequest
@@ -80,6 +82,12 @@ interface InFaithApiService {
 
     @GET("api/v1/users/me")
     suspend fun getMyProfile(): UserProfileResponseDto
+
+    @GET("api/v1/me/iap")
+    suspend fun getMeIap(): MeIapResponseDto
+
+    @POST("api/v1/iap/transaction")
+    suspend fun postIapTransaction(@Body body: IapTransactionRequestDto): okhttp3.ResponseBody
 
     @PUT("api/v1/users/me")
     suspend fun updateMyProfile(@Body body: UpdateMyProfileRequestDto): UserProfileResponseDto

@@ -14,6 +14,7 @@ import com.infaithlife.android.data.models.BibleChapter
 import com.infaithlife.android.data.models.BibleChapterDetail
 import com.infaithlife.android.data.models.BibleVerseTiming
 import com.infaithlife.android.data.bible.BiblePlaybackForegroundService
+import com.infaithlife.android.data.payment.SubscriptionEntitlementRepository
 import com.infaithlife.android.domain.repository.BibleRepository
 import com.infaithlife.android.domain.repository.EngagementRepository
 import com.infaithlife.android.presentation.bible.audio.BibleAudioPlayer
@@ -25,9 +26,12 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -90,6 +94,7 @@ class BibleBooksViewModel @Inject constructor(
     private val engagementRepository: EngagementRepository,
     @ApplicationContext private val appContext: Context,
     private val dataStore: DataStore<Preferences>,
+    private val subscriptionEntitlementRepository: SubscriptionEntitlementRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BibleBooksUiState())
@@ -160,6 +165,12 @@ class BibleBooksViewModel @Inject constructor(
 
     private val engagementViewJobs = CopyOnWriteArrayList<Job>()
 
+    private val _audioPreviewEnded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val audioPreviewEnded: SharedFlow<Unit> = _audioPreviewEnded.asSharedFlow()
+
+    private var previewGateSessionKey: String? = null
+    private var previewGateEmitted: Boolean = false
+
     /** LRU by access order — bounded so long browsing sessions do not grow without limit. */
     private val chapterAudioCache =
         object : LinkedHashMap<String, CachedChapterAudio>(
@@ -206,6 +217,35 @@ class BibleBooksViewModel @Inject constructor(
             }.collect { (positionMs, durationMs, speed) ->
                 persistPlaybackMemory(positionMs, durationMs, speed)
             }
+        }
+        viewModelScope.launch {
+            combine(
+                audioPositionMs,
+                subscriptionEntitlementRepository.hasFullAudio,
+                _uiState,
+            ) { pos, full, state -> Triple(pos, full, state) }
+                .collect { (positionMs, fullAudio, state) ->
+                    if (fullAudio) return@collect
+                    val v = booksCacheVersion ?: return@collect
+                    val bn = state.audioBookNumber ?: return@collect
+                    val cn = state.audioChapterNumber ?: return@collect
+                    val key = "$v|$bn|$cn"
+                    if (key != previewGateSessionKey) {
+                        previewGateSessionKey = key
+                        previewGateEmitted = false
+                    }
+                    val endV1 = state.verseTimings.firstOrNull { it.verseNumber == 1 }?.endMs
+                        ?: return@collect
+                    if (positionMs < endV1 - 400L) {
+                        previewGateEmitted = false
+                        return@collect
+                    }
+                    if (!previewGateEmitted && positionMs >= endV1) {
+                        previewGateEmitted = true
+                        audioPlayer.pause()
+                        _audioPreviewEnded.emit(Unit)
+                    }
+                }
         }
     }
 

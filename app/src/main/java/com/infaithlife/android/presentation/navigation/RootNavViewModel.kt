@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.data.auth.SessionCallThrottle
 import com.infaithlife.android.data.auth.SessionEventBus
+import com.infaithlife.android.data.payment.IAPManager
+import com.infaithlife.android.data.payment.SubscriptionEntitlementRepository
 import com.infaithlife.android.data.local.UserActivityCache
 import com.infaithlife.android.domain.model.AppStartDestination
 import com.infaithlife.android.domain.model.GoogleProfileSnapshot
@@ -14,6 +16,7 @@ import com.infaithlife.android.domain.repository.UserActivityRepository
 import com.infaithlife.android.domain.repository.UserProfileRepository
 import com.infaithlife.android.util.writeLog
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +26,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
@@ -35,6 +39,8 @@ class RootNavViewModel @Inject constructor(
     private val userActivityRepository: UserActivityRepository,
     private val userActivityCache: UserActivityCache,
     private val sessionCallThrottle: SessionCallThrottle,
+    private val iapManager: IAPManager,
+    private val subscriptionEntitlementRepository: SubscriptionEntitlementRepository,
 ) : ViewModel() {
     @Volatile
     private var hydrated = false
@@ -82,6 +88,10 @@ class RootNavViewModel @Inject constructor(
             }
             writeLog("RootNavViewModel: app foregrounded, proactive refresh")
             sessionRepository.proactiveRefresh()
+            withContext(Dispatchers.IO) {
+                iapManager.refreshEntitlements()
+            }
+            subscriptionEntitlementRepository.refreshFromServer()
         }
     }
 

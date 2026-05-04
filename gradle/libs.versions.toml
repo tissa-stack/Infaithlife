@@ -28,8 +28,10 @@ paging = "3.3.6"
 room = "2.7.1"
 googleServices = "4.4.2"
 firebaseBom = "33.7.0"
+billing = "7.1.1"
 
 [libraries]
+billing-ktx = { group = "com.android.billingclient", name = "billing-ktx", version.ref = "billing" }
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging-ktx" }
 

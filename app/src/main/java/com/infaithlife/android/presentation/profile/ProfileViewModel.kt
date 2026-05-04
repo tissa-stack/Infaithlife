@@ -15,6 +15,7 @@ import com.infaithlife.android.domain.repository.BibleRepository
 import com.infaithlife.android.domain.repository.SessionRepository
 import com.infaithlife.android.domain.repository.UserActivityRepository
 import com.infaithlife.android.domain.repository.UserPreferencesRepository
+import com.infaithlife.android.data.payment.SubscriptionEntitlementRepository
 import com.infaithlife.android.domain.repository.UserProfileRepository
 import com.infaithlife.android.data.models.BibleCollection
 import com.infaithlife.android.data.models.SavedVerse
@@ -60,6 +61,7 @@ class ProfileViewModel @Inject constructor(
     private val verseCollectionsLocalStore: VerseCollectionsLocalStore,
     private val profileOfflineContentCache: ProfileOfflineContentCache,
     private val sessionCallThrottle: SessionCallThrottle,
+    private val subscriptionEntitlementRepository: SubscriptionEntitlementRepository,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -651,6 +653,10 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun toggleSavedVersePlayback(verseId: String) {
+        if (!subscriptionEntitlementRepository.hasFullAudio.value) {
+            viewModelScope.launch { _events.send(ProfileEvent.ShowPaywall) }
+            return
+        }
         val audio = _uiState.value.savedVerseAudio[verseId]
         if (audio?.loading == true) return
         val url = audio?.url
@@ -1094,6 +1100,7 @@ data class ProfileUiState(
 
 sealed interface ProfileEvent {
     data object SignedOut : ProfileEvent
+    data object ShowPaywall : ProfileEvent
 }
 
 data class SavedVerseAudioUiState(

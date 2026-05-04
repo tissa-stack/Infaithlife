@@ -2,6 +2,7 @@ package com.infaithlife.android.data.repository
 
 import com.infaithlife.android.data.auth.AuthTokenStore
 import com.infaithlife.android.data.local.db.InFaithDatabase
+import com.infaithlife.android.data.payment.IAPManager
 import com.infaithlife.android.data.remote.api.InFaithApiService
 import com.infaithlife.android.data.remote.dto.LogoutRequest
 import com.infaithlife.android.data.remote.dto.OauthLoginRequest
@@ -18,6 +19,7 @@ class AuthRepositoryImpl @Inject constructor(
     private val authTokenStore: AuthTokenStore,
     private val sessionRepository: SessionRepository,
     private val database: InFaithDatabase,
+    private val iapManager: IAPManager,
 ) : AuthRepository {
     private suspend fun clearLocalUserData() {
         authTokenStore.clearSession()
@@ -27,6 +29,7 @@ class AuthRepositoryImpl @Inject constructor(
         // Session-scoped cache only. Offline Bible text uses a separate Room DB + identity
         // store (`infaith_offline_identity`) so downloads stay per-account and survive logout.
         runCatching { database.clearAllTables() }
+        iapManager.resetForSignOut()
     }
 
     override suspend fun signInWithGoogleIdToken(

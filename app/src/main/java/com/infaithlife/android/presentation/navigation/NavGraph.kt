@@ -114,10 +114,11 @@ fun InFaithNavHost(
             val homeVm: HomeViewModel = hiltViewModel(entry)
             val selectBibleVm: SelectBibleViewModel = hiltViewModel(entry)
             val bibleBooksVm: BibleBooksViewModel = hiltViewModel(entry)
-            LaunchedEffect(profileVm, navController) {
+            LaunchedEffect(profileVm, navController, shellVm) {
                 profileVm.events.collect { event ->
                     when (event) {
                         ProfileEvent.SignedOut -> navController.navigateToSignInRoot()
+                        ProfileEvent.ShowPaywall -> shellVm.openPaywall()
                     }
                 }
             }

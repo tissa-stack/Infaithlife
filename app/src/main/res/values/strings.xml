@@ -471,4 +471,29 @@
     <string name="bible_collection_saved_to_default">Saved to</string>
     <string name="bible_collection_selected">Selected</string>
     <string name="bible_collection_save_to_selected">Save to selected collection</string>
+
+    <string name="paywall_title_hear_the_word">Hear the Word</string>
+    <string name="paywall_subtitle">Listen to scripture anywhere. Audio Bible, daily verses, plans — voiced and on-demand.</string>
+    <string name="paywall_welcome">WELCOME, %1$s</string>
+    <string name="paywall_feature_audio_bible_title">Full Audio Bible</string>
+    <string name="paywall_feature_audio_bible_body">Every chapter, every book — voiced clearly. Listen during commutes, walks, prayer.</string>
+    <string name="paywall_feature_daily_title">Daily Verse, voiced</string>
+    <string name="paywall_feature_daily_body">Wake to today\'s promise read aloud. Tap once and let it settle into your morning.</string>
+    <string name="paywall_feature_reminders_title">Personalized reminders</string>
+    <string name="paywall_feature_reminders_body">Smart prayer-time prompts, streak nudges, and quiet weekly recaps.</string>
+    <string name="paywall_plan_monthly">Monthly</string>
+    <string name="paywall_plan_yearly">Yearly</string>
+    <string name="paywall_badge_save_pct">Save %1$d%%</string>
+    <string name="paywall_restore">Restore purchases</string>
+    <string name="paywall_legal">Subscriptions auto-renew. Cancel anytime from your subscription settings inside the app.</string>
+    <string name="paywall_cta_continue">Continue</string>
+    <string name="paywall_cta_start_trial">Start free trial</string>
+    <string name="paywall_cta_working">Working…</string>
+    <string name="paywall_products_loading">Loading plans…</string>
+    <!-- Static fallback copy when Play products are not loaded yet (matches marketing UI). -->
+    <string name="paywall_fallback_monthly_line" translatable="false">$7.99 / month</string>
+    <string name="paywall_fallback_monthly_right" translatable="false">$7.99</string>
+    <string name="paywall_fallback_yearly_intro" translatable="false">1 week free, then $59.99 / year</string>
+    <string name="paywall_fallback_yearly_right" translatable="false">$59.99</string>
+    <string name="paywall_fallback_save_pct" translatable="false">37</string>
 </resources>

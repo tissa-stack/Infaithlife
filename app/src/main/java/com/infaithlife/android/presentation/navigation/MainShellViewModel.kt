@@ -3,6 +3,7 @@ package com.infaithlife.android.presentation.navigation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.infaithlife.android.data.auth.SessionCallThrottle
+import com.infaithlife.android.data.payment.SubscriptionEntitlementRepository
 import com.infaithlife.android.domain.repository.NotificationsRepository
 import com.infaithlife.android.domain.repository.SessionRepository
 import com.infaithlife.android.navigation.GuestLoginReturn
@@ -24,13 +25,28 @@ class MainShellViewModel @Inject constructor(
     private val guestLoginReturnCoordinator: GuestLoginReturnCoordinator,
     private val notificationsRepository: NotificationsRepository,
     private val sessionCallThrottle: SessionCallThrottle,
+    subscriptionEntitlementRepository: SubscriptionEntitlementRepository,
 ) : ViewModel() {
 
     val isGuest: StateFlow<Boolean> = sessionRepository.observeIsGuest()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    /** Play Billing premium OR server role (rent/premium/paid). */
+    val hasFullAudio: StateFlow<Boolean> = subscriptionEntitlementRepository.hasFullAudio
+
     private val _unreadNotificationCount = MutableStateFlow(0)
     val unreadNotificationCount: StateFlow<Int> = _unreadNotificationCount.asStateFlow()
+
+    private val _showPaywall = MutableStateFlow(false)
+    val showPaywall: StateFlow<Boolean> = _showPaywall.asStateFlow()
+
+    fun openPaywall() {
+        _showPaywall.value = true
+    }
+
+    fun dismissPaywall() {
+        _showPaywall.value = false
+    }
 
     init {
         isGuest

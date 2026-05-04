@@ -40,9 +40,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -102,6 +105,8 @@ import com.infaithlife.android.presentation.profile.HelpSupportScreen
 import com.infaithlife.android.presentation.profile.HelpSupportViewModel
 import com.infaithlife.android.presentation.profile.ProfileMenuOption
 import com.infaithlife.android.presentation.profile.PrivacySettingsScreen
+import com.infaithlife.android.presentation.paywall.PaywallScreen
+import com.infaithlife.android.presentation.paywall.PaywallViewModel
 import com.infaithlife.android.presentation.profile.ProfileScreen
 import com.infaithlife.android.presentation.profile.PrayerJournalScreen
 import com.infaithlife.android.presentation.profile.PrayerJournalViewModel
@@ -164,6 +169,7 @@ private enum class BottomTab(
  */
 private val ShellScrollContentBottomInset = 16.dp
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppBottomNavScreen(
     profileViewModel: ProfileViewModel,
@@ -188,6 +194,8 @@ fun AppBottomNavScreen(
     val journalEntries by prayerJournalViewModel.entries.collectAsStateWithLifecycle()
     val savedVersePlayback by profileViewModel.savedVersePlayback.collectAsStateWithLifecycle()
     val isGuest by shellViewModel.isGuest.collectAsStateWithLifecycle()
+    val hasFullAudio by shellViewModel.hasFullAudio.collectAsStateWithLifecycle()
+    val showPaywall by shellViewModel.showPaywall.collectAsStateWithLifecycle()
     val unreadNotificationCount by shellViewModel.unreadNotificationCount.collectAsStateWithLifecycle()
     val bibleUi by bibleBooksViewModel.uiState.collectAsStateWithLifecycle()
     val bibleAudioPositionMs by bibleBooksViewModel.audioPositionMs.collectAsStateWithLifecycle()
@@ -267,12 +275,24 @@ fun AppBottomNavScreen(
             resumePositionMs = resume,
         )
     }
-    val keepResumeAfterMiniBarClose = !isGuest && homeUi.isRentedUser
+    val keepResumeAfterMiniBarClose = !isGuest && hasFullAudio
 
-    LaunchedEffect(isGuest, homeUi.isRentedUser, homeUi.bibleResumePolicyResolved) {
+    LaunchedEffect(isGuest, homeUi.bibleResumePolicyResolved, hasFullAudio) {
         if (!homeUi.bibleResumePolicyResolved) return@LaunchedEffect
-        val allowPersistedResume = !isGuest && homeUi.isRentedUser
+        val allowPersistedResume = !isGuest && hasFullAudio
         bibleBooksViewModel.applyCrossSessionPlaybackMemoryPolicy(allowPersistedResume)
+    }
+
+    LaunchedEffect(Unit) {
+        bibleBooksViewModel.audioPreviewEnded.collect {
+            shellViewModel.openPaywall()
+        }
+    }
+
+    LaunchedEffect(showPaywall, hasFullAudio) {
+        if (showPaywall && hasFullAudio) {
+            shellViewModel.dismissPaywall()
+        }
     }
 
     var homeLaunchedSavedVersesFlow by rememberSaveable { mutableStateOf(false) }
@@ -1438,14 +1458,18 @@ fun AppBottomNavScreen(
                             showAbout = false
                         } else if (option == ProfileMenuOption.Subscription) {
                             prayerJournalFromProfile = false
-                            showAbout = true
-                            aboutLegalKey = null
                             showEditProfile = false
                             showChangeVoice = false
                             showPrivacySettings = false
                             showHelpSupport = false
                             showSavedVerses = false
                             showAllSavedVerses = false
+                            if (hasFullAudio) {
+                                showAbout = true
+                                aboutLegalKey = null
+                            } else {
+                                shellViewModel.openPaywall()
+                            }
                         }
                     }
                 )
@@ -1457,6 +1481,19 @@ fun AppBottomNavScreen(
                     )
                 }
             }
+            }
+            if (showPaywall && !isGuest) {
+                val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                ModalBottomSheet(
+                    onDismissRequest = { shellViewModel.dismissPaywall() },
+                    sheetState = sheetState,
+                ) {
+                    val paywallVm: PaywallViewModel = hiltViewModel()
+                    PaywallScreen(
+                        viewModel = paywallVm,
+                        welcomeName = homeUi.greetingName,
+                    )
+                }
             }
             guestLoginGate?.let { gate ->
                 GuestLoginPromptOverlay(
